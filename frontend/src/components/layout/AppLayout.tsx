@@ -13,6 +13,7 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isQuickAiOpen, setIsQuickAiOpen] = useState(false);
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
@@ -54,7 +55,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     {
       label: 'AI Mentor',
       href: '/chat',
-      highlight: true,
+      badge: 'AI',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path
@@ -167,19 +168,36 @@ export function AppLayout({ children }: AppLayoutProps) {
                     <span>{item.label}</span>
                   </div>
 
-                  {item.highlight && !isActive && (
-                    <span
-                      className="w-2 h-2 rounded-full bg-emerald-500"
-                      title="AI Assistant"
-                    />
+                  {item.badge && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                      {item.badge}
+                    </span>
                   )}
                 </Link>
               );
             })}
           </nav>
+
+          {/* Quick AI Trigger in Sidebar */}
+          {!pathname.startsWith('/chat') && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsQuickAiOpen(true);
+                setIsMobileSidebarOpen(false);
+              }}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600/10 hover:bg-emerald-600/15 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20 dark:border-emerald-500/20 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                Quick Ask AI
+              </span>
+              <span className="text-[11px] opacity-75">Popup</span>
+            </button>
+          )}
         </div>
 
-        {/* User Footer (Single Sign Out) */}
+        {/* User Footer (No ID, single clean Sign out) */}
         <div className="p-4 border-t border-[var(--border-subtle)]">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -252,7 +270,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       </div>
 
       {/* Floating Quick AI Mentor Popover */}
-      <QuickAiWidget />
+      <QuickAiWidget isOpen={isQuickAiOpen} onToggle={setIsQuickAiOpen} />
     </div>
   );
 }

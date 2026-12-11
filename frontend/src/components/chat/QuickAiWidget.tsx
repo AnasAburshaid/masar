@@ -11,14 +11,27 @@ interface QuickMessage {
   content: string;
 }
 
-export function QuickAiWidget() {
+interface QuickAiWidgetProps {
+  isOpen?: boolean;
+  onToggle?: (open: boolean) => void;
+}
+
+export function QuickAiWidget({ isOpen: controlledOpen, onToggle }: QuickAiWidgetProps) {
   const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [input, setInput] = useState('');
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [messages, setMessages] = useState<QuickMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  const isOpen = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setIsOpen = (next: boolean) => {
+    setInternalOpen(next);
+    if (onToggle) {
+      onToggle(next);
+    }
+  };
 
   if (pathname.startsWith('/chat')) {
     return null;
@@ -80,12 +93,12 @@ export function QuickAiWidget() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <Link
                 href="/chat"
-                className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
               >
-                Open full page
+                Open full view
               </Link>
               <button
                 type="button"
@@ -104,7 +117,7 @@ export function QuickAiWidget() {
           <div className="p-4 max-h-72 overflow-y-auto space-y-3 bg-[var(--bg-page)]">
             {messages.length === 0 ? (
               <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                Ask a quick question about a topic, or open the full AI Mentor page for roadmaps and document analysis.
+                Ask a quick question about any topic, or open the full AI Mentor page for roadmaps and document analysis.
               </p>
             ) : (
               messages.map((m, idx) => (
@@ -163,24 +176,27 @@ export function QuickAiWidget() {
       {/* Floating Toggle Icon */}
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => setIsOpen(!isOpen)}
         aria-label={isOpen ? 'Close Quick AI Mentor' : 'Open Quick AI Mentor'}
         title="Quick AI Mentor"
-        className="w-12 h-12 rounded-2xl bg-zinc-950 hover:bg-zinc-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 shadow-[0_12px_30px_-8px_rgba(9,9,11,0.35)] flex items-center justify-center active:scale-[0.96] transition-all cursor-pointer"
+        className="h-12 px-4 rounded-2xl bg-zinc-950 hover:bg-zinc-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 shadow-[0_12px_30px_-8px_rgba(9,9,11,0.35)] flex items-center gap-2 active:scale-[0.96] transition-all cursor-pointer"
       >
         {isOpen ? (
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         ) : (
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
-            />
-          </svg>
+          <>
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+              />
+            </svg>
+            <span className="text-xs font-semibold">AI Mentor</span>
+          </>
         )}
       </button>
     </div>
