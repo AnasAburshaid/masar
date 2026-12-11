@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { QuickAiWidget } from '@/components/chat/QuickAiWidget';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -26,11 +27,11 @@ export function AppLayout({ children }: AppLayoutProps) {
       label: 'Dashboard',
       href: '/dashboard',
       icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
-            strokeWidth={2}
+            strokeWidth={1.9}
             d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
           />
         </svg>
@@ -40,12 +41,41 @@ export function AppLayout({ children }: AppLayoutProps) {
       label: 'Journeys',
       href: '/journeys',
       icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
-            strokeWidth={2}
+            strokeWidth={1.9}
             d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+          />
+        </svg>
+      ),
+    },
+    {
+      label: 'AI Mentor',
+      href: '/chat',
+      highlight: true,
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.9}
+            d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+          />
+        </svg>
+      ),
+    },
+    {
+      label: 'Knowledge Profile',
+      href: '/profile',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.9}
+            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
           />
         </svg>
       ),
@@ -54,60 +84,94 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   const userInitial = user?.email ? user.email.charAt(0).toUpperCase() : 'U';
 
+  const mobileTitle = pathname.startsWith('/journeys')
+    ? 'Journeys'
+    : pathname.startsWith('/chat')
+      ? 'AI Mentor'
+      : pathname.startsWith('/profile')
+        ? 'Knowledge Profile'
+        : 'Dashboard';
+
   return (
-    <div className="flex-1 flex min-h-[calc(100vh-4rem)] bg-[var(--bg-page)] transition-colors duration-200">
+    <div className="flex-1 flex min-h-screen bg-[var(--bg-page)] transition-colors duration-200">
       {/* Mobile sidebar backdrop */}
       {isMobileSidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 bg-zinc-950/50 backdrop-blur-xs md:hidden"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
 
-      {/* Sidebar for desktop & mobile drawer */}
+      {/* Unified Sidebar (Desktop sticky full-height, Mobile drawer) */}
       <aside
-        className={`fixed md:sticky top-16 inset-y-0 left-0 z-40 w-64 h-[calc(100vh-4rem)] bg-white dark:bg-slate-950 border-r border-slate-200/90 dark:border-slate-800/80 flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 ${
+        className={`fixed md:sticky top-0 inset-y-0 left-0 z-50 w-64 h-screen bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 ${
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="p-4 space-y-6">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Workspace
-            </span>
-            <button
-              onClick={() => setIsMobileSidebarOpen(false)}
-              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white md:hidden"
-              aria-label="Close menu"
-            >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+          {/* Brand Row */}
+          <div className="flex items-center justify-between px-1.5 pt-1">
+            <Link href="/dashboard" className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white dark:text-zinc-950">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+              </div>
+              <span className="text-base font-bold tracking-tight text-[var(--text-main)]">
+                Masar
+              </span>
+            </Link>
+
+            <div className="flex items-center gap-1.5">
+              <ThemeToggle />
+              <button
+                onClick={() => setIsMobileSidebarOpen(false)}
+                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] md:hidden cursor-pointer"
+                aria-label="Close navigation"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <nav className="space-y-1">
+          {/* Primary Workspace Links */}
+          <nav aria-label="Workspace navigation" className="space-y-1">
             {navItems.map((item) => {
-              const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
+              const isActive =
+                pathname === item.href ||
+                (item.href !== '/dashboard' && pathname.startsWith(item.href));
+
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setIsMobileSidebarOpen(false)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/60'
+                      ? 'bg-[var(--bg-subtle)] text-[var(--text-main)] font-semibold'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]/60'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className={isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}>
+                    <span
+                      className={
+                        isActive
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-[var(--text-muted)]'
+                      }
+                    >
                       {item.icon}
                     </span>
                     <span>{item.label}</span>
                   </div>
-                  {isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+
+                  {item.highlight && !isActive && (
+                    <span
+                      className="w-2 h-2 rounded-full bg-emerald-500"
+                      title="AI Assistant"
+                    />
                   )}
                 </Link>
               );
@@ -115,34 +179,28 @@ export function AppLayout({ children }: AppLayoutProps) {
           </nav>
         </div>
 
-        {/* Sidebar Footer with Theme Toggle & User Info */}
-        <div className="p-4 border-t border-slate-200/90 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/60 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Appearance</span>
-            <ThemeToggle />
-          </div>
-
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+        {/* User Footer (Single Sign Out) */}
+        <div className="p-4 border-t border-[var(--border-subtle)]">
+          <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-8 h-8 rounded-full bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 font-semibold text-xs flex items-center justify-center shrink-0">
                 {userInitial}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-                  {user?.email || 'Authenticated User'}
-                </div>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-                  ID: #{user?.id || '—'}
+                <div className="text-xs font-medium text-[var(--text-main)] truncate">
+                  {user?.email || 'Account'}
                 </div>
               </div>
             </div>
 
             <button
               onClick={handleLogout}
+              type="button"
               title="Sign out"
-              className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors"
+              aria-label="Sign out"
+              className="p-2 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -155,27 +213,46 @@ export function AppLayout({ children }: AppLayoutProps) {
         </div>
       </aside>
 
-      {/* Main Content Container */}
+      {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile top navigation helper */}
-        <div className="md:hidden flex items-center justify-between p-3.5 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/80 backdrop-blur-sm">
+        {/* Slim Mobile Navigation Bar */}
+        <div className="md:hidden flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sticky top-0 z-30">
           <button
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800"
+            type="button"
+            className="p-2 rounded-lg text-[var(--text-main)] hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)] cursor-pointer"
             aria-label="Open navigation sidebar"
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-            {pathname.includes('journeys') ? 'Learning Journeys' : 'Learning Dashboard'}
-          </span>
-          <ThemeToggle />
+
+          <span className="text-sm font-semibold text-[var(--text-main)]">{mobileTitle}</span>
+
+          <Link
+            href="/chat"
+            aria-label="Open AI Mentor"
+            className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+              />
+            </svg>
+          </Link>
         </div>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-5 sm:p-8 lg:p-10 max-w-6xl w-full mx-auto">
+          {children}
+        </main>
       </div>
+
+      {/* Floating Quick AI Mentor Popover */}
+      <QuickAiWidget />
     </div>
   );
 }

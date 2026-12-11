@@ -1,12 +1,20 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 
-export function Header() {
+const WORKSPACE_PREFIXES = ['/dashboard', '/journeys', '/profile', '/chat'];
+
+function HeaderContent() {
   const { isAuthenticated, user, logout } = useAuth();
+  const pathname = usePathname();
+
+  if (WORKSPACE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+    return null;
+  }
 
   return (
     <header className="w-full border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/90 backdrop-blur-md sticky top-0 z-50 transition-colors duration-200">
@@ -39,34 +47,15 @@ export function Header() {
             <>
               <Link
                 href="/dashboard"
-                className="text-xs sm:text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors"
+                className="text-sm font-medium bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 px-4 py-2 rounded-lg active:scale-[0.98] transition-all"
               >
-                Dashboard
-              </Link>
-              <Link
-                href="/journeys"
-                className="text-xs sm:text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors"
-              >
-                Journeys
-              </Link>
-              <Link
-                href="/profile"
-                className="hidden sm:inline-flex text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] px-3 py-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors"
-              >
-                Profile
-              </Link>
-              <Link
-                href="/chat"
-                className="text-xs sm:text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors flex items-center gap-1.5"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>AI Chat</span>
+                Open workspace
               </Link>
               <button
                 onClick={logout}
                 type="button"
                 title={user?.email ? `Signed in as ${user.email}` : 'Sign out'}
-                className="text-xs sm:text-sm font-medium text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                className="text-sm font-medium text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 px-3 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
               >
                 Sign out
               </button>
@@ -90,5 +79,13 @@ export function Header() {
         </nav>
       </div>
     </header>
+  );
+}
+
+export function Header() {
+  return (
+    <Suspense fallback={null}>
+      <HeaderContent />
+    </Suspense>
   );
 }

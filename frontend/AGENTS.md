@@ -24,10 +24,10 @@ frontend/
 │   │   │   └── [id]/page.tsx   # Journey Canvas (sections, topics, notes drawer, live progress)
 │   │   └── chat/page.tsx       # AI Conversation Hub (multi-turn chat, prompt cards, sidebar history)
 │   ├── components/             # Reusable UI components
-│   │   ├── common/             # Header, Footer, HealthWidget, ThemeToggle
-│   │   ├── layout/             # AppLayout (responsive sidebar, user profile card)
+│   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle
+│   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
-│   │   └── chat/               # MarkdownRenderer, ActionProposalCard & DocumentManagerModal
+│   │   └── chat/               # MarkdownRenderer, ActionProposalCard, DocumentManagerModal, QuickAiWidget
 │   ├── context/                # Global React context providers
 │   │   ├── AuthContext.tsx     # Session state, JWT token storage, login/logout actions
 │   │   └── ThemeContext.tsx    # Light/Dark/System theme management with persistence
