@@ -370,6 +370,63 @@ class TestConversationService(unittest.TestCase):
             self.assertEqual(q["options"][-1], "Other")
             self.assertTrue(q["allows_other"])
 
+    def test_json_storage_persists_conversations_and_proposals_per_user_across_restarts(self) -> None:
+        from pathlib import Path
+        import tempfile
+        from masar.container import build_action_service, build_conversation_service
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_path = Path(tmpdir) / "masar_test_data.json"
+            self.mock_ai.enqueue_response(
+                "Here is a proposed roadmap.\n"
+                "```proposal\n"
+                '{"action_proposal": {"title": "Python Plan", "actions": [{"tool": "create_journey", "description": "Create journey", "parameters": {"title": "Python Mastery", "description": "8 weeks"}, "is_destructive": false}]}}\n'
+                "```"
+            )
+
+            # First server boot writes conversations, messages, and proposals to JSON
+            svc1 = build_conversation_service(
+                storage_type="json",
+                data_file=data_path,
+                ai_service=self.ai_service,
+            )
+            conv_user1 = svc1.create_conversation(user_id=101, title="Backend Architecture")
+            svc1.send_message(
+                conversation_id=conv_user1.id or 1,
+                user_id=101,
+                content="Build me a Python roadmap",
+            )
+            conv_user2 = svc1.create_conversation(user_id=202, title="Frontend UI")
+
+            # Simulated server restart creates fresh services pointing at the same JSON file
+            action_svc2 = build_action_service(storage_type="json", data_file=data_path)
+            svc2 = build_conversation_service(
+                storage_type="json",
+                data_file=data_path,
+                ai_service=self.ai_service,
+                action_service=action_svc2,
+            )
+
+            reloaded_u1 = svc2.list_conversations(user_id=101)
+            reloaded_u2 = svc2.list_conversations(user_id=202)
+            self.assertEqual(len(reloaded_u1), 1)
+            self.assertEqual(reloaded_u1[0].id, conv_user1.id)
+            self.assertEqual(len(reloaded_u2), 1)
+            self.assertEqual(reloaded_u2[0].title, conv_user2.title)
+
+            _, msgs = svc2.get_conversation(conv_user1.id or 1, user_id=101)
+            self.assertEqual(len(msgs), 2)
+            self.assertEqual(msgs[0].content, "Build me a Python roadmap")
+
+            proposals = action_svc2.list_proposals(conv_user1.id or 1, user_id=101)
+            self.assertEqual(len(proposals), 1)
+            self.assertEqual(proposals[0].title, "Python Plan")
+
+            # Deleting conversation cascades cleanly across JSON collections
+            self.assertTrue(svc2.delete_conversation(conv_user1.id or 1, user_id=101))
+            self.assertEqual(svc2.list_conversations(user_id=101), [])
+            self.assertEqual(len(svc2.list_conversations(user_id=202)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

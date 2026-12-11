@@ -93,6 +93,40 @@ class StorageProfileItemRecord(StorageRecordBase):
     updated_at: str | None = Field(default=None)
 
 
+class StorageConversationRecord(StorageRecordBase):
+    """Schema validating a persisted Conversation record."""
+
+    id: int = Field(..., gt=0, description="Unique positive conversation ID")
+    user_id: int = Field(..., gt=0, description="Owner user ID")
+    title: str = Field(..., min_length=1, max_length=150)
+    created_at: str | None = Field(default=None)
+    updated_at: str | None = Field(default=None)
+
+
+class StorageConversationMessageRecord(StorageRecordBase):
+    """Schema validating a persisted ConversationMessage record."""
+
+    id: int = Field(..., gt=0, description="Unique positive message ID")
+    conversation_id: int = Field(..., gt=0, description="Parent conversation ID")
+    role: str = Field(..., min_length=1, max_length=50)
+    content: str = Field(..., min_length=1)
+    created_at: str | None = Field(default=None)
+
+
+class StorageActionProposalRecord(StorageRecordBase):
+    """Schema validating a persisted ActionProposal record."""
+
+    id: int = Field(..., gt=0, description="Unique positive proposal ID")
+    conversation_id: int = Field(..., gt=0, description="Parent conversation ID")
+    user_id: int = Field(..., gt=0, description="Owner user ID")
+    title: str = Field(..., min_length=1, max_length=200)
+    status: str = Field(default="pending")
+    actions: list[dict[str, Any]] = Field(default_factory=list)
+    results: list[dict[str, Any]] = Field(default_factory=list)
+    created_at: str | None = Field(default=None)
+    resolved_at: str | None = Field(default=None)
+
+
 class StorageDataSchema(BaseModel):
     """Schema validating the full top-level JSON storage structure."""
 
@@ -105,6 +139,9 @@ class StorageDataSchema(BaseModel):
     notes: list[StorageNoteRecord] = Field(default_factory=list)
     documents: list[StorageDocumentRecord] = Field(default_factory=list)
     profile_items: list[StorageProfileItemRecord] = Field(default_factory=list)
+    conversations: list[StorageConversationRecord] = Field(default_factory=list)
+    conversation_messages: list[StorageConversationMessageRecord] = Field(default_factory=list)
+    action_proposals: list[StorageActionProposalRecord] = Field(default_factory=list)
 
 
 

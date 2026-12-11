@@ -23,6 +23,9 @@ DEFAULT_SCHEMA: dict[str, list[dict[str, Any]]] = {
     "notes": [],
     "documents": [],
     "profile_items": [],
+    "conversations": [],
+    "conversation_messages": [],
+    "action_proposals": [],
 }
 
 

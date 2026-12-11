@@ -28,7 +28,7 @@ masar/infrastructure/
 │   │   └── __init__.py
 │   ├── in_memory/              # In-memory dictionaries for testing and rapid verification
 │   │   └── ...
-│   ├── json/                   # JSON file-based repository adapter (journeys, sections, topics, notes, users)
+│   ├── json/                   # JSON file-based repository adapters (journeys, sections, topics, notes, users, documents, profile_items, conversations, action_proposals)
 │   │   └── ...
 │   └── __init__.py
 ├── security/                   # Concrete cryptographic implementations
