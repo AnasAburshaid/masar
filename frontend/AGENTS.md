@@ -12,7 +12,7 @@ The **Frontend Layer** provides the modern, responsive web application for Masar
 frontend/
 ├── src/
 │   ├── app/                    # Next.js 16 App Router pages and route handlers
-│   │   ├── page.tsx            # Landing page (hero, value pillars, backend health widget)
+│   │   ├── page.tsx            # Landing page (hero, interactive workspace preview, features, workflow)
 │   │   ├── layout.tsx          # RootLayout (Geist fonts, ThemeProvider, AuthProvider)
 │   │   ├── globals.css         # Tailwind v4 import, @variant dark override, CSS tokens
 │   │   ├── login/page.tsx      # Sign-in page with SaaS split-screen layout
