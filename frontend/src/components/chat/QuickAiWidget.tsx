@@ -11,27 +11,14 @@ interface QuickMessage {
   content: string;
 }
 
-interface QuickAiWidgetProps {
-  isOpen?: boolean;
-  onToggle?: (open: boolean) => void;
-}
-
-export function QuickAiWidget({ isOpen: controlledOpen, onToggle }: QuickAiWidgetProps) {
+export function QuickAiWidget() {
   const pathname = usePathname();
-  const [internalOpen, setInternalOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [messages, setMessages] = useState<QuickMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
-
-  const isOpen = controlledOpen !== undefined ? controlledOpen : internalOpen;
-  const setIsOpen = (next: boolean) => {
-    setInternalOpen(next);
-    if (onToggle) {
-      onToggle(next);
-    }
-  };
 
   if (pathname.startsWith('/chat')) {
     return null;
@@ -176,7 +163,7 @@ export function QuickAiWidget({ isOpen: controlledOpen, onToggle }: QuickAiWidge
       {/* Floating Toggle Icon */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Close Quick AI Mentor' : 'Open Quick AI Mentor'}
         title="Quick AI Mentor"
         className="h-12 px-4 rounded-2xl bg-zinc-950 hover:bg-zinc-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 shadow-[0_12px_30px_-8px_rgba(9,9,11,0.35)] flex items-center gap-2 active:scale-[0.96] transition-all cursor-pointer"
