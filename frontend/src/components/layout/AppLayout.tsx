@@ -9,9 +9,10 @@ import { QuickAiWidget } from '@/components/chat/QuickAiWidget';
 
 interface AppLayoutProps {
   children: React.ReactNode;
+  fullBleed?: boolean;
 }
 
-export function AppLayout({ children }: AppLayoutProps) {
+export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isQuickAiOpen, setIsQuickAiOpen] = useState(false);
   const { user, logout } = useAuth();
@@ -94,7 +95,11 @@ export function AppLayout({ children }: AppLayoutProps) {
         : 'Dashboard';
 
   return (
-    <div className="flex-1 flex min-h-screen bg-[var(--bg-page)] transition-colors duration-200">
+    <div
+      className={`flex-1 flex bg-[var(--bg-page)] transition-colors duration-200 ${
+        fullBleed ? 'h-screen overflow-hidden' : 'min-h-screen'
+      }`}
+    >
       {/* Mobile sidebar backdrop */}
       {isMobileSidebarOpen && (
         <div
@@ -232,9 +237,9 @@ export function AppLayout({ children }: AppLayoutProps) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className={`flex-1 flex flex-col min-w-0 ${fullBleed ? 'h-full overflow-hidden' : ''}`}>
         {/* Slim Mobile Navigation Bar */}
-        <div className="md:hidden flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sticky top-0 z-30">
+        <div className="md:hidden shrink-0 flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sticky top-0 z-30">
           <button
             onClick={() => setIsMobileSidebarOpen(true)}
             type="button"
@@ -264,7 +269,13 @@ export function AppLayout({ children }: AppLayoutProps) {
           </Link>
         </div>
 
-        <main className="flex-1 p-5 sm:p-8 lg:p-10 max-w-6xl w-full mx-auto">
+        <main
+          className={
+            fullBleed
+              ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+              : 'flex-1 p-5 sm:p-8 lg:p-10 max-w-6xl w-full mx-auto'
+          }
+        >
           {children}
         </main>
       </div>
