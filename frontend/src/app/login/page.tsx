@@ -20,7 +20,7 @@ export default function LoginPage() {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setErrorMessage('Please enter both your email address and password.');
       return;
     }
@@ -28,13 +28,15 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      await login({ email, password });
+      await login({ email: email.trim(), password });
       router.push('/dashboard');
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         setErrorMessage(err.userMessage);
       } else {
-        setErrorMessage(err instanceof Error ? err.message : 'Login failed. Please verify your credentials.');
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Login failed. Please verify your credentials.'
+        );
       }
     } finally {
       setIsLoading(false);
@@ -42,125 +44,75 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex-1 flex min-h-[calc(100vh-4rem)]">
-      {/* Left Pane: Visual SaaS Showcase (Hidden on Mobile) */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-slate-900 text-white p-12 flex-col justify-between border-r border-slate-800">
-        {/* Subtle Ambient Background Gradients */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none" />
+    <div className="relative flex-1 flex items-center justify-center px-4 py-12 sm:px-6 overflow-hidden bg-[#f7f9fc] dark:bg-[#07090f] transition-colors duration-200">
+      {/* Subtle Atmospheric Backdrop (Light & Dark) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(16,185,129,0.13),transparent_65%)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(16,185,129,0.18),transparent_65%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(20,184,166,0.08),transparent_60%)] dark:bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(45,212,191,0.09),transparent_60%)]"
+      />
 
-        <div className="relative z-10 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Developer Learning Platform
-          </div>
-          <h2 className="text-3xl font-extrabold tracking-tight leading-tight">
-            Structure your engineering growth with deliberate milestones.
-          </h2>
-          <p className="text-slate-400 text-sm max-w-md leading-relaxed">
-            Masar empowers developers to decompose ambitious technical domains into organized journeys, actionable topics, and progress metrics.
-          </p>
+      <div className="relative z-10 w-full max-w-[400px] space-y-6">
+        {/* Centered Brand Identity */}
+        <div className="flex flex-col items-center text-center space-y-3">
+          <Link
+            href="/"
+            aria-label="Masar Home"
+            className="w-11 h-11 rounded-2xl bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white dark:text-zinc-950 shadow-[0_8px_20px_-6px_rgba(5,150,105,0.45)] dark:shadow-[0_8px_24px_-6px_rgba(16,185,129,0.4)] transition-transform hover:scale-[1.04]"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2.4}
+                d="M13 10V3L4 14h7v7l9-11h-7z"
+              />
+            </svg>
+          </Link>
+          <h1 className="text-2xl font-bold tracking-[-0.025em] text-zinc-950 dark:text-zinc-50">
+            Sign in to Masar
+          </h1>
         </div>
 
-        {/* Feature Highlights Grid */}
-        <div className="relative z-10 space-y-4 py-8">
-          <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/50 backdrop-blur-xs">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        {/* Clean Elevated Auth Card */}
+        <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0f1219] p-6 sm:p-7 shadow-[0_20px_48px_-16px_rgba(15,23,42,0.08)] dark:shadow-[0_24px_56px_-16px_rgba(0,0,0,0.75)]">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mb-5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5"
+            >
+              <svg className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
+              <span className="leading-relaxed">{errorMessage}</span>
             </div>
-            <div>
-              <h4 className="text-xs font-semibold text-slate-200">Roadmap Hierarchies</h4>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Group topics by conceptual sections and track completion percentages per journey.
-              </p>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="email" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#fafbfd] dark:bg-[#090c12] border border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
+              />
             </div>
-          </div>
 
-          <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/50 backdrop-blur-xs">
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
-            </div>
-            <div>
-              <h4 className="text-xs font-semibold text-slate-200">Contextual Topic Notes</h4>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Record insights, code snippets, and key takeaways directly attached to learning topics.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Security & Architecture Footer */}
-        <div className="relative z-10 pt-4 border-t border-slate-800/80 text-[11px] text-slate-500 flex items-center justify-between">
-          <span>Protected with PBKDF2 & JWT Auth</span>
-          <span>FastAPI Clean Architecture</span>
-        </div>
-      </div>
-
-      {/* Right Pane: Form Area */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 lg:p-16">
-        <div className="w-full max-w-md space-y-8">
-          <div>
-            <div className="inline-flex lg:hidden items-center justify-center w-10 h-10 rounded-xl bg-emerald-600 text-white font-bold text-lg mb-4 shadow-sm">
-              M
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Sign in to your account
-            </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Don&apos;t have an account yet?{' '}
-              <Link
-                href="/register"
-                className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-              >
-                Create one now
-              </Link>
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 sm:p-8 shadow-sm dark:shadow-xl backdrop-blur-sm transition-colors duration-200">
-            {errorMessage && (
-              <div className="mb-6 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
-                <svg className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <div className="flex-1 leading-relaxed">{errorMessage}</div>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label htmlFor="email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Email Address
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="developer@example.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
-                  >
-                    {showPassword ? 'Hide password' : 'Show password'}
-                  </button>
-                </div>
+            <div className="space-y-1.5">
+              <label htmlFor="password" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Password
+              </label>
+              <div className="relative">
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
@@ -168,28 +120,56 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all font-mono"
+                  placeholder="Enter your password"
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#fafbfd] dark:bg-[#090c12] border border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  {showPassword ? (
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    </svg>
+                  ) : (
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                  )}
+                </button>
               </div>
+            </div>
 
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/30 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {isLoading ? (
-                  <>
-                    <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                    <span>Signing in...</span>
-                  </>
-                ) : (
-                  <span>Sign In →</span>
-                )}
-              </button>
-            </form>
-          </div>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full mt-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 disabled:opacity-50 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {isLoading ? (
+                <>
+                  <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                  <span>Signing in...</span>
+                </>
+              ) : (
+                <span>Sign in</span>
+              )}
+            </button>
+          </form>
         </div>
+
+        <p className="text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+          New to Masar?{' '}
+          <Link
+            href="/register"
+            className="font-semibold text-zinc-950 dark:text-zinc-100 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+          >
+            Create an account
+          </Link>
+        </p>
       </div>
     </div>
   );
