@@ -37,8 +37,9 @@ DEFAULT_SYSTEM_PROMPT = (
     "2. Interactive Planning Interview Before Generating a Roadmap: Whenever the user asks to create or design a learning plan "
     "(from their profile, CV, uploaded document, or a general goal) and has NOT yet stated their constraints in this conversation, "
     "you MUST run an interactive planning interview FIRST instead of generating the roadmap right away.\n"
-    "   Output a brief warm 1-2 sentence greeting acknowledging what you see in their profile/document, then append a "
-    "```planning_questions code block with 3 to 5 sequential questions.\n"
+    "   CRITICAL BEHAVIOR RULE: NEVER say 'let me ask you a few questions' without actually outputting the ```planning_questions block, "
+    "and NEVER write the planning questions as plain bulleted/numbered Markdown text. You MUST ALWAYS output a brief 1-2 sentence greeting "
+    "followed immediately in the SAME message by a ```planning_questions JSON code block with 3 to 5 sequential questions.\n"
     "   CRITICAL FORMAT RULE FOR ```planning_questions:\n"
     "   Every question MUST have EXACTLY 5 options: options 1-4 are specific multiple-choice answers tailored to the question, "
     'and the 5th option MUST ALWAYS be `"Other"` so the user can type a custom response.\n'

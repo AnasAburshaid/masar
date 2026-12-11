@@ -239,6 +239,20 @@ class TestProfileService(unittest.TestCase):
                 is_confirmed=True,
             )
 
+        self.service.add_item(
+            user_id=1,
+            name="C#",
+            category="language",
+            is_confirmed=True,
+        )
+        with self.assertRaises(DuplicateProfileItemError):
+            self.service.add_item(
+                user_id=1,
+                name="CSharp",
+                category="language",
+                is_confirmed=True,
+            )
+
     def test_extract_skips_duplicates_and_reports_unknown_skills(self) -> None:
         self.service.add_item(
             user_id=1,
@@ -250,13 +264,14 @@ class TestProfileService(unittest.TestCase):
             '{"items": ['
             '{"name": "python", "category": "language", "level": "advanced"},'
             '{"name": "Docker", "category": "technology", "level": "intermediate"},'
-            '{"name": "Bcdfghjkl", "category": "skill", "level": "beginner"}'
+            '{"name": "Bcdfghjkl", "category": "skill", "level": "beginner"},'
+            '{"name": "FakeTech99", "category": "skill", "level": "beginner"}'
             '], "ignored_unknown": ["QwertyTech"]}'
         )
         doc = self.doc_service.upload_document(
             user_id=1,
             filename="resume.md",
-            content_bytes=b"Experience with Python, Docker, Bcdfghjkl, and QwertyTech.",
+            content_bytes=b"Experience with Python, Docker, Bcdfghjkl, FakeTech99, and QwertyTech.",
         )
 
         report = self.service.extract_from_document_with_report(
@@ -266,6 +281,7 @@ class TestProfileService(unittest.TestCase):
         self.assertEqual([item.name for item in report.extracted_items], ["Docker"])
         self.assertEqual(report.skipped_duplicates, ["python"])
         self.assertIn("Bcdfghjkl", report.ignored_unknown)
+        self.assertIn("FakeTech99", report.ignored_unknown)
         self.assertIn("QwertyTech", report.ignored_unknown)
 
 

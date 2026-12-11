@@ -425,15 +425,15 @@ export default function ProfilePage() {
                   <span className="font-medium text-amber-600 dark:text-amber-400">
                     Duplicates skipped ({extractionNotice.skippedDuplicates.length}):
                   </span>{' '}
-                  {extractionNotice.skippedDuplicates.join(', ')} (already in your profile)
+                  {extractionNotice.skippedDuplicates.join(', ')} — already in your profile and not copied again.
                 </p>
               )}
               {extractionNotice.ignoredUnknown.length > 0 && (
                 <p className="text-[var(--text-muted)]">
                   <span className="font-medium text-rose-600 dark:text-rose-400">
-                    Unknown or unrecognized entries ignored ({extractionNotice.ignoredUnknown.length}):
+                    Ignored unrecognized entries ({extractionNotice.ignoredUnknown.length}):
                   </span>{' '}
-                  {extractionNotice.ignoredUnknown.join(', ')}
+                  {extractionNotice.ignoredUnknown.join(', ')} — skipped because these skill names do not appear to exist or are unrecognized.
                 </p>
               )}
             </div>
@@ -763,29 +763,42 @@ export default function ProfilePage() {
 
           {/* Add / Edit Item Modal (with structured Project & Experience details) */}
           {isItemModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4">
-              <div className="w-full max-w-lg max-h-[calc(100vh-2rem)] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
-                <div className="shrink-0 px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between gap-3">
-                  <h3 className="text-base font-semibold text-[var(--text-main)]">
-                    {editingItem ? 'Edit Profile Item' : 'Add to Knowledge Profile'}
-                  </h3>
+            <div
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-3 sm:p-4"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  setIsItemModalOpen(false);
+                  setModalError(null);
+                }
+              }}
+            >
+              <div className="w-full max-w-lg max-h-[86dvh] sm:max-h-[min(680px,calc(100dvh-2rem))] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
+                <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-[var(--text-main)]">
+                      {editingItem
+                        ? `Edit ${editingItem.category === 'project' ? 'Project' : editingItem.category === 'experience' ? 'Experience' : 'Profile Item'}`
+                        : 'Add to Knowledge Profile'}
+                    </h3>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setIsItemModalOpen(false);
                       setModalError(null);
                     }}
+                    title="Close"
                     aria-label="Close modal"
-                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </button>
                 </div>
 
-                <form onSubmit={handleSaveItem} className="flex flex-col flex-1 min-h-0">
-                  <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+                <form onSubmit={handleSaveItem} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                  <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-3.5">
                     {modalError && (
                       <div
                         role="alert"
@@ -876,7 +889,7 @@ export default function ProfilePage() {
                       Description {isDetailedCategory ? '' : '(Optional)'}
                     </label>
                     <textarea
-                      rows={3}
+                      rows={2}
                       maxLength={1000}
                       value={itemDescription}
                       onChange={(e) => setItemDescription(e.target.value)}
@@ -901,7 +914,7 @@ export default function ProfilePage() {
                           <span className="text-[11px] text-[var(--text-muted)] block">
                             Select from your profile:
                           </span>
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
                             {availableSkillSuggestions.map((skillName) => {
                               const selected = itemTools.some(
                                 (t) => t.toLowerCase() === skillName.toLowerCase()
@@ -1002,20 +1015,28 @@ export default function ProfilePage() {
 
           {/* Extract From Document Modal */}
           {isExtractModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4">
-              <div className="w-full max-w-md max-h-[calc(100vh-2rem)] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
-                <div className="shrink-0 px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between gap-3">
+            <div
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-3 sm:p-4"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  setIsExtractModalOpen(false);
+                }
+              }}
+            >
+              <div className="w-full max-w-md max-h-[86dvh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
+                <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between gap-3">
                   <h3 className="text-base font-semibold text-[var(--text-main)]">
                     Extract from Document
                   </h3>
                   <button
                     type="button"
                     onClick={() => setIsExtractModalOpen(false)}
+                    title="Close"
                     aria-label="Close modal"
-                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </button>
                 </div>

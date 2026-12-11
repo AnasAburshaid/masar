@@ -71,6 +71,40 @@ ALLOWED_CATEGORIES = {
     "goal",
 }
 ALLOWED_LEVELS = {"beginner", "intermediate", "advanced", "expert"}
+CANONICAL_SKILL_ALIASES = {
+    "csharp": "c#",
+    "cpp": "c++",
+    "fsharp": "f#",
+    "nodejs": "node",
+    "reactjs": "react",
+    "vuejs": "vue",
+    "angularjs": "angular",
+}
+WEIRD_GIBBERISH_TOKENS = {
+    "asdf",
+    "asdfgh",
+    "qwer",
+    "qwerty",
+    "zxcv",
+    "zxcvbn",
+    "foobar",
+    "xyzzy",
+    "lorem",
+    "ipsum",
+    "dummy",
+    "placeholder",
+}
+KNOWN_MULTI_DIGIT_TECH = {
+    "base64",
+    "crc32",
+    "http2",
+    "log4j",
+    "sha256",
+    "sha512",
+    "win32",
+    "x64",
+    "x86",
+}
 
 
 @dataclass
@@ -97,8 +131,9 @@ class ProfileService:
 
     @staticmethod
     def _canonical_key(name: str) -> str:
-        """Normalize a skill/item name to detect case/punctuation/spacing duplicates."""
-        return re.sub(r"[\s._-]+", "", name.strip().lower())
+        """Normalize a skill/item name to detect case/punctuation/spacing/alias duplicates."""
+        key = re.sub(r"[\s._-]+", "", name.strip().lower())
+        return CANONICAL_SKILL_ALIASES.get(key, key)
 
     @classmethod
     def _categories_conflict(cls, cat_a: str, cat_b: str) -> bool:
@@ -434,14 +469,24 @@ class ProfileService:
             return "weird"
         if len(clean) == 1 and lower not in {"c", "r"}:
             return "weird"
-        # Detect obvious gibberish/keyboard-smash or repeated-character garbage in skill categories
+        # Detect obvious gibberish/keyboard-smash, synthetic placeholders, or weird tokens in skill categories
         if category in SKILL_LIKE_CATEGORIES:
-            # 4+ identical consecutive characters (e.g., "aaaa", "xxxx") or weird symbol soup
+            # Sentence fragments disguised as skills
+            if len(clean.split()) > 5:
+                return "boilerplate"
+            canon_alpha = re.sub(r"[^a-z0-9]", "", lower)
+            if canon_alpha in WEIRD_GIBBERISH_TOKENS:
+                return "weird"
+            # 4+ identical consecutive characters (e.g., "aaaa", "xxxx") or symbol soup
             if re.search(r"(.)\1{3,}", lower):
                 return "weird"
             if re.search(r"[!@#$%^&*=~`|\\<>?]{2,}", clean):
                 return "weird"
-            # Long consonant-only token (>= 7 letters with zero vowels and no uppercase tech acronym <= 6)
+            # Trailing 2+ digits on non-standard tech names (e.g., "FakeSkill99", "Test123")
+            if re.match(r"^[a-z]{3,}\d{2,}$", canon_alpha) and canon_alpha not in KNOWN_MULTI_DIGIT_TECH:
+                if not re.match(r"^(?:es|ecma)20\d{2}$", canon_alpha):
+                    return "weird"
+            # Long consonant-only token (>= 7 letters with zero vowels)
             letters_only = re.sub(r"[^a-zA-Z]", "", clean)
             if len(letters_only) >= 7 and not re.search(r"[aeiouyAEIOUY]", letters_only):
                 return "weird"

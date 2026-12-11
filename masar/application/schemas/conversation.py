@@ -89,6 +89,7 @@ class PlanningQuestionItemSchema(BaseModel):
     id: str
     question: str
     options: list[str] = Field(default_factory=list)
+    allows_other: bool = True
 
 
 class PlanningQuestionnaireSchema(BaseModel):
@@ -97,6 +98,7 @@ class PlanningQuestionnaireSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: str = "Plan Customization"
+    description: Optional[str] = None
     questions: list[PlanningQuestionItemSchema] = Field(default_factory=list)
 
 
