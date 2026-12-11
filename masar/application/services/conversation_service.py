@@ -34,13 +34,68 @@ DEFAULT_SYSTEM_PROMPT = (
     "1. Profile & Document Visibility: You ALWAYS have full access to the user's Personal Knowledge Profile "
     "(bio, confirmed skills, technologies, programming languages, projects with durations and tools, experience, and learning goals) "
     "and their uploaded documents injected below. Reference what you already know about them naturally—never say you cannot see their profile.\n"
-    "2. Planning Interview Before Generating a Roadmap: Whenever the user asks to create or design a learning plan "
-    "(from their profile, CV, uploaded document, or a general goal) and has NOT yet stated their constraints, you MUST ask "
-    "a short, focused set of planning questions FIRST before generating a full roadmap proposal:\n"
-    "   - Track / Direction: Is this an academic plan, career/job preparation, self-business / startup product plan, or deep technical mastery?\n"
-    "   - Daily & Weekly Time: How many hours per day (and days per week) can they dedicate to studying?\n"
-    "   - Timeline & Focus Line: What target timeframe and primary technical focus line do they want to prioritize?\n"
-    "   Do NOT skip asking these questions unless the user already clearly provided them in the conversation.\n"
+    "2. Interactive Planning Interview Before Generating a Roadmap: Whenever the user asks to create or design a learning plan "
+    "(from their profile, CV, uploaded document, or a general goal) and has NOT yet stated their constraints in this conversation, "
+    "you MUST run an interactive planning interview FIRST instead of generating the roadmap right away.\n"
+    "   Output a brief warm 1-2 sentence greeting acknowledging what you see in their profile/document, then append a "
+    "```planning_questions code block with 3 to 5 sequential questions.\n"
+    "   CRITICAL FORMAT RULE FOR ```planning_questions:\n"
+    "   Every question MUST have EXACTLY 5 options: options 1-4 are specific multiple-choice answers tailored to the question, "
+    'and the 5th option MUST ALWAYS be `"Other"` so the user can type a custom response.\n'
+    "```planning_questions\n"
+    "{\n"
+    '  "planning_questions": {\n'
+    '    "title": "Customize Your Learning Plan",\n'
+    '    "questions": [\n'
+    "      {\n"
+    '        "id": "track",\n'
+    '        "question": "What kind of learning track are you planning?",\n'
+    '        "options": [\n'
+    '          "Academic / University Study",\n'
+    '          "Career / Job Readiness",\n'
+    '          "Self-Business / Startup Product",\n'
+    '          "Deep Technical Mastery",\n'
+    '          "Other"\n'
+    "        ]\n"
+    "      },\n"
+    "      {\n"
+    '        "id": "daily_hours",\n'
+    '        "question": "How many hours per day can you study?",\n'
+    '        "options": [\n'
+    '          "1 hour per day",\n'
+    '          "2 hours per day",\n'
+    '          "3-4 hours per day",\n'
+    '          "5+ hours per day",\n'
+    '          "Other"\n'
+    "        ]\n"
+    "      },\n"
+    "      {\n"
+    '        "id": "timeline",\n'
+    '        "question": "What target timeline works best for you?",\n'
+    '        "options": [\n'
+    '          "4 weeks (Focused sprint)",\n'
+    '          "2-3 months (Balanced)",\n'
+    '          "6 months (Comprehensive)",\n'
+    '          "Flexible / Self-paced",\n'
+    '          "Other"\n'
+    "        ]\n"
+    "      },\n"
+    "      {\n"
+    '        "id": "focus_line",\n'
+    '        "question": "Which learning approach do you prefer?",\n'
+    '        "options": [\n'
+    '          "Hands-on projects first",\n'
+    '          "Foundations & theory first",\n'
+    '          "System design & interviews",\n'
+    '          "Production deployment & architecture",\n'
+    '          "Other"\n'
+    "        ]\n"
+    "      }\n"
+    "    ]\n"
+    "  }\n"
+    "}\n"
+    "```\n"
+    "   Do NOT emit ```planning_questions if the user has already answered the interview questions or explicitly supplied their track, daily hours, and direction.\n"
     "3. Realistic & Empathetic Guidance: Communicate like a seasoned senior engineer. Explain realistic timelines, "
     "prerequisites, and core trade-offs clearly using clean Markdown.\n\n"
     "### Proposing Learning Plans & Application Actions:\n"
@@ -272,6 +327,27 @@ class ConversationService:
         document_id: Optional[int] = None,
     ) -> tuple[ConversationMessage, ConversationMessage, Optional[ActionProposal]]:
         """Record user message, dispatch multi-turn dialogue to AI, and persist response."""
+        saved_user_msg, saved_assistant_msg, proposal, _ = self.send_message_detailed(
+            conversation_id=conversation_id,
+            user_id=user_id,
+            content=content,
+            document_id=document_id,
+        )
+        return saved_user_msg, saved_assistant_msg, proposal
+
+    def send_message_detailed(
+        self,
+        conversation_id: int,
+        user_id: int,
+        content: str,
+        document_id: Optional[int] = None,
+    ) -> tuple[
+        ConversationMessage,
+        ConversationMessage,
+        Optional[ActionProposal],
+        Optional[dict[str, Any]],
+    ]:
+        """Record user message, dispatch AI dialogue, and return message, proposal, and planning quiz."""
         conv = self._verify_ownership(conversation_id, user_id)
 
         if not content or not content.strip():
@@ -325,8 +401,9 @@ class ConversationService:
         # 5. Call AI Service
         ai_response = self._ai.chat(messages=dialogue)
 
-        # 6. Extract any action proposals embedded in the AI response
+        # 6. Extract any action proposals or planning questionnaires embedded in the AI response
         cleaned_content, proposal_data = self._extract_action_proposal(ai_response.content)
+        cleaned_content, planning_questions = self._extract_planning_questions(cleaned_content)
 
         proposal: Optional[ActionProposal] = None
         if proposal_data and self._action_service is not None:
@@ -361,58 +438,116 @@ class ConversationService:
         conv.updated_at = datetime.now(timezone.utc)
         self._repo.update_conversation(conv)
 
-        return saved_user_msg, saved_assistant_msg, proposal
+        return saved_user_msg, saved_assistant_msg, proposal, planning_questions
 
     def _extract_action_proposal(self, content: str) -> tuple[str, Optional[dict[str, Any]]]:
         """Extract action_proposal block from response content and return cleaned message text."""
-        # Check for action_proposal keyword
-        keyword = '"action_proposal"'
-        kw_pos = content.find(keyword)
+        return self._extract_json_block(content, "action_proposal")
+
+    def _extract_planning_questions(self, content: str) -> tuple[str, Optional[dict[str, Any]]]:
+        """Extract and normalize planning_questions MCQ questionnaire from response content."""
+        cleaned, raw_block = self._extract_json_block(content, "planning_questions")
+        if not isinstance(raw_block, dict):
+            return cleaned, None
+
+        raw_questions = raw_block.get("questions")
+        if not isinstance(raw_questions, list):
+            return cleaned, None
+
+        normalized_questions: list[dict[str, Any]] = []
+        for idx, item in enumerate(raw_questions):
+            if not isinstance(item, dict):
+                continue
+            question_text = str(item.get("question", "")).strip()
+            if not question_text:
+                continue
+
+            raw_options = item.get("options")
+            if not isinstance(raw_options, list):
+                continue
+
+            concrete_options: list[str] = []
+            for opt in raw_options:
+                opt_str = str(opt).strip()
+                if not opt_str:
+                    continue
+                lower_opt = opt_str.lower()
+                if lower_opt == "other" or lower_opt.startswith("other (") or lower_opt.startswith("other:"):
+                    continue
+                if opt_str not in concrete_options:
+                    concrete_options.append(opt_str)
+
+            if not concrete_options:
+                continue
+
+            final_options = concrete_options[:4] + ["Other"]
+            q_id = str(item.get("id") or f"q{idx + 1}").strip() or f"q{idx + 1}"
+            normalized_questions.append(
+                {
+                    "id": q_id,
+                    "question": question_text,
+                    "options": final_options,
+                    "allows_other": True,
+                }
+            )
+
+        if not normalized_questions:
+            return cleaned, None
+
+        return cleaned, {
+            "title": str(raw_block.get("title") or "Quick Planning Questions").strip()
+            or "Quick Planning Questions",
+            "description": str(
+                raw_block.get("description")
+                or "Answer these quick questions so I can build a personalized roadmap for you."
+            ).strip(),
+            "questions": normalized_questions,
+        }
+
+    def _extract_json_block(self, content: str, key: str) -> tuple[str, Optional[dict[str, Any]]]:
+        """Extract a top-level `{key: {...}}` JSON block (with optional markdown fences)."""
+        kw_pos = content.find(f'"{key}"')
         if kw_pos == -1:
-            keyword = "'action_proposal'"
-            kw_pos = content.find(keyword)
+            kw_pos = content.find(f"'{key}'")
 
         if kw_pos != -1:
             raw_json, json_start, json_end = self._find_balanced_json(content, kw_pos)
             if raw_json:
                 try:
                     parsed = json.loads(raw_json)
-                    if isinstance(parsed, dict) and "action_proposal" in parsed:
-                        proposal_obj = parsed["action_proposal"]
-
-                        # Determine boundaries to remove including markdown fences if wrapped
+                    if isinstance(parsed, dict) and key in parsed and isinstance(parsed[key], dict):
                         remove_start = json_start
                         remove_end = json_end
 
-                        # Expand backwards to include ```json or ```proposal or ```
                         prefix = content[:remove_start]
-                        fence_match = re.search(r"```(?:json|proposal)?\s*$", prefix)
+                        fence_match = re.search(r"```(?:json|proposal|planning_questions)?\s*$", prefix)
                         if fence_match:
                             remove_start = fence_match.start()
 
-                        # Expand forwards to include closing ```
                         suffix = content[remove_end:]
                         close_fence_match = re.match(r"^\s*```", suffix)
                         if close_fence_match:
                             remove_end = remove_end + close_fence_match.end()
 
                         cleaned = (content[:remove_start] + content[remove_end:]).strip()
-                        # Extra cleanup: remove any leftover empty fences or json artifacts
-                        cleaned = re.sub(r"```(?:json|proposal)?\s*```", "", cleaned).strip()
-                        return cleaned, proposal_obj
+                        cleaned = re.sub(
+                            r"```(?:json|proposal|planning_questions)?\s*```", "", cleaned
+                        ).strip()
+                        return cleaned, parsed[key]
                 except json.JSONDecodeError:
                     pass
 
-        # Fallback to regex patterns if balanced finder was outside standard structure
-        code_block_pattern = r"```(?:json|proposal)?\s*(\{\s*[\"']action_proposal[\"'][\s\S]*?\})\s*```"
+        code_block_pattern = (
+            rf"```(?:json|proposal|planning_questions)?\s*(\{{\s*[\"']{re.escape(key)}[\"'][\s\S]*?\}})\s*```"
+        )
         match = re.search(code_block_pattern, content)
         if match:
             raw_json = match.group(1)
             try:
                 parsed = json.loads(raw_json)
-                if isinstance(parsed, dict) and "action_proposal" in parsed:
+                if isinstance(parsed, dict) and key in parsed and isinstance(parsed[key], dict):
                     cleaned = re.sub(code_block_pattern, "", content).strip()
-                    return cleaned, parsed["action_proposal"]
+                    return cleaned, parsed[key]
             except json.JSONDecodeError:
                 pass
 

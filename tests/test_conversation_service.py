@@ -322,8 +322,53 @@ class TestConversationService(unittest.TestCase):
         self.assertIn("duration: 3 weeks", ctx)
         self.assertIn("tools: Python, Kafka", ctx)
         self.assertIn("cv_2026.pdf", ctx)
-        self.assertIn("academic plan", DEFAULT_SYSTEM_PROMPT.lower())
+        self.assertIn("academic", DEFAULT_SYSTEM_PROMPT.lower())
+        self.assertIn("planning_questions", DEFAULT_SYSTEM_PROMPT.lower())
         self.assertIn("hours per day", DEFAULT_SYSTEM_PROMPT.lower())
+
+    def test_send_message_detailed_extracts_planning_questions_with_five_options(self) -> None:
+        conv = self.service.create_conversation(user_id=1, title="Backend Roadmap")
+        self.mock_ai.enqueue_response(
+            "Let me ask a few quick questions to personalize your roadmap.\n\n"
+            "```json\n"
+            "{\n"
+            '  "planning_questions": {\n'
+            '    "title": "Tailor Your Backend Plan",\n'
+            '    "description": "Quick preferences before I create the roadmap.",\n'
+            '    "questions": [\n'
+            "      {\n"
+            '        "id": "q1",\n'
+            '        "question": "How many hours per week can you commit?",\n'
+            '        "options": ["2-4 hours", "5-8 hours", "9-12 hours", "15+ hours"]\n'
+            "      },\n"
+            "      {\n"
+            '        "id": "q2",\n'
+            '        "question": "What is your main goal?",\n'
+            '        "options": ["Junior job", "Production API", "System design", "Interview prep", "Other"]\n'
+            "      }\n"
+            "    ]\n"
+            "  }\n"
+            "}\n"
+            "```"
+        )
+
+        _, assistant_msg, proposal, planning_quiz = self.service.send_message_detailed(
+            conversation_id=conv.id or 1,
+            user_id=1,
+            content="Help me plan a backend learning roadmap.",
+        )
+
+        self.assertIsNone(proposal)
+        self.assertNotIn("planning_questions", assistant_msg.content)
+        self.assertIn("quick questions", assistant_msg.content.lower())
+        self.assertIsNotNone(planning_quiz)
+        assert planning_quiz is not None
+        self.assertEqual(planning_quiz["title"], "Tailor Your Backend Plan")
+        self.assertEqual(len(planning_quiz["questions"]), 2)
+        for q in planning_quiz["questions"]:
+            self.assertEqual(len(q["options"]), 5)
+            self.assertEqual(q["options"][-1], "Other")
+            self.assertTrue(q["allows_other"])
 
 
 if __name__ == "__main__":

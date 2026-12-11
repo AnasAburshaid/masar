@@ -7,6 +7,7 @@ from masar.application.services.document_service import DocumentService
 from masar.application.services.profile_service import ProfileService
 from masar.domain.exceptions.base import InvalidIdError
 from masar.domain.exceptions.profile import (
+    DuplicateProfileItemError,
     ProfileAccessDeniedError,
     ProfileItemNotFoundError,
 )
@@ -222,6 +223,50 @@ class TestProfileService(unittest.TestCase):
         self.assertEqual(project.description, "Built reverse proxy")
         self.assertEqual(project.duration, "2 weeks")
         self.assertEqual(project.tools_used, ["Go", "Redis"])
+
+    def test_duplicate_skill_raises_error(self) -> None:
+        self.service.add_item(
+            user_id=1,
+            name="Next.js",
+            category="technology",
+            is_confirmed=True,
+        )
+        with self.assertRaises(DuplicateProfileItemError):
+            self.service.add_item(
+                user_id=1,
+                name="NextJS",
+                category="technology",
+                is_confirmed=True,
+            )
+
+    def test_extract_skips_duplicates_and_reports_unknown_skills(self) -> None:
+        self.service.add_item(
+            user_id=1,
+            name="Python",
+            category="language",
+            is_confirmed=True,
+        )
+        self.mock_ai.enqueue_response(
+            '{"items": ['
+            '{"name": "python", "category": "language", "level": "advanced"},'
+            '{"name": "Docker", "category": "technology", "level": "intermediate"},'
+            '{"name": "Bcdfghjkl", "category": "skill", "level": "beginner"}'
+            '], "ignored_unknown": ["QwertyTech"]}'
+        )
+        doc = self.doc_service.upload_document(
+            user_id=1,
+            filename="resume.md",
+            content_bytes=b"Experience with Python, Docker, Bcdfghjkl, and QwertyTech.",
+        )
+
+        report = self.service.extract_from_document_with_report(
+            user_id=1,
+            document_id=doc.id or 1,
+        )
+        self.assertEqual([item.name for item in report.extracted_items], ["Docker"])
+        self.assertEqual(report.skipped_duplicates, ["python"])
+        self.assertIn("Bcdfghjkl", report.ignored_unknown)
+        self.assertIn("QwertyTech", report.ignored_unknown)
 
 
 if __name__ == "__main__":

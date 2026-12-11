@@ -17,3 +17,7 @@ class ProfileItemNotFoundError(EntityNotFoundError, ProfileError):
 
 class ProfileAccessDeniedError(AccessDeniedError, ProfileError):
     """Raised when a user attempts to access or modify another user's profile item."""
+
+
+class DuplicateProfileItemError(ProfileError):
+    """Raised when adding or renaming a profile item creates a duplicate entry."""

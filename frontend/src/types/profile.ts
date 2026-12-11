@@ -63,4 +63,6 @@ export interface ProfileExtractionResponse {
   extracted_items: ProfileItem[];
   source_type: string;
   source_id: number;
+  skipped_duplicates?: string[];
+  ignored_unknown?: string[];
 }

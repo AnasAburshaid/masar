@@ -35,7 +35,7 @@ masar/domain/
 │   ├── conversation.py         # ConversationNotFound, ConversationAccessDenied, etc.
 │   ├── action.py               # UnknownToolError, ActionProposalNotFoundError, ActionExecutionError, etc.
 │   ├── document.py             # DocumentError, UnsupportedFileType, FileTooLarge, etc.
-│   ├── profile.py              # ProfileError, ProfileItemNotFoundError, ProfileAccessDeniedError
+│   ├── profile.py              # ProfileError, DuplicateProfileItemError, ProfileItemNotFoundError, ProfileAccessDeniedError
 │   ├── recommendation.py       # RecommendationError base exception
 │   ├── storage.py              # Domain-level persistence failure exceptions
 │   └── __init__.py             # Clean re-exports of all domain exceptions

@@ -211,6 +211,50 @@ class TestProfileAPI(unittest.TestCase):
         self.assertGreater(len(data["extracted_items"]), 0)
         for item in data["extracted_items"]:
             self.assertFalse(item["is_confirmed"])
+        self.assertEqual(data["skipped_duplicates"], [])
+        self.assertEqual(data["ignored_unknown"], [])
+
+    def test_duplicate_item_returns_409_and_extraction_reports_skipped(self) -> None:
+        first_res = self.client.post(
+            "/profile/items",
+            json={"name": "Next.js", "category": "technology", "is_confirmed": True},
+            headers=self.headers_a,
+        )
+        self.assertEqual(first_res.status_code, 201)
+
+        dup_res = self.client.post(
+            "/profile/items",
+            json={"name": "NextJS", "category": "technology", "is_confirmed": True},
+            headers=self.headers_a,
+        )
+        self.assertEqual(dup_res.status_code, 409)
+
+        content = b"Built apps using Next.js and Kubernetes."
+        up_res = self.client.post(
+            "/documents/upload",
+            files={"file": ("skills.md", io.BytesIO(content), "text/markdown")},
+            headers=self.headers_a,
+        )
+        self.assertEqual(up_res.status_code, 201)
+        doc_id = up_res.json()["id"]
+
+        self.app.state.ai_service._provider.enqueue_response(
+            '{"items": ['
+            '{"name": "Next.js", "category": "technology", "level": "advanced"},'
+            '{"name": "Kubernetes", "category": "technology", "level": "intermediate"}'
+            '], "ignored_unknown": ["ZorgLang99"]}'
+        )
+
+        extract_res = self.client.post(
+            f"/profile/extract/document/{doc_id}",
+            headers=self.headers_a,
+        )
+        self.assertEqual(extract_res.status_code, 200)
+        payload = extract_res.json()
+        extracted_names = [item["name"] for item in payload["extracted_items"]]
+        self.assertEqual(extracted_names, ["Kubernetes"])
+        self.assertEqual(payload["skipped_duplicates"], ["Next.js"])
+        self.assertEqual(payload["ignored_unknown"], ["ZorgLang99"])
 
 
 if __name__ == "__main__":

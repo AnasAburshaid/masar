@@ -39,10 +39,10 @@ masar/application/
 │   ├── user.py                 # UserCreate, UserLogin, UserResponse
 │   ├── token.py                # TokenResponse, TokenData
 │   ├── ai.py                   # ChatMessageSchema, CompletionRequestSchema, ChatRequestSchema, AIResponseSchema
-│   ├── conversation.py         # ConversationCreate, ConversationDetail, MessageCreate/Response
+│   ├── conversation.py         # ConversationCreate, ConversationDetail, PlanningQuestionnaire, MessageCreate/Response
 │   ├── action.py               # ProposedAction, ActionResult, ActionProposal schemas
 │   ├── document.py             # DocumentResponse, DocumentDetail, DocumentSummarizeResponse
-│   ├── profile.py              # ProfileItemSchema, LearningProfileResponseSchema, ProfileBioUpdateSchema
+│   ├── profile.py              # ProfileItemSchema, LearningProfileResponseSchema, ProfileExtractionResponseSchema, ProfileBioUpdateSchema
 │   ├── recommendation.py       # RecommendationSchema, KnowledgeGapSchema, AdaptiveLearningSummarySchema
 │   └── __init__.py
 ├── services/                   # Application Use Cases & Workflows
@@ -53,12 +53,12 @@ masar/application/
 │   ├── progress_service.py     # Aggregated progress calculations across roadmaps
 │   ├── user_service.py         # User registration, authentication, JWT token issuance
 │   ├── ai_service.py           # AI prompt & chat orchestration and domain validation
-│   ├── conversation_service.py # Personal mentor workflows, planning interview, profile & doc context injection, and atomic/chained proposal parsing
+│   ├── conversation_service.py # Personal mentor workflows, step-by-step MCQ planning questionnaire parsing, profile & doc context injection, and proposal parsing
 │   ├── tool_registry.py        # Controlled tool catalog (including nested journey/section/topic/note creation) and execution routing
 │   ├── action_service.py       # Human-in-the-loop proposal validation, approval, and execution
 │   ├── document_extractor.py   # Multi-format plain text extraction (PDF, TXT, MD)
 │   ├── document_service.py     # Document uploads, text extraction, AI summarization, and retrieval
-│   ├── profile_service.py      # Personal knowledge profile, structured project/experience metadata, high-signal doc extraction
+│   ├── profile_service.py      # Personal knowledge profile, duplicate prevention, unknown-skill filtering, structured project/experience metadata, doc extraction
 │   ├── recommendation_service.py # Adaptive learning next-steps, knowledge gaps detection, journey improvement
 │   └── __init__.py
 ├── __init__.py                 # Top-level application re-exports

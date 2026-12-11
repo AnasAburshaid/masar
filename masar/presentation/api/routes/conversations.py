@@ -14,6 +14,7 @@ from masar.application.schemas.conversation import (
     ConversationUpdateSchema,
     MessageCreateSchema,
     MessageResponseSchema,
+    PlanningQuestionnaireSchema,
     SendMessageResponseSchema,
 )
 from masar.application.services.action_service import ActionService
@@ -170,7 +171,7 @@ def send_message(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> SendMessageResponseSchema:
     """Send a user message in an existing conversation and receive the AI assistant's response."""
-    user_msg, assistant_msg, proposal = conversation_service.send_message(
+    user_msg, assistant_msg, proposal, planning_questions = conversation_service.send_message_detailed(
         conversation_id=conversation_id,
         user_id=current_user.id or 1,
         content=payload.content,
@@ -180,6 +181,7 @@ def send_message(
         user_message=MessageResponseSchema.model_validate(user_msg),
         assistant_message=MessageResponseSchema.model_validate(assistant_msg),
         action_proposal=ActionProposalResponseSchema.model_validate(proposal) if proposal else None,
+        planning_questions=PlanningQuestionnaireSchema.model_validate(planning_questions) if planning_questions else None,
     )
 
 

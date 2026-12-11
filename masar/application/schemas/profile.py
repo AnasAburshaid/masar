@@ -97,5 +97,7 @@ class ProfileExtractionResponseSchema(BaseModel):
     """Response returned when items are extracted from a document or conversation."""
 
     extracted_items: list[ProfileItemSchema]
+    skipped_duplicates: list[str] = Field(default_factory=list)
+    ignored_unknown: list[str] = Field(default_factory=list)
     source_type: str
     source_id: int

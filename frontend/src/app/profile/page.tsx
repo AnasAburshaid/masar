@@ -64,6 +64,12 @@ export default function ProfilePage() {
   const [selectedDocId, setSelectedDocId] = useState<number | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [extractionNotice, setExtractionNotice] = useState<{
+    extractedCount: number;
+    skippedDuplicates: string[];
+    ignoredUnknown: string[];
+  } | null>(null);
 
   const [actionInProgressId, setActionInProgressId] = useState<number | null>(null);
 
@@ -133,6 +139,7 @@ export default function ProfilePage() {
       : confirmedList.filter((item) => item.category === selectedCategory);
 
   const openAddModal = (defaultCat: ProfileCategory = 'skill') => {
+    setModalError(null);
     setEditingItem(null);
     setItemName('');
     setItemCategory(defaultCat);
@@ -145,6 +152,7 @@ export default function ProfilePage() {
   };
 
   const openEditModal = (item: ProfileItem) => {
+    setModalError(null);
     setEditingItem(item);
     setItemName(item.name);
     setItemCategory(item.category);
@@ -210,6 +218,7 @@ export default function ProfilePage() {
     try {
       setIsSavingItem(true);
       setErrorMsg(null);
+      setModalError(null);
 
       if (editingItem) {
         await profileService.updateItem(editingItem.id, payload);
@@ -224,9 +233,9 @@ export default function ProfilePage() {
       await refreshProfile();
     } catch (err) {
       if (err instanceof ApiError) {
-        setErrorMsg(err.detail || err.message);
+        setModalError(err.detail || err.message);
       } else {
-        setErrorMsg('Failed to save profile item.');
+        setModalError('Failed to save profile item.');
       }
     } finally {
       setIsSavingItem(false);
@@ -295,12 +304,25 @@ export default function ProfilePage() {
     try {
       setIsExtracting(true);
       setErrorMsg(null);
+      setExtractionNotice(null);
       const res = await profileService.extractFromDocument(selectedDocId);
+      const skippedDuplicates = res.skipped_duplicates ?? [];
+      const ignoredUnknown = res.ignored_unknown ?? [];
+
       setIsExtractModalOpen(false);
-      setSuccessMsg(
-        `Extracted ${res.extracted_items.length} relevant item${res.extracted_items.length === 1 ? '' : 's'} awaiting your review.`
-      );
-      setTimeout(() => setSuccessMsg(null), 4000);
+
+      if (skippedDuplicates.length > 0 || ignoredUnknown.length > 0) {
+        setExtractionNotice({
+          extractedCount: res.extracted_items.length,
+          skippedDuplicates,
+          ignoredUnknown,
+        });
+      } else {
+        setSuccessMsg(
+          `Extracted ${res.extracted_items.length} relevant item${res.extracted_items.length === 1 ? '' : 's'} awaiting your review.`
+        );
+        setTimeout(() => setSuccessMsg(null), 4000);
+      }
       await refreshProfile();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -380,6 +402,40 @@ export default function ProfilePage() {
               <button type="button" onClick={() => setSuccessMsg(null)} className="font-semibold ml-4 cursor-pointer">
                 Dismiss
               </button>
+            </div>
+          )}
+
+          {extractionNotice && (
+            <div className="p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-semibold text-[var(--text-main)]">
+                  Document analysis complete: added {extractionNotice.extractedCount} new{' '}
+                  {extractionNotice.extractedCount === 1 ? 'item' : 'items'} for review.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setExtractionNotice(null)}
+                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] font-semibold cursor-pointer shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+              {extractionNotice.skippedDuplicates.length > 0 && (
+                <p className="text-[var(--text-muted)]">
+                  <span className="font-medium text-amber-600 dark:text-amber-400">
+                    Duplicates skipped ({extractionNotice.skippedDuplicates.length}):
+                  </span>{' '}
+                  {extractionNotice.skippedDuplicates.join(', ')} (already in your profile)
+                </p>
+              )}
+              {extractionNotice.ignoredUnknown.length > 0 && (
+                <p className="text-[var(--text-muted)]">
+                  <span className="font-medium text-rose-600 dark:text-rose-400">
+                    Unknown or unrecognized entries ignored ({extractionNotice.ignoredUnknown.length}):
+                  </span>{' '}
+                  {extractionNotice.ignoredUnknown.join(', ')}
+                </p>
+              )}
             </div>
           )}
 
@@ -707,17 +763,20 @@ export default function ProfilePage() {
 
           {/* Add / Edit Item Modal (with structured Project & Experience details) */}
           {isItemModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-              <div className="w-full max-w-lg p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl space-y-5 my-8">
-                <div className="flex items-center justify-between">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4">
+              <div className="w-full max-w-lg max-h-[calc(100vh-2rem)] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
+                <div className="shrink-0 px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between gap-3">
                   <h3 className="text-base font-semibold text-[var(--text-main)]">
                     {editingItem ? 'Edit Profile Item' : 'Add to Knowledge Profile'}
                   </h3>
                   <button
                     type="button"
-                    onClick={() => setIsItemModalOpen(false)}
+                    onClick={() => {
+                      setIsItemModalOpen(false);
+                      setModalError(null);
+                    }}
                     aria-label="Close modal"
-                    className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -725,7 +784,16 @@ export default function ProfilePage() {
                   </button>
                 </div>
 
-                <form onSubmit={handleSaveItem} className="space-y-4">
+                <form onSubmit={handleSaveItem} className="flex flex-col flex-1 min-h-0">
+                  <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+                    {modalError && (
+                      <div
+                        role="alert"
+                        className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs"
+                      >
+                        {modalError}
+                      </div>
+                    )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
@@ -900,13 +968,17 @@ export default function ProfilePage() {
                           ))}
                         </div>
                       )}
-                    </div>
+                      </div>
                   )}
+                  </div>
 
-                  <div className="flex justify-end gap-2 pt-2">
+                  <div className="shrink-0 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)] flex justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => setIsItemModalOpen(false)}
+                      onClick={() => {
+                        setIsItemModalOpen(false);
+                        setModalError(null);
+                      }}
                       className="px-3.5 py-2 text-xs font-medium rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                     >
                       Cancel
@@ -931,8 +1003,8 @@ export default function ProfilePage() {
           {/* Extract From Document Modal */}
           {isExtractModalOpen && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4">
-              <div className="w-full max-w-md p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl space-y-4">
-                <div className="flex items-center justify-between">
+              <div className="w-full max-w-md max-h-[calc(100vh-2rem)] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
+                <div className="shrink-0 px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between gap-3">
                   <h3 className="text-base font-semibold text-[var(--text-main)]">
                     Extract from Document
                   </h3>
@@ -940,7 +1012,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => setIsExtractModalOpen(false)}
                     aria-label="Close modal"
-                    className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -948,55 +1020,59 @@ export default function ProfilePage() {
                   </button>
                 </div>
 
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                  Select an uploaded CV, project doc, or syllabus. Masar will extract technical skills and structured projects (with durations and tools) for your approval.
-                </p>
+                <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    Select an uploaded CV, project doc, or syllabus. Masar will extract verified technical skills and structured projects (skipping duplicates and ignoring unfamiliar terms) for your approval.
+                  </p>
 
-                {isLoadingDocs ? (
-                  <div className="py-6 text-center text-xs text-[var(--text-muted)]">
-                    Loading documents...
-                  </div>
-                ) : documents.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[var(--text-muted)] space-y-1.5">
-                    <p>No documents uploaded yet.</p>
-                    <p>Upload a document in AI Mentor first.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <label className="block text-xs font-medium text-[var(--text-main)]">
-                      Select Document
-                    </label>
-                    <select
-                      value={selectedDocId || ''}
-                      onChange={(e) => setSelectedDocId(Number(e.target.value))}
-                      className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
-                    >
-                      {documents.map((doc) => (
-                        <option key={doc.id} value={doc.id}>
-                          {doc.filename} ({doc.file_type})
-                        </option>
-                      ))}
-                    </select>
-
-                    <div className="flex justify-end gap-2 pt-3">
-                      <button
-                        type="button"
-                        onClick={() => setIsExtractModalOpen(false)}
-                        className="px-3.5 py-2 text-xs font-medium rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleExtractFromDocument}
-                        disabled={isExtracting || !selectedDocId}
-                        className="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
-                      >
-                        {isExtracting ? 'Analyzing...' : 'Extract profile items'}
-                      </button>
+                  {isLoadingDocs ? (
+                    <div className="py-6 text-center text-xs text-[var(--text-muted)]">
+                      Loading documents...
                     </div>
-                  </div>
-                )}
+                  ) : documents.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-[var(--text-muted)] space-y-1.5">
+                      <p>No documents uploaded yet.</p>
+                      <p>Upload a document in AI Mentor first.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <label className="block text-xs font-medium text-[var(--text-main)]">
+                        Select Document
+                      </label>
+                      <select
+                        value={selectedDocId || ''}
+                        onChange={(e) => setSelectedDocId(Number(e.target.value))}
+                        className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
+                      >
+                        {documents.map((doc) => (
+                          <option key={doc.id} value={doc.id}>
+                            {doc.filename} ({doc.file_type})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                <div className="shrink-0 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)] flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsExtractModalOpen(false)}
+                    className="px-3.5 py-2 text-xs font-medium rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  {documents.length > 0 && !isLoadingDocs && (
+                    <button
+                      type="button"
+                      onClick={handleExtractFromDocument}
+                      disabled={isExtracting || !selectedDocId}
+                      className="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+                    >
+                      {isExtracting ? 'Analyzing...' : 'Extract profile items'}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}

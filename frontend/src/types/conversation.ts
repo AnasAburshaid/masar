@@ -36,8 +36,22 @@ export interface SendMessagePayload {
   document_id?: number | null;
 }
 
+export interface PlanningQuestionItem {
+  id: string;
+  question: string;
+  options: string[];
+  allows_other: boolean;
+}
+
+export interface PlanningQuestionnaire {
+  title: string;
+  description?: string;
+  questions: PlanningQuestionItem[];
+}
+
 export interface SendMessageResponse {
   user_message: ConversationMessage;
   assistant_message: ConversationMessage;
   action_proposal?: ActionProposal | null;
+  planning_questions?: PlanningQuestionnaire | null;
 }

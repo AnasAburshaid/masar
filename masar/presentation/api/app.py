@@ -18,6 +18,7 @@ from masar.domain.exceptions import (
     DocumentError,
     DocumentExtractionError,
     DocumentNotFoundError,
+    DuplicateProfileItemError,
     EmptyDocumentError,
     EntityNotFoundError,
     FileTooLargeError,
@@ -210,6 +211,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def profile_access_denied_handler(request: Request, exc: ProfileAccessDeniedError) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(DuplicateProfileItemError)
+    async def duplicate_profile_item_handler(request: Request, exc: DuplicateProfileItemError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
             content={"detail": str(exc)},
         )
 
