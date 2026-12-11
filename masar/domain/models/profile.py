@@ -27,12 +27,15 @@ VALID_SOURCES = {"document", "conversation", "manual"}
 
 @dataclass
 class ProfileItem:
-    """Represents a discrete skill, experience, goal, or knowledge entry in a user's profile."""
+    """Represents a discrete skill, experience, project, goal, or knowledge entry in a user's profile."""
 
     user_id: int
     category: str
     name: str
     level: Optional[str] = None
+    description: Optional[str] = None
+    duration: Optional[str] = None
+    tools_used: list[str] = field(default_factory=list)
     is_confirmed: bool = False
     source_type: str = "manual"
     source_id: Optional[int] = None
@@ -41,6 +44,8 @@ class ProfileItem:
     updated_at: Optional[datetime] = None
 
     MAX_NAME_LENGTH: int = 200
+    MAX_DESCRIPTION_LENGTH: int = 1000
+    MAX_DURATION_LENGTH: int = 100
 
     def __post_init__(self) -> None:
         self.validate()
@@ -78,6 +83,37 @@ class ProfileItem:
                 )
             self.level = clean_level
 
+        if self.description is not None:
+            clean_desc = self.description.strip()
+            if not clean_desc:
+                self.description = None
+            elif len(clean_desc) > self.MAX_DESCRIPTION_LENGTH:
+                raise FieldLengthError(
+                    f"Profile item description cannot exceed {self.MAX_DESCRIPTION_LENGTH} characters."
+                )
+            else:
+                self.description = clean_desc
+
+        if self.duration is not None:
+            clean_dur = self.duration.strip()
+            if not clean_dur:
+                self.duration = None
+            elif len(clean_dur) > self.MAX_DURATION_LENGTH:
+                raise FieldLengthError(
+                    f"Profile item duration cannot exceed {self.MAX_DURATION_LENGTH} characters."
+                )
+            else:
+                self.duration = clean_dur
+
+        seen_tools: set[str] = set()
+        normalized_tools: list[str] = []
+        for tool in self.tools_used:
+            clean_tool = str(tool).strip()
+            if clean_tool and clean_tool.lower() not in seen_tools:
+                seen_tools.add(clean_tool.lower())
+                normalized_tools.append(clean_tool[:80])
+        self.tools_used = normalized_tools
+
         clean_source = self.source_type.strip().lower()
         if clean_source not in VALID_SOURCES:
             raise ValidationError(
@@ -98,6 +134,9 @@ class ProfileItem:
         name: Optional[str] = None,
         category: Optional[str] = None,
         level: Optional[str] = None,
+        description: Optional[str] = None,
+        duration: Optional[str] = None,
+        tools_used: Optional[list[str]] = None,
         is_confirmed: Optional[bool] = None,
     ) -> None:
         """Update profile item attributes."""
@@ -107,6 +146,12 @@ class ProfileItem:
             self.category = category
         if level is not None:
             self.level = level
+        if description is not None:
+            self.description = description
+        if duration is not None:
+            self.duration = duration
+        if tools_used is not None:
+            self.tools_used = tools_used
         if is_confirmed is not None:
             self.is_confirmed = is_confirmed
         self.validate()

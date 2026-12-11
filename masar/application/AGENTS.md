@@ -53,12 +53,12 @@ masar/application/
 │   ├── progress_service.py     # Aggregated progress calculations across roadmaps
 │   ├── user_service.py         # User registration, authentication, JWT token issuance
 │   ├── ai_service.py           # AI prompt & chat orchestration and domain validation
-│   ├── conversation_service.py # Personal mentor workflows, background awareness, document context injection, auto-titling, and balanced proposal parsing
-│   ├── tool_registry.py        # Controlled tool catalog and execution routing
+│   ├── conversation_service.py # Personal mentor workflows, planning interview, profile & doc context injection, and atomic/chained proposal parsing
+│   ├── tool_registry.py        # Controlled tool catalog (including nested journey/section/topic/note creation) and execution routing
 │   ├── action_service.py       # Human-in-the-loop proposal validation, approval, and execution
 │   ├── document_extractor.py   # Multi-format plain text extraction (PDF, TXT, MD)
 │   ├── document_service.py     # Document uploads, text extraction, AI summarization, and retrieval
-│   ├── profile_service.py      # Personal knowledge profile, skill confirmations, document skill extraction
+│   ├── profile_service.py      # Personal knowledge profile, structured project/experience metadata, high-signal doc extraction
 │   ├── recommendation_service.py # Adaptive learning next-steps, knowledge gaps detection, journey improvement
 │   └── __init__.py
 ├── __init__.py                 # Top-level application re-exports

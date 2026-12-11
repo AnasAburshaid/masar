@@ -99,6 +99,35 @@ class TestProfileAPI(unittest.TestCase):
         )
         self.assertEqual(forbidden_res.status_code, 403)
 
+    def test_add_and_update_structured_project_api(self) -> None:
+        add_res = self.client.post(
+            "/profile/items",
+            json={
+                "name": "Realtime Chat Service",
+                "category": "project",
+                "level": "intermediate",
+                "description": "WebSocket messaging server with Redis Pub/Sub.",
+                "duration": "3 weeks",
+                "tools_used": ["Python", "FastAPI", "Redis"],
+                "is_confirmed": True,
+            },
+            headers=self.headers_a,
+        )
+        self.assertEqual(add_res.status_code, 201)
+        data = add_res.json()
+        self.assertEqual(data["duration"], "3 weeks")
+        self.assertEqual(data["description"], "WebSocket messaging server with Redis Pub/Sub.")
+        self.assertEqual(data["tools_used"], ["Python", "FastAPI", "Redis"])
+
+        put_res = self.client.put(
+            f"/profile/items/{data['id']}",
+            json={"duration": "5 weeks", "tools_used": ["Python", "Redis"]},
+            headers=self.headers_a,
+        )
+        self.assertEqual(put_res.status_code, 200)
+        self.assertEqual(put_res.json()["duration"], "5 weeks")
+        self.assertEqual(put_res.json()["tools_used"], ["Python", "Redis"])
+
     def test_confirm_item(self) -> None:
         # Add unconfirmed item
         add_res = self.client.post(

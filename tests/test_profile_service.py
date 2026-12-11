@@ -175,6 +175,54 @@ class TestProfileService(unittest.TestCase):
         with self.assertRaises(ProfileAccessDeniedError):
             self.service.extract_from_document(user_id=2, document_id=doc.id or 1)
 
+    def test_add_and_update_structured_project_item(self) -> None:
+        project = self.service.add_item(
+            user_id=1,
+            name="Masar Learning Tracker",
+            category="project",
+            level="advanced",
+            description="Full-stack AI learning tracker platform.",
+            duration="4 weeks",
+            tools_used=["Python", "FastAPI", "python", "Next.js"],
+            is_confirmed=True,
+        )
+        self.assertEqual(project.description, "Full-stack AI learning tracker platform.")
+        self.assertEqual(project.duration, "4 weeks")
+        # Deduplicated case-insensitively while preserving order
+        self.assertEqual(project.tools_used, ["Python", "FastAPI", "Next.js"])
+
+        updated = self.service.update_item(
+            user_id=1,
+            item_id=project.id or 1,
+            duration="6 weeks",
+            tools_used=["Python", "FastAPI", "PostgreSQL"],
+        )
+        self.assertEqual(updated.duration, "6 weeks")
+        self.assertEqual(updated.tools_used, ["Python", "FastAPI", "PostgreSQL"])
+
+    def test_extract_filters_noise_and_keeps_project_details(self) -> None:
+        self.mock_ai.enqueue_response(
+            '{"items": ['
+            '{"name": "Resume", "category": "skill", "level": null},'
+            '{"name": "Email", "category": "skill", "level": null},'
+            '{"name": "Docker", "category": "technology", "level": "intermediate"},'
+            '{"name": "API Gateway", "category": "project", "description": "Built reverse proxy", "duration": "2 weeks", "tools_used": ["Go", "Redis"]}'
+            ']}'
+        )
+        doc = self.doc_service.upload_document(
+            user_id=1,
+            filename="cv.md",
+            content_bytes=b"Built API Gateway using Go and Redis in 2 weeks. Docker experience.",
+        )
+        extracted = self.service.extract_from_document(user_id=1, document_id=doc.id or 1)
+        self.assertEqual(len(extracted), 2)
+        names = [i.name for i in extracted]
+        self.assertEqual(names, ["Docker", "API Gateway"])
+        project = extracted[1]
+        self.assertEqual(project.description, "Built reverse proxy")
+        self.assertEqual(project.duration, "2 weeks")
+        self.assertEqual(project.tools_used, ["Go", "Redis"])
+
 
 if __name__ == "__main__":
     unittest.main()

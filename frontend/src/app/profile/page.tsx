@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/context/AuthContext';
@@ -16,7 +16,6 @@ import {
 } from '@/types/profile';
 
 const CATEGORIES: { label: string; value: ProfileCategory }[] = [
-  { label: 'All Categories', value: 'skill' },
   { label: 'Skills', value: 'skill' },
   { label: 'Technologies', value: 'technology' },
   { label: 'Languages', value: 'language' },
@@ -40,7 +39,6 @@ export default function ProfilePage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Filter state
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   // Bio state
@@ -48,21 +46,25 @@ export default function ProfilePage() {
   const [bioInput, setBioInput] = useState('');
   const [isSavingBio, setIsSavingBio] = useState(false);
 
-  // Add Item Modal
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [newItemName, setNewItemName] = useState('');
-  const [newItemCategory, setNewItemCategory] = useState<ProfileCategory>('skill');
-  const [newItemLevel, setNewItemLevel] = useState<SkillLevel | ''>('intermediate');
+  // Add / Edit Item Modal state
+  const [isItemModalOpen, setIsItemModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<ProfileItem | null>(null);
+  const [itemName, setItemName] = useState('');
+  const [itemCategory, setItemCategory] = useState<ProfileCategory>('skill');
+  const [itemLevel, setItemLevel] = useState<SkillLevel | ''>('intermediate');
+  const [itemDescription, setItemDescription] = useState('');
+  const [itemDuration, setItemDuration] = useState('');
+  const [itemTools, setItemTools] = useState<string[]>([]);
+  const [customToolInput, setCustomToolInput] = useState('');
   const [isSavingItem, setIsSavingItem] = useState(false);
 
-  // Extract from Document Modal
+  // Extract from Document Modal state
   const [isExtractModalOpen, setIsExtractModalOpen] = useState(false);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [selectedDocId, setSelectedDocId] = useState<number | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
 
-  // Action status tracker
   const [actionInProgressId, setActionInProgressId] = useState<number | null>(null);
 
   const refreshProfile = useCallback(async () => {
@@ -111,6 +113,66 @@ export default function ProfilePage() {
     };
   }, []);
 
+  const confirmedList = useMemo(() => profile?.confirmed_items || [], [profile]);
+  const inferredList = useMemo(() => profile?.inferred_items || [], [profile]);
+
+  // Existing skill/technology/language names to offer as one-click chips in project/experience forms
+  const availableSkillSuggestions = useMemo(() => {
+    const names = new Set<string>();
+    for (const item of [...confirmedList, ...inferredList]) {
+      if (['skill', 'technology', 'language', 'knowledge'].includes(item.category)) {
+        names.add(item.name);
+      }
+    }
+    return Array.from(names).sort();
+  }, [confirmedList, inferredList]);
+
+  const filteredConfirmed =
+    selectedCategory === 'all'
+      ? confirmedList
+      : confirmedList.filter((item) => item.category === selectedCategory);
+
+  const openAddModal = (defaultCat: ProfileCategory = 'skill') => {
+    setEditingItem(null);
+    setItemName('');
+    setItemCategory(defaultCat);
+    setItemLevel('intermediate');
+    setItemDescription('');
+    setItemDuration('');
+    setItemTools([]);
+    setCustomToolInput('');
+    setIsItemModalOpen(true);
+  };
+
+  const openEditModal = (item: ProfileItem) => {
+    setEditingItem(item);
+    setItemName(item.name);
+    setItemCategory(item.category);
+    setItemLevel(item.level || '');
+    setItemDescription(item.description || '');
+    setItemDuration(item.duration || '');
+    setItemTools(item.tools_used || []);
+    setCustomToolInput('');
+    setIsItemModalOpen(true);
+  };
+
+  const toggleToolSelection = (tool: string) => {
+    setItemTools((prev) =>
+      prev.some((t) => t.toLowerCase() === tool.toLowerCase())
+        ? prev.filter((t) => t.toLowerCase() !== tool.toLowerCase())
+        : [...prev, tool]
+    );
+  };
+
+  const handleAddCustomTool = () => {
+    const clean = customToolInput.trim();
+    if (!clean) return;
+    if (!itemTools.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+      setItemTools((prev) => [...prev, clean]);
+    }
+    setCustomToolInput('');
+  };
+
   const handleSaveBio = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -119,7 +181,7 @@ export default function ProfilePage() {
       const updated = await profileService.updateBio(bioInput);
       setProfile(updated);
       setIsEditingBio(false);
-      setSuccessMsg('Bio updated successfully.');
+      setSuccessMsg('Bio updated.');
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -132,29 +194,39 @@ export default function ProfilePage() {
     }
   };
 
-  const handleAddItem = async (e: React.FormEvent) => {
+  const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newItemName.trim()) return;
+    if (!itemName.trim()) return;
+
+    const payload = {
+      name: itemName.trim(),
+      category: itemCategory,
+      level: itemLevel ? itemLevel : null,
+      description: itemDescription.trim() ? itemDescription.trim() : null,
+      duration: itemDuration.trim() ? itemDuration.trim() : null,
+      tools_used: itemTools,
+    };
 
     try {
       setIsSavingItem(true);
       setErrorMsg(null);
-      await profileService.addItem({
-        name: newItemName.trim(),
-        category: newItemCategory,
-        level: newItemLevel ? newItemLevel : null,
-        is_confirmed: true,
-      });
-      setIsAddModalOpen(false);
-      setNewItemName('');
-      setSuccessMsg(`Added '${newItemName.trim()}' to your profile.`);
+
+      if (editingItem) {
+        await profileService.updateItem(editingItem.id, payload);
+        setSuccessMsg(`Updated '${payload.name}'.`);
+      } else {
+        await profileService.addItem({ ...payload, is_confirmed: true });
+        setSuccessMsg(`Added '${payload.name}' to your profile.`);
+      }
+
+      setIsItemModalOpen(false);
       setTimeout(() => setSuccessMsg(null), 3000);
       await refreshProfile();
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMsg(err.detail || err.message);
       } else {
-        setErrorMsg('Failed to add profile item.');
+        setErrorMsg('Failed to save profile item.');
       }
     } finally {
       setIsSavingItem(false);
@@ -166,7 +238,7 @@ export default function ProfilePage() {
       setActionInProgressId(item.id);
       setErrorMsg(null);
       await profileService.confirmItem(item.id);
-      setSuccessMsg(`Confirmed '${item.name}' as verified knowledge!`);
+      setSuccessMsg(`Confirmed '${item.name}'.`);
       setTimeout(() => setSuccessMsg(null), 3000);
       await refreshProfile();
     } catch (err) {
@@ -181,7 +253,7 @@ export default function ProfilePage() {
   };
 
   const handleDeleteItem = async (item: ProfileItem) => {
-    if (!confirm(`Are you sure you want to remove '${item.name}'?`)) return;
+    if (!confirm(`Remove '${item.name}' from your profile?`)) return;
 
     try {
       setActionInProgressId(item.id);
@@ -226,7 +298,7 @@ export default function ProfilePage() {
       const res = await profileService.extractFromDocument(selectedDocId);
       setIsExtractModalOpen(false);
       setSuccessMsg(
-        `Extracted ${res.extracted_items.length} new items from document! Review and confirm them below.`
+        `Extracted ${res.extracted_items.length} relevant item${res.extracted_items.length === 1 ? '' : 's'} awaiting your review.`
       );
       setTimeout(() => setSuccessMsg(null), 4000);
       await refreshProfile();
@@ -241,125 +313,100 @@ export default function ProfilePage() {
     }
   };
 
-  const confirmedList = profile?.confirmed_items || [];
-  const inferredList = profile?.inferred_items || [];
-
-  const filteredConfirmed =
-    selectedCategory === 'all'
-      ? confirmedList
-      : confirmedList.filter((item) => item.category === selectedCategory);
-
-  const getLevelBadge = (level?: SkillLevel | null) => {
-    if (!level) return null;
-    const colors: Record<SkillLevel, string> = {
-      beginner:
-        'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-      intermediate:
-        'bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300 border-teal-200 dark:border-teal-800',
-      advanced:
-        'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-      expert:
-        'bg-purple-100 text-purple-800 dark:bg-purple-950/50 dark:text-purple-300 border-purple-200 dark:border-purple-800',
-    };
-
-    return (
-      <span
-        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${colors[level]}`}
-      >
-        {level.charAt(0).toUpperCase() + level.slice(1)}
-      </span>
-    );
-  };
-
-  const getCategoryBadge = (category: ProfileCategory) => {
-    return (
-      <span className="text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-        {category}
-      </span>
-    );
-  };
+  const isDetailedCategory =
+    itemCategory === 'project' || itemCategory === 'experience';
 
   return (
     <ProtectedRoute>
       <AppLayout>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-          {/* Header Banner */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+        <div className="space-y-8">
+          {/* Header */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[var(--border-subtle)]">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  Personal Learning Knowledge Profile
-                </span>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  AI Context Ready
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Your verified skills, background, and goals automatically inform your AI Mentor&apos;s adaptive guidance.
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--text-main)]">
+                Knowledge Profile
+              </h1>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
+                Your confirmed skills, projects, experience, and goals shared with AI Mentor.
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
+                type="button"
                 onClick={handleOpenExtractModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] transition-colors cursor-pointer"
               >
-                <svg className="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                 </svg>
                 <span>Extract from Document</span>
               </button>
 
               <button
-                onClick={() => setIsAddModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/20 transition-all"
+                type="button"
+                onClick={() => openAddModal('project')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] transition-colors cursor-pointer"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Add Skill / Goal</span>
+                <span>+ Add Project</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openAddModal('skill')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 transition-colors cursor-pointer"
+              >
+                <span>+ Add Skill / Goal</span>
               </button>
             </div>
           </div>
 
-          {/* Feedback messages */}
+          {/* Alerts */}
           {errorMsg && (
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-300 text-sm flex items-center justify-between">
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between"
+            >
               <span>{errorMsg}</span>
-              <button onClick={() => setErrorMsg(null)} className="font-bold ml-4">✕</button>
+              <button type="button" onClick={() => setErrorMsg(null)} className="font-semibold ml-4 cursor-pointer">
+                Dismiss
+              </button>
             </div>
           )}
 
           {successMsg && (
-            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-300 text-sm flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs flex items-center justify-between">
               <span>{successMsg}</span>
-              <button onClick={() => setSuccessMsg(null)} className="font-bold ml-4">✕</button>
+              <button type="button" onClick={() => setSuccessMsg(null)} className="font-semibold ml-4 cursor-pointer">
+                Dismiss
+              </button>
             </div>
           )}
 
-          {/* User Bio Card */}
-          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+          {/* Bio Card */}
+          <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-bold text-sm shadow-sm">
+                <div className="w-10 h-10 rounded-full bg-zinc-950 dark:bg-zinc-100 flex items-center justify-center text-white dark:text-zinc-950 font-semibold text-sm">
                   {user?.email?.charAt(0).toUpperCase() || 'U'}
                 </div>
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                  <h2 className="text-sm font-semibold text-[var(--text-main)]">
                     {user?.email || 'Learner Profile'}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Professional Summary & Background
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Background summary
                   </p>
                 </div>
               </div>
 
               {!isEditingBio && (
                 <button
+                  type="button"
                   onClick={() => setIsEditingBio(true)}
-                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                 >
-                  Edit Bio
+                  Edit bio
                 </button>
               )}
             </div>
@@ -369,10 +416,10 @@ export default function ProfilePage() {
                 <textarea
                   value={bioInput}
                   onChange={(e) => setBioInput(e.target.value)}
-                  placeholder="e.g. Senior Backend Engineer with 5+ years experience in Python and microservices architecture..."
+                  placeholder="e.g. Backend developer focusing on Python, distributed systems, and building production APIs."
                   rows={3}
                   maxLength={1000}
-                  className="w-full text-sm p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full text-sm p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
                 />
                 <div className="flex justify-end gap-2">
                   <button
@@ -381,68 +428,65 @@ export default function ProfilePage() {
                       setIsEditingBio(false);
                       setBioInput(profile?.bio || '');
                     }}
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="px-3 py-1.5 text-xs font-medium rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSavingBio}
-                    className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50"
+                    className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
                   >
-                    {isSavingBio ? 'Saving...' : 'Save Bio'}
+                    {isSavingBio ? 'Saving...' : 'Save bio'}
                   </button>
                 </div>
               </form>
             ) : (
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed italic">
+              <p className="text-sm text-[var(--text-muted)] leading-relaxed">
                 {profile?.bio
-                  ? `“${profile.bio}”`
-                  : 'No professional bio provided yet. Add a short summary to help the AI mentor contextualize your learning pace.'}
+                  ? profile.bio
+                  : 'No bio added yet. Add a brief summary of your background and goals so AI Mentor tailors plans to your experience.'}
               </p>
             )}
           </div>
 
-          {/* Quick Metrics */}
+          {/* Metrics Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Items</span>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+            <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <span className="text-xs font-medium text-[var(--text-muted)]">Total items</span>
+              <p className="text-2xl font-bold tabular-nums text-[var(--text-main)] mt-1">
                 {profile?.total_items || 0}
               </p>
             </div>
-            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">Verified Skills</span>
-              <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+            <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <span className="text-xs font-medium text-[var(--text-muted)]">Confirmed</span>
+              <p className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400 mt-1">
                 {confirmedList.length}
               </p>
             </div>
-            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-medium text-amber-600 dark:text-amber-400">Pending Review</span>
-              <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
+            <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <span className="text-xs font-medium text-[var(--text-muted)]">Pending review</span>
+              <p className="text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400 mt-1">
                 {inferredList.length}
               </p>
             </div>
-            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">Active Goals</span>
-              <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">
-                {confirmedList.filter((i) => i.category === 'goal').length}
+            <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <span className="text-xs font-medium text-[var(--text-muted)]">Projects</span>
+              <p className="text-2xl font-bold tabular-nums text-[var(--text-main)] mt-1">
+                {confirmedList.filter((i) => i.category === 'project').length}
               </p>
             </div>
           </div>
 
-          {/* Inferred Items Pending Review Banner */}
+          {/* Pending AI Review */}
           {inferredList.length > 0 && (
-            <div className="p-6 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/60 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-3 h-3 rounded-full bg-amber-500 animate-pulse" />
-                  <h3 className="text-sm font-bold text-amber-900 dark:text-amber-300">
-                    AI-Inferred Items Pending Your Approval ({inferredList.length})
-                  </h3>
-                </div>
+            <div className="p-5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/50 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-300">
+                  Extracted Items Awaiting Review ({inferredList.length})
+                </h3>
                 <span className="text-xs text-amber-700 dark:text-amber-400">
-                  Human-in-the-loop: Only verified items are permanently locked in your profile.
+                  Confirm items you want permanently saved to your profile.
                 </span>
               </div>
 
@@ -450,37 +494,67 @@ export default function ProfilePage() {
                 {inferredList.map((item) => (
                   <div
                     key={item.id}
-                    className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/60 flex items-center justify-between gap-3 shadow-sm"
+                    className="p-4 rounded-xl bg-[var(--bg-surface)] border border-amber-200/80 dark:border-amber-900/50 flex flex-col justify-between gap-3"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-sm text-[var(--text-main)]">
                           {item.name}
                         </span>
-                        {getCategoryBadge(item.category)}
-                        {getLevelBadge(item.level)}
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-muted)] capitalize">
+                          {item.category}
+                        </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Source: {item.source_type} {item.source_id ? `#${item.source_id}` : ''}
-                      </p>
+
+                      {item.duration && (
+                        <p className="text-xs text-[var(--text-muted)]">
+                          Duration: {item.duration}
+                        </p>
+                      )}
+
+                      {item.description && (
+                        <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                          {item.description}
+                        </p>
+                      )}
+
+                      {item.tools_used && item.tools_used.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {item.tools_used.map((tool) => (
+                            <span
+                              key={tool}
+                              className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-subtle)] text-[var(--text-main)]"
+                            >
+                              {tool}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
                       <button
-                        onClick={() => handleConfirmItem(item)}
-                        disabled={actionInProgressId === item.id}
-                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 transition-colors shadow-sm"
-                        title="Confirm and verify this item"
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        className="px-2.5 py-1 text-xs font-medium rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                       >
-                        ✓ Confirm
+                        Edit
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleDeleteItem(item)}
                         disabled={actionInProgressId === item.id}
-                        className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                        title="Reject / Dismiss"
+                        className="px-2.5 py-1 text-xs font-medium rounded-lg text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
                       >
-                        ✕
+                        Dismiss
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmItem(item)}
+                        disabled={actionInProgressId === item.id}
+                        className="px-3 py-1 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 transition-colors cursor-pointer"
+                      >
+                        Confirm
                       </button>
                     </div>
                   </div>
@@ -489,40 +563,41 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* Confirmed Knowledge Base */}
+          {/* Confirmed Knowledge & Projects */}
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Confirmed Knowledge & Goals
+                <h3 className="text-base font-semibold text-[var(--text-main)]">
+                  Confirmed Profile Items
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Items verified by you and actively injected into your AI mentor&apos;s system prompt.
+                <p className="text-xs text-[var(--text-muted)]">
+                  Used by AI Mentor to customize learning plans and recommendations.
                 </p>
               </div>
 
-              {/* Category Filter Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                 <button
+                  type="button"
                   onClick={() => setSelectedCategory('all')}
-                  className={`px-3 py-1 text-xs font-medium rounded-full transition-colors ${
+                  className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                     selectedCategory === 'all'
-                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'
+                      ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
                   All ({confirmedList.length})
                 </button>
-                {CATEGORIES.slice(1).map((cat) => {
+                {CATEGORIES.map((cat) => {
                   const count = confirmedList.filter((i) => i.category === cat.value).length;
                   return (
                     <button
+                      type="button"
                       key={cat.value}
                       onClick={() => setSelectedCategory(cat.value)}
-                      className={`px-3 py-1 text-xs font-medium rounded-full whitespace-nowrap transition-colors ${
+                      className={`px-3 py-1 text-xs font-medium rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
                         selectedCategory === cat.value
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'
+                          ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
                       {cat.label} ({count})
@@ -533,51 +608,96 @@ export default function ProfilePage() {
             </div>
 
             {isLoading ? (
-              <div className="p-12 text-center text-slate-400">Loading your knowledge profile...</div>
+              <div className="p-12 text-center text-xs text-[var(--text-muted)]">
+                Loading your profile...
+              </div>
             ) : filteredConfirmed.length === 0 ? (
-              <div className="p-12 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
-                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                </div>
-                <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                  No verified items found in this category.
+              <div className="p-12 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] text-center space-y-3">
+                <p className="text-sm font-medium text-[var(--text-main)]">
+                  No items in this category yet.
                 </p>
                 <button
-                  onClick={() => setIsAddModalOpen(true)}
-                  className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                  type="button"
+                  onClick={() =>
+                    openAddModal(
+                      selectedCategory === 'all'
+                        ? 'skill'
+                        : (selectedCategory as ProfileCategory)
+                    )
+                  }
+                  className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                 >
-                  + Add your first item
+                  + Add an item
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {filteredConfirmed.map((item) => (
                   <div
                     key={item.id}
-                    className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between space-y-3"
+                    className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col justify-between gap-3"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        {getCategoryBadge(item.category)}
-                        {getLevelBadge(item.level)}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-muted)] capitalize">
+                          {item.category}
+                        </span>
+                        {item.level && (
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 capitalize">
+                            {item.level}
+                          </span>
+                        )}
                       </div>
-                      <h4 className="font-semibold text-slate-900 dark:text-white text-base">
+
+                      <h4 className="font-semibold text-[var(--text-main)] text-sm">
                         {item.name}
                       </h4>
+
+                      {item.duration && (
+                        <p className="text-xs text-[var(--text-muted)]">
+                          Time spent: <span className="font-medium text-[var(--text-main)]">{item.duration}</span>
+                        </p>
+                      )}
+
+                      {item.description && (
+                        <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                          {item.description}
+                        </p>
+                      )}
+
+                      {item.tools_used && item.tools_used.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {item.tools_used.map((tool) => (
+                            <span
+                              key={tool}
+                              className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-subtle)]"
+                            >
+                              {tool}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-400">
-                      <span>Source: {item.source_type}</span>
-                      <button
-                        onClick={() => handleDeleteItem(item)}
-                        disabled={actionInProgressId === item.id}
-                        className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                        title="Delete item"
-                      >
-                        Delete
-                      </button>
+                    <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                      <span className="capitalize">{item.source_type}</span>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(item)}
+                          className="hover:text-[var(--text-main)] font-medium cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteItem(item)}
+                          disabled={actionInProgressId === item.id}
+                          className="hover:text-rose-600 dark:hover:text-rose-400 font-medium cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -585,86 +705,222 @@ export default function ProfilePage() {
             )}
           </div>
 
-          {/* Add Item Modal */}
-          {isAddModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-              <div className="w-full max-w-md p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+          {/* Add / Edit Item Modal (with structured Project & Experience details) */}
+          {isItemModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4 overflow-y-auto">
+              <div className="w-full max-w-lg p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl space-y-5 my-8">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Add Knowledge or Goal
+                  <h3 className="text-base font-semibold text-[var(--text-main)]">
+                    {editingItem ? 'Edit Profile Item' : 'Add to Knowledge Profile'}
                   </h3>
                   <button
-                    onClick={() => setIsAddModalOpen(false)}
-                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    type="button"
+                    onClick={() => setIsItemModalOpen(false)}
+                    aria-label="Close modal"
+                    className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                   >
-                    ✕
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                   </button>
                 </div>
 
-                <form onSubmit={handleAddItem} className="space-y-4">
+                <form onSubmit={handleSaveItem} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                        Category *
+                      </label>
+                      <select
+                        value={itemCategory}
+                        onChange={(e) => setItemCategory(e.target.value as ProfileCategory)}
+                        className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
+                      >
+                        {CATEGORIES.map((cat) => (
+                          <option key={cat.value} value={cat.value}>
+                            {cat.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                        Level (Optional)
+                      </label>
+                      <select
+                        value={itemLevel}
+                        onChange={(e) => setItemLevel(e.target.value as SkillLevel | '')}
+                        className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
+                      >
+                        <option value="">Not applicable</option>
+                        {SKILL_LEVELS.map((lvl) => (
+                          <option key={lvl.value} value={lvl.value}>
+                            {lvl.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Item Name *
+                    <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                      {itemCategory === 'project'
+                        ? 'Project Title *'
+                        : itemCategory === 'experience'
+                          ? 'Role / Experience Title *'
+                          : 'Name *'}
                     </label>
                     <input
                       type="text"
                       required
-                      value={newItemName}
-                      onChange={(e) => setNewItemName(e.target.value)}
-                      placeholder="e.g. Python, Docker, Next.js, System Design"
-                      className="w-full text-sm p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      value={itemName}
+                      onChange={(e) => setItemName(e.target.value)}
+                      placeholder={
+                        itemCategory === 'project'
+                          ? 'e.g. Distributed Task Queue Engine'
+                          : itemCategory === 'experience'
+                            ? 'e.g. Backend Engineering Intern at Acme'
+                            : 'e.g. Python, Docker, Next.js, System Design'
+                      }
+                      className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
+                    />
+                  </div>
+
+                  {/* Structured Time Spent & Description (Highlighted for Projects & Experience, available for all) */}
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                      {isDetailedCategory
+                        ? 'Time Spent / Duration'
+                        : 'Timeframe / Duration (Optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={itemDuration}
+                      onChange={(e) => setItemDuration(e.target.value)}
+                      placeholder="e.g. 3 weeks, 45 hours, 6 months"
+                      className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Category *
+                    <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                      Description {isDetailedCategory ? '' : '(Optional)'}
                     </label>
-                    <select
-                      value={newItemCategory}
-                      onChange={(e) => setNewItemCategory(e.target.value as ProfileCategory)}
-                      className="w-full text-sm p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      {CATEGORIES.slice(1).map((cat) => (
-                        <option key={cat.value} value={cat.value}>
-                          {cat.label}
-                        </option>
-                      ))}
-                    </select>
+                    <textarea
+                      rows={3}
+                      maxLength={1000}
+                      value={itemDescription}
+                      onChange={(e) => setItemDescription(e.target.value)}
+                      placeholder={
+                        itemCategory === 'project'
+                          ? 'What did you build, what challenges did you solve, and what was the outcome?'
+                          : 'Add brief context or scope details...'
+                      }
+                      className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
+                    />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Proficiency Level (Optional)
-                    </label>
-                    <select
-                      value={newItemLevel}
-                      onChange={(e) => setNewItemLevel(e.target.value as SkillLevel | '')}
-                      className="w-full text-sm p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      <option value="">None / Not Applicable</option>
-                      {SKILL_LEVELS.map((lvl) => (
-                        <option key={lvl.value} value={lvl.value}>
-                          {lvl.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {/* Tools & Skills Used Picker */}
+                  {isDetailedCategory && (
+                    <div className="space-y-2.5 p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)]">
+                      <label className="block text-xs font-medium text-[var(--text-main)]">
+                        Tools &amp; Skills Used
+                      </label>
+
+                      {availableSkillSuggestions.length > 0 && (
+                        <div className="space-y-1">
+                          <span className="text-[11px] text-[var(--text-muted)] block">
+                            Select from your profile:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {availableSkillSuggestions.map((skillName) => {
+                              const selected = itemTools.some(
+                                (t) => t.toLowerCase() === skillName.toLowerCase()
+                              );
+                              return (
+                                <button
+                                  key={skillName}
+                                  type="button"
+                                  onClick={() => toggleToolSelection(skillName)}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'bg-emerald-600 border-emerald-600 text-white dark:bg-emerald-500 dark:border-emerald-500 dark:text-zinc-950'
+                                      : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                                  }`}
+                                >
+                                  {selected ? `✓ ${skillName}` : `+ ${skillName}`}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={customToolInput}
+                          onChange={(e) => setCustomToolInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddCustomTool();
+                            }
+                          }}
+                          placeholder="Add tool (e.g. Redis, Docker)"
+                          className="flex-1 text-xs p-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-emerald-600"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddCustomTool}
+                          className="px-3 py-2 text-xs font-medium rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-main)] cursor-pointer"
+                        >
+                          Add tool
+                        </button>
+                      </div>
+
+                      {itemTools.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {itemTools.map((tool) => (
+                            <span
+                              key={tool}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            >
+                              {tool}
+                              <button
+                                type="button"
+                                onClick={() => toggleToolSelection(tool)}
+                                aria-label={`Remove ${tool}`}
+                                className="hover:opacity-75 cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       type="button"
-                      onClick={() => setIsAddModalOpen(false)}
-                      className="px-3.5 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      onClick={() => setIsItemModalOpen(false)}
+                      className="px-3.5 py-2 text-xs font-medium rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      disabled={isSavingItem || !newItemName.trim()}
-                      className="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 shadow-sm"
+                      disabled={isSavingItem || !itemName.trim()}
+                      className="px-4 py-2 text-xs font-semibold rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 disabled:opacity-50 cursor-pointer"
                     >
-                      {isSavingItem ? 'Saving...' : 'Add to Profile'}
+                      {isSavingItem
+                        ? 'Saving...'
+                        : editingItem
+                          ? 'Save changes'
+                          : 'Add to profile'}
                     </button>
                   </div>
                 </form>
@@ -674,42 +930,46 @@ export default function ProfilePage() {
 
           {/* Extract From Document Modal */}
           {isExtractModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-              <div className="w-full max-w-md p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4">
+              <div className="w-full max-w-md p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Extract Profile from Document
+                  <h3 className="text-base font-semibold text-[var(--text-main)]">
+                    Extract from Document
                   </h3>
                   <button
+                    type="button"
                     onClick={() => setIsExtractModalOpen(false)}
-                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    aria-label="Close modal"
+                    className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                   >
-                    ✕
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                   </button>
                 </div>
 
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Select an uploaded resume or syllabus. AI will extract skills, technologies, and goals, placing them in your profile awaiting your confirmation.
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                  Select an uploaded CV, project doc, or syllabus. Masar will extract technical skills and structured projects (with durations and tools) for your approval.
                 </p>
 
                 {isLoadingDocs ? (
-                  <div className="py-6 text-center text-xs text-slate-400">Loading documents...</div>
+                  <div className="py-6 text-center text-xs text-[var(--text-muted)]">
+                    Loading documents...
+                  </div>
                 ) : documents.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-slate-400 space-y-2">
+                  <div className="py-6 text-center text-xs text-[var(--text-muted)] space-y-1.5">
                     <p>No documents uploaded yet.</p>
-                    <p className="text-slate-500">
-                      Upload a document in AI Chat or the Document Manager first.
-                    </p>
+                    <p>Upload a document in AI Mentor first.</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <label className="block text-xs font-medium text-[var(--text-main)]">
                       Select Document
                     </label>
                     <select
                       value={selectedDocId || ''}
                       onChange={(e) => setSelectedDocId(Number(e.target.value))}
-                      className="w-full text-sm p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600"
                     >
                       {documents.map((doc) => (
                         <option key={doc.id} value={doc.id}>
@@ -718,11 +978,11 @@ export default function ProfilePage() {
                       ))}
                     </select>
 
-                    <div className="flex justify-end gap-2 pt-4">
+                    <div className="flex justify-end gap-2 pt-3">
                       <button
                         type="button"
                         onClick={() => setIsExtractModalOpen(false)}
-                        className="px-3.5 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="px-3.5 py-2 text-xs font-medium rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -730,9 +990,9 @@ export default function ProfilePage() {
                         type="button"
                         onClick={handleExtractFromDocument}
                         disabled={isExtracting || !selectedDocId}
-                        className="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 shadow-sm"
+                        className="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
                       >
-                        {isExtracting ? 'Analyzing...' : 'Extract Skills'}
+                        {isExtracting ? 'Analyzing...' : 'Extract profile items'}
                       </button>
                     </div>
                   </div>

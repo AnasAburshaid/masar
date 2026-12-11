@@ -17,6 +17,9 @@ export interface ProfileItem {
   category: ProfileCategory;
   name: string;
   level?: SkillLevel | null;
+  description?: string | null;
+  duration?: string | null;
+  tools_used?: string[];
   is_confirmed: boolean;
   source_type: ProfileSourceType;
   source_id?: number | null;
@@ -36,6 +39,9 @@ export interface ProfileItemCreatePayload {
   name: string;
   category: ProfileCategory;
   level?: SkillLevel | null;
+  description?: string | null;
+  duration?: string | null;
+  tools_used?: string[];
   is_confirmed?: boolean;
 }
 
@@ -43,6 +49,9 @@ export interface ProfileItemUpdatePayload {
   name?: string;
   category?: ProfileCategory;
   level?: SkillLevel | null;
+  description?: string | null;
+  duration?: string | null;
+  tools_used?: string[];
   is_confirmed?: boolean;
 }
 

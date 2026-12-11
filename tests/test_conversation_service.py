@@ -248,6 +248,83 @@ class TestConversationService(unittest.TestCase):
         self.assertIn(f"Journey #{j.id}", populated_ctx)
         self.assertIn(f"Section #{s.id}", populated_ctx)
 
+    def test_build_user_context_injects_profile_and_docs_with_no_journeys(self) -> None:
+        from masar.application.services.conversation_service import DEFAULT_SYSTEM_PROMPT
+        from masar.domain.models.document import Document
+        from masar.domain.models.profile import ProfileItem
+        from masar.infrastructure.repositories.in_memory.document_repository import (
+            InMemoryDocumentRepository,
+        )
+        from masar.infrastructure.repositories.in_memory.profile_repository import (
+            InMemoryProfileRepository,
+        )
+
+        profile_repo = InMemoryProfileRepository()
+        profile_repo.update_bio(15, "Backend developer building SaaS APIs.")
+        profile_repo.add_item(
+            ProfileItem(
+                user_id=15,
+                category="project",
+                name="Analytics Pipeline",
+                description="Built event ingestion service",
+                duration="3 weeks",
+                tools_used=["Python", "Kafka"],
+                is_confirmed=True,
+            )
+        )
+        doc_repo = InMemoryDocumentRepository()
+        doc_repo.add(
+            Document(
+                user_id=15,
+                filename="cv_2026.pdf",
+                file_type="pdf",
+                file_size_bytes=512,
+                extracted_text="Backend experience",
+                summary="3 years backend engineering",
+            )
+        )
+
+        bundle = ServicesBundle(
+            journey_service=JourneyService(repository=InMemoryJourneyRepository()),
+            section_service=SectionService(
+                section_repository=InMemorySectionRepository(),
+                journey_repository=InMemoryJourneyRepository(),
+            ),
+            topic_service=TopicService(
+                topic_repository=InMemoryTopicRepository(),
+                section_repository=InMemorySectionRepository(),
+                journey_repository=InMemoryJourneyRepository(),
+            ),
+            note_service=NoteService(
+                note_repository=InMemoryNoteRepository(),
+                topic_repository=InMemoryTopicRepository(),
+                section_repository=InMemorySectionRepository(),
+                journey_repository=InMemoryJourneyRepository(),
+            ),
+            progress_service=ProgressService(
+                journey_repository=InMemoryJourneyRepository(),
+                section_repository=InMemorySectionRepository(),
+                topic_repository=InMemoryTopicRepository(),
+            ),
+        )
+
+        svc = ConversationService(
+            conversation_repository=self.repo,
+            ai_service=self.ai_service,
+            services_bundle=bundle,
+            profile_repository=profile_repo,
+            document_repository=doc_repo,
+        )
+        ctx = svc._build_user_context(user_id=15)
+        self.assertIn("no existing learning journeys", ctx)
+        self.assertIn("Backend developer building SaaS APIs.", ctx)
+        self.assertIn("Analytics Pipeline", ctx)
+        self.assertIn("duration: 3 weeks", ctx)
+        self.assertIn("tools: Python, Kafka", ctx)
+        self.assertIn("cv_2026.pdf", ctx)
+        self.assertIn("academic plan", DEFAULT_SYSTEM_PROMPT.lower())
+        self.assertIn("hours per day", DEFAULT_SYSTEM_PROMPT.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

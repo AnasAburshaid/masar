@@ -41,12 +41,18 @@ class JsonProfileRepository(ProfileRepository):
         else:
             updated_dt = None
 
+        raw_tools = item.get("tools_used")
+        tools_used = [str(t) for t in raw_tools] if isinstance(raw_tools, list) else []
+
         return ProfileItem(
             id=item["id"],
             user_id=item["user_id"],
             category=item["category"],
             name=item["name"],
             level=item.get("level"),
+            description=item.get("description"),
+            duration=item.get("duration"),
+            tools_used=tools_used,
             is_confirmed=item.get("is_confirmed", False),
             source_type=item.get("source_type", "manual"),
             source_id=item.get("source_id"),
@@ -61,6 +67,9 @@ class JsonProfileRepository(ProfileRepository):
             "category": item.category,
             "name": item.name,
             "level": item.level,
+            "description": item.description,
+            "duration": item.duration,
+            "tools_used": item.tools_used,
             "is_confirmed": item.is_confirmed,
             "source_type": item.source_type,
             "source_id": item.source_id,

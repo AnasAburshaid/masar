@@ -385,6 +385,59 @@ class TestActionServiceAndRegistry(unittest.TestCase):
         self.assertNotIn("```json", assistant_msg.content)
         self.assertIn("I have prepared an end-to-end roadmap", assistant_msg.content)
 
+    def test_create_journey_with_nested_sections_topics_and_notes(self) -> None:
+        actions = [
+            ProposedAction(
+                tool="create_journey",
+                parameters={
+                    "title": "Systems Engineering",
+                    "description": "Academic track at 2h/day",
+                    "sections": [
+                        {
+                            "title": "Networking Foundations",
+                            "topics": [
+                                {"title": "TCP/IP & Flow Control", "note": "Capture packets with Wireshark"},
+                                {"title": "TLS Handshake"},
+                            ],
+                        },
+                        {
+                            "title": "Distributed Consensus",
+                            "topics": ["Raft Leader Election"],
+                        },
+                    ],
+                },
+            )
+        ]
+
+        proposal = self.action_service.create_proposal(
+            conversation_id=1,
+            user_id=1,
+            title="Atomic Structured Journey",
+            actions=actions,
+        )
+
+        executed_proposal, results = self.action_service.approve_and_execute_proposal(
+            proposal_id=proposal.id or 1,
+            user_id=1,
+        )
+        self.assertEqual(executed_proposal.status, "executed")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].status, "success")
+
+        journeys = self.journey_service.list_journeys(user_id=1)
+        self.assertEqual(len(journeys), 1)
+        sections = self.section_service.list_sections(journey_id=journeys[0].id or 1, user_id=1)
+        self.assertEqual([s.title for s in sections], ["Networking Foundations", "Distributed Consensus"])
+
+        sec1_topics = self.topic_service.list_topics(section_id=sections[0].id or 1, user_id=1)
+        self.assertEqual([t.title for t in sec1_topics], ["TCP/IP & Flow Control", "TLS Handshake"])
+        notes = self.note_service.list_notes(topic_id=sec1_topics[0].id or 1, user_id=1)
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0].content, "Capture packets with Wireshark")
+
+        sec2_topics = self.topic_service.list_topics(section_id=sections[1].id or 1, user_id=1)
+        self.assertEqual([t.title for t in sec2_topics], ["Raft Leader Election"])
+
 
 if __name__ == "__main__":
     unittest.main()

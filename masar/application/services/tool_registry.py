@@ -36,6 +36,99 @@ class ToolDefinition:
     handler: Callable[[ServicesBundle, int, dict[str, Any]], dict[str, Any]]
 
 
+def _handle_create_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
+    """Create a journey and optionally populate nested sections, topics, and notes atomically."""
+    journey = s.journey_service.create_journey(
+        title=p["title"],
+        description=p.get("description", ""),
+        user_id=u,
+    )
+    journey_id = journey.id or 1
+    created_sections: list[dict[str, Any]] = []
+
+    raw_sections = p.get("sections")
+    if isinstance(raw_sections, list):
+        for sec_item in raw_sections:
+            if not isinstance(sec_item, dict):
+                continue
+            sec_title = str(sec_item.get("title", "")).strip()
+            if not sec_title:
+                continue
+            section = s.section_service.create_section(
+                journey_id=journey_id,
+                title=sec_title,
+                user_id=u,
+            )
+            section_id = section.id or 1
+            created_topics: list[dict[str, Any]] = []
+
+            raw_topics = sec_item.get("topics")
+            if isinstance(raw_topics, list):
+                for top_item in raw_topics:
+                    if isinstance(top_item, str):
+                        top_title = top_item.strip()
+                        raw_note = None
+                        raw_notes = None
+                    elif isinstance(top_item, dict):
+                        top_title = str(top_item.get("title", "")).strip()
+                        raw_note = top_item.get("note")
+                        raw_notes = top_item.get("notes")
+                    else:
+                        continue
+
+                    if not top_title:
+                        continue
+
+                    topic = s.topic_service.create_topic(
+                        section_id=section_id,
+                        title=top_title,
+                        user_id=u,
+                    )
+                    topic_id = topic.id or 1
+
+                    notes_to_add: list[str] = []
+                    if isinstance(raw_note, str) and raw_note.strip():
+                        notes_to_add.append(raw_note.strip())
+                    if isinstance(raw_notes, list):
+                        for n in raw_notes:
+                            if isinstance(n, str) and n.strip():
+                                notes_to_add.append(n.strip())
+
+                    for note_content in notes_to_add:
+                        s.note_service.create_note(
+                            topic_id=topic_id,
+                            content=note_content,
+                            user_id=u,
+                        )
+
+                    created_topics.append(
+                        {
+                            "id": topic.id,
+                            "section_id": topic.section_id,
+                            "title": topic.title,
+                            "is_completed": topic.is_completed,
+                        }
+                    )
+
+            created_sections.append(
+                {
+                    "id": section.id,
+                    "journey_id": section.journey_id,
+                    "title": section.title,
+                    "topics": created_topics,
+                }
+            )
+
+    result: dict[str, Any] = {
+        "id": journey.id,
+        "title": journey.title,
+        "description": journey.description,
+    }
+    if created_sections:
+        result["sections"] = created_sections
+    return {"journey": result}
+
+
 def _handle_delete_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
     jid = int(p["journey_id"])
     s.journey_service.delete_journey(journey_id=jid, user_id=u)
@@ -121,24 +214,18 @@ class ToolRegistry:
         self.register(
             ToolDefinition(
                 name="create_journey",
-                description="Create a new learning journey.",
+                description="Create a new learning journey, optionally with full nested sections, topics, and notes.",
                 parameters_schema={
                     "title": {"type": "string", "description": "Title of the learning roadmap"},
                     "description": {"type": "string", "description": "Detailed description of the roadmap"},
+                    "sections": {
+                        "type": "array",
+                        "description": "Optional list of sections ({title, topics: [{title, note?}]}) to create inside the journey",
+                    },
                 },
                 required_parameters=["title"],
                 is_destructive=False,
-                handler=lambda s, u, p: {
-                    "journey": {
-                        "id": (j := s.journey_service.create_journey(
-                            title=p["title"],
-                            description=p.get("description", ""),
-                            user_id=u,
-                        )).id,
-                        "title": j.title,
-                        "description": j.description,
-                    }
-                },
+                handler=_handle_create_journey,
             )
         )
 

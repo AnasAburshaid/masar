@@ -1,5 +1,6 @@
 """SQLAlchemy implementation of ProfileRepository."""
 
+import json
 from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -18,13 +19,28 @@ class SqlProfileRepository(ProfileRepository):
         self._session = session
 
     @staticmethod
-    def _to_entity(model: ProfileItemModel) -> ProfileItem:
+    def _parse_tools_used(raw_json: str | None) -> list[str]:
+        if not raw_json:
+            return []
+        try:
+            loaded = json.loads(raw_json)
+            if isinstance(loaded, list):
+                return [str(t) for t in loaded if str(t).strip()]
+        except json.JSONDecodeError:
+            pass
+        return []
+
+    @classmethod
+    def _to_entity(cls, model: ProfileItemModel) -> ProfileItem:
         return ProfileItem(
             id=model.id,
             user_id=model.user_id,
             category=model.category,
             name=model.name,
             level=model.level,
+            description=model.description,
+            duration=model.duration,
+            tools_used=cls._parse_tools_used(model.tools_used_json),
             is_confirmed=model.is_confirmed,
             source_type=model.source_type,
             source_id=model.source_id,
@@ -51,6 +67,9 @@ class SqlProfileRepository(ProfileRepository):
             category=item.category,
             name=item.name,
             level=item.level,
+            description=item.description,
+            duration=item.duration,
+            tools_used_json=json.dumps(item.tools_used),
             is_confirmed=item.is_confirmed,
             source_type=item.source_type,
             source_id=item.source_id,
@@ -75,6 +94,9 @@ class SqlProfileRepository(ProfileRepository):
         model.category = item.category
         model.name = item.name
         model.level = item.level
+        model.description = item.description
+        model.duration = item.duration
+        model.tools_used_json = json.dumps(item.tools_used)
         model.is_confirmed = item.is_confirmed
         model.source_type = item.source_type
         model.source_id = item.source_id

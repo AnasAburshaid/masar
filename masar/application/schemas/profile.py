@@ -15,6 +15,9 @@ class ProfileItemSchema(BaseModel):
     category: str
     name: str
     level: Optional[str] = None
+    description: Optional[str] = None
+    duration: Optional[str] = None
+    tools_used: list[str] = Field(default_factory=list)
     is_confirmed: bool
     source_type: str
     source_id: Optional[int] = None
@@ -36,6 +39,20 @@ class ProfileItemCreateSchema(BaseModel):
         default=None,
         description="Optional mastery level: 'beginner', 'intermediate', 'advanced', 'expert'",
     )
+    description: Optional[str] = Field(
+        default=None,
+        max_length=1000,
+        description="Optional project/experience summary or learning goal context",
+    )
+    duration: Optional[str] = Field(
+        default=None,
+        max_length=100,
+        description="Optional time spent or duration (e.g. '3 weeks', '40 hours')",
+    )
+    tools_used: list[str] = Field(
+        default_factory=list,
+        description="Optional tools, frameworks, or skills applied in this project/experience",
+    )
     is_confirmed: bool = Field(
         default=True,
         description="Whether this item is confirmed by the user (defaults to True for manual entry)",
@@ -50,6 +67,9 @@ class ProfileItemUpdateSchema(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=200)
     category: Optional[str] = Field(default=None)
     level: Optional[str] = Field(default=None)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    duration: Optional[str] = Field(default=None, max_length=100)
+    tools_used: Optional[list[str]] = Field(default=None)
     is_confirmed: Optional[bool] = Field(default=None)
 
 

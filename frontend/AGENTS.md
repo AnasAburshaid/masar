@@ -18,7 +18,7 @@ frontend/
 │   │   ├── login/page.tsx      # Sign-in page with centered Masar identity and atmospheric dual-theme backdrop
 │   │   ├── register/page.tsx   # Sign-up page matching centered Masar identity & atmospheric dual-theme backdrop
 │   │   ├── dashboard/page.tsx  # Progress dashboard, KPI grid, roadmap distribution meter
-│   │   ├── profile/page.tsx    # Knowledge profile (verified skills, AI-inferred items review, bio editor)
+│   │   ├── profile/page.tsx    # Knowledge profile (structured project form with duration/tools, AI review, bio editor)
 │   │   ├── journeys/
 │   │   │   ├── page.tsx        # Journeys list, creation modal, edit/delete dialogs
 │   │   │   └── [id]/page.tsx   # Journey Canvas (sections, topics, notes drawer, live progress)

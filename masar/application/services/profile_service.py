@@ -19,6 +19,56 @@ from masar.domain.exceptions.profile import (
 from masar.domain.models.ai import ChatMessage
 from masar.domain.models.profile import LearningProfile, ProfileItem
 
+NOISY_EXTRACTION_TERMS = {
+    "resume",
+    "cv",
+    "curriculum vitae",
+    "contact",
+    "email",
+    "phone",
+    "mobile",
+    "address",
+    "linkedin",
+    "github",
+    "portfolio",
+    "summary",
+    "profile",
+    "objective",
+    "bio",
+    "about me",
+    "references",
+    "hobbies",
+    "interests",
+    "education",
+    "experience",
+    "projects",
+    "skills",
+    "languages",
+    "technologies",
+    "certifications",
+    "misc",
+    "other",
+    "general",
+    "none",
+    "n/a",
+    "na",
+    "todo",
+    "notes",
+    "introduction",
+    "overview",
+}
+
+ALLOWED_CATEGORIES = {
+    "skill",
+    "technology",
+    "language",
+    "experience",
+    "project",
+    "knowledge",
+    "goal",
+}
+ALLOWED_LEVELS = {"beginner", "intermediate", "advanced", "expert"}
+
 
 class ProfileService:
     """Service handling personal learning knowledge profile management and AI extraction."""
@@ -45,6 +95,9 @@ class ProfileService:
         name: str,
         category: str,
         level: Optional[str] = None,
+        description: Optional[str] = None,
+        duration: Optional[str] = None,
+        tools_used: Optional[list[str]] = None,
         is_confirmed: bool = True,
         source_type: str = "manual",
         source_id: Optional[int] = None,
@@ -58,6 +111,9 @@ class ProfileService:
             name=name,
             category=category,
             level=level,
+            description=description,
+            duration=duration,
+            tools_used=tools_used or [],
             is_confirmed=is_confirmed,
             source_type=source_type,
             source_id=source_id,
@@ -86,6 +142,9 @@ class ProfileService:
         name: Optional[str] = None,
         category: Optional[str] = None,
         level: Optional[str] = None,
+        description: Optional[str] = None,
+        duration: Optional[str] = None,
+        tools_used: Optional[list[str]] = None,
         is_confirmed: Optional[bool] = None,
     ) -> ProfileItem:
         """Update an existing profile item, verifying user ownership."""
@@ -99,7 +158,15 @@ class ProfileService:
         if item.user_id != user_id:
             raise ProfileAccessDeniedError("Cannot modify a profile item belonging to another user.")
 
-        item.update(name=name, category=category, level=level, is_confirmed=is_confirmed)
+        item.update(
+            name=name,
+            category=category,
+            level=level,
+            description=description,
+            duration=duration,
+            tools_used=tools_used,
+            is_confirmed=is_confirmed,
+        )
         return self._repo.update_item(item)
 
     def delete_item(self, user_id: int, item_id: int) -> bool:
@@ -123,8 +190,8 @@ class ProfileService:
         self._repo.update_bio(user_id, bio.strip())
 
     def extract_from_document(self, user_id: int, document_id: int) -> list[ProfileItem]:
-        """Extract skills, technologies, experience, and goals from an uploaded document.
-        
+        """Extract specific, high-signal profile items (including structured projects) from a document.
+
         Important: Extracted items are created with is_confirmed=False so the user can review them.
         """
         if user_id <= 0 or document_id <= 0:
@@ -141,15 +208,27 @@ class ProfileService:
             raise RuntimeError("AIService is required for profile extraction.")
 
         prompt = (
-            f"Analyze the following technical document ('{doc.filename}') and extract the user's "
-            "skills, programming languages, technologies, experience, completed projects, and learning goals.\n\n"
+            f"Analyze the following document ('{doc.filename}') and extract ONLY genuine, concrete technical "
+            "profile items across these categories: skill, technology, language, experience, project, knowledge, goal.\n\n"
+            "STRICT FILTERING RULES:\n"
+            "1. IGNORE boilerplate, contact info, generic soft traits, dates alone, section titles, or minor/uncategorized details.\n"
+            "2. Do NOT split trivial or irrelevant phrases into separate skills.\n"
+            "3. For any 'project' or 'experience', include 'description' (short summary), 'duration' (time spent if mentioned), "
+            "and 'tools_used' (list of technologies/tools applied in that project).\n\n"
             f"Content:\n{doc.extracted_text[:6000]}\n\n"
-            "Respond ONLY with a JSON object in this exact schema without extra commentary:\n"
+            "Respond ONLY with a valid JSON object matching this schema:\n"
             "{\n"
             '  "items": [\n'
             '    {"name": "Python", "category": "language", "level": "advanced"},\n'
             '    {"name": "FastAPI", "category": "technology", "level": "intermediate"},\n'
-            '    {"name": "Distributed Systems", "category": "goal", "level": "beginner"}\n'
+            '    {\n'
+            '      "name": "E-Commerce API",\n'
+            '      "category": "project",\n'
+            '      "level": "intermediate",\n'
+            '      "description": "Built REST backend with auth and checkout.",\n'
+            '      "duration": "3 weeks",\n'
+            '      "tools_used": ["Python", "FastAPI", "PostgreSQL"]\n'
+            "    }\n"
             "  ]\n"
             "}\n"
             "Allowed categories: skill, technology, language, experience, project, knowledge, goal.\n"
@@ -160,7 +239,11 @@ class ProfileService:
             messages=[
                 ChatMessage(
                     role="system",
-                    content="You are a precise technical profile extractor. Extract genuine technical skills and experience without exaggerating mastery. Return strictly valid JSON.",
+                    content=(
+                        "You are a precise technical profile extractor. Only extract specific, high-signal "
+                        "technical skills, projects (with duration and tools), experience, and goals. Omit filler, "
+                        "boilerplate, and ungrouped noise. Return strictly valid JSON."
+                    ),
                 ),
                 ChatMessage(role="user", content=prompt),
             ]
@@ -175,20 +258,44 @@ class ProfileService:
         for raw in raw_items:
             name = str(raw.get("name", "")).strip()
             cat = str(raw.get("category", "skill")).strip().lower()
+            if cat not in ALLOWED_CATEGORIES:
+                cat = "skill"
+
+            if not self._is_meaningful_extracted_item(name, cat):
+                continue
+
+            if name.lower() in existing_names:
+                continue
+
             lvl = raw.get("level")
             if lvl is not None:
                 lvl = str(lvl).strip().lower()
-                if lvl not in {"beginner", "intermediate", "advanced", "expert"}:
+                if lvl not in ALLOWED_LEVELS:
                     lvl = None
 
-            if not name or name.lower() in existing_names:
-                continue
+            raw_desc = raw.get("description")
+            desc = str(raw_desc).strip()[:1000] if raw_desc else None
+            if desc == "":
+                desc = None
+
+            raw_dur = raw.get("duration")
+            duration = str(raw_dur).strip()[:100] if raw_dur else None
+            if duration == "":
+                duration = None
+
+            raw_tools = raw.get("tools_used")
+            tools_used: list[str] = []
+            if isinstance(raw_tools, list):
+                tools_used = [str(t).strip() for t in raw_tools if str(t).strip()]
 
             item = ProfileItem(
                 user_id=user_id,
                 name=name,
-                category=cat if cat in {"skill", "technology", "language", "experience", "project", "knowledge", "goal"} else "skill",
+                category=cat,
                 level=lvl,
+                description=desc,
+                duration=duration,
+                tools_used=tools_used,
                 is_confirmed=False,  # Unconfirmed until user approves
                 source_type="document",
                 source_id=document_id,
@@ -198,6 +305,25 @@ class ProfileService:
             existing_names.add(name.lower())
 
         return saved_items
+
+    @staticmethod
+    def _is_meaningful_extracted_item(name: str, category: str) -> bool:
+        """Filter out generic headers, boilerplate labels, and vague noise from extracted items."""
+        clean = name.strip()
+        if not clean or len(clean) > 120:
+            return False
+        lower = clean.lower()
+        if lower in NOISY_EXTRACTION_TERMS:
+            return False
+        if lower.isdigit():
+            return False
+        # Require at least one alphanumeric character; drop punctuation-only strings
+        if not re.search(r"[a-zA-Z0-9]", clean):
+            return False
+        # Avoid 1-char strings unless they are real languages like C / R
+        if len(clean) == 1 and lower not in {"c", "r"}:
+            return False
+        return True
 
     @staticmethod
     def _parse_json_items(text: str) -> list[dict[str, Any]]:

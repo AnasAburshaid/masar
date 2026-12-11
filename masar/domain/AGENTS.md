@@ -21,7 +21,7 @@ masar/domain/
 │   ├── conversation.py         # Conversation and ConversationMessage entities
 │   ├── action.py               # ProposedAction, ActionResult, ActionProposal entities
 │   ├── document.py             # Document entity (uploaded learning materials, PDF/MD/TXT)
-│   ├── profile.py              # ProfileItem entity and LearningProfile aggregate (skills, goals, levels)
+│   ├── profile.py              # ProfileItem entity (with optional description, duration, tools_used) and LearningProfile aggregate
 │   ├── recommendation.py       # Recommendation, KnowledgeGap, and AdaptiveLearningSummary domain models
 │   └── __init__.py             # Re-exports of all domain models
 ├── exceptions/                 # Granular domain exception hierarchy

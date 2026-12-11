@@ -67,6 +67,9 @@ def add_profile_item(
         name=payload.name,
         category=payload.category,
         level=payload.level,
+        description=payload.description,
+        duration=payload.duration,
+        tools_used=payload.tools_used,
         is_confirmed=payload.is_confirmed,
         source_type="manual",
     )
@@ -85,13 +88,16 @@ def update_profile_item(
     current_user: Annotated[User, Depends(get_current_user)],
     item_id: int = Path(..., ge=1, description="ID of the profile item"),
 ) -> ProfileItemSchema:
-    """Modify name, level, category, or confirmation status of a profile item."""
+    """Modify name, level, category, structured details, or confirmation status of a profile item."""
     item = profile_service.update_item(
         user_id=current_user.id or 1,
         item_id=item_id,
         name=payload.name,
         category=payload.category,
         level=payload.level,
+        description=payload.description,
+        duration=payload.duration,
+        tools_used=payload.tools_used,
         is_confirmed=payload.is_confirmed,
     )
     return ProfileItemSchema.model_validate(item)
