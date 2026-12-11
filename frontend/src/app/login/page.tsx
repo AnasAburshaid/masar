@@ -20,7 +20,7 @@ export default function LoginPage() {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setErrorMessage('Please enter both your email address and password.');
       return;
     }
@@ -28,13 +28,15 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      await login({ email, password });
+      await login({ email: email.trim(), password });
       router.push('/dashboard');
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         setErrorMessage(err.userMessage);
       } else {
-        setErrorMessage(err instanceof Error ? err.message : 'Login failed. Please verify your credentials.');
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Login failed. Please verify your credentials.'
+        );
       }
     } finally {
       setIsLoading(false);
@@ -42,125 +44,100 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex-1 flex min-h-[calc(100vh-4rem)]">
-      {/* Left Pane: Visual SaaS Showcase (Hidden on Mobile) */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-slate-900 text-white p-12 flex-col justify-between border-r border-slate-800">
-        {/* Subtle Ambient Background Gradients */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Developer Learning Platform
-          </div>
-          <h2 className="text-3xl font-extrabold tracking-tight leading-tight">
-            Structure your engineering growth with deliberate milestones.
+    <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 bg-[var(--bg-page)]">
+      {/* Left Pane: Theme-Harmonious Context Panel (Desktop) */}
+      <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between p-12 xl:p-16 bg-[var(--bg-subtle)]/60 border-r border-[var(--border-subtle)]">
+        <div className="space-y-4 max-w-md">
+          <h2 className="text-3xl font-bold tracking-[-0.025em] text-[var(--text-main)] leading-[1.15]">
+            Pick up right where you left off.
           </h2>
-          <p className="text-slate-400 text-sm max-w-md leading-relaxed">
-            Masar empowers developers to decompose ambitious technical domains into organized journeys, actionable topics, and progress metrics.
+          <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+            Your learning roadmaps, study notes, and AI mentor are ready whenever you are.
           </p>
         </div>
 
-        {/* Feature Highlights Grid */}
-        <div className="relative z-10 space-y-4 py-8">
-          <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/50 backdrop-blur-xs">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div>
-              <h4 className="text-xs font-semibold text-slate-200">Roadmap Hierarchies</h4>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Group topics by conceptual sections and track completion percentages per journey.
-              </p>
-            </div>
+        {/* Clean Workspace Snapshot */}
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-4 shadow-[0_16px_40px_-15px_rgba(9,9,11,0.06)] dark:shadow-[0_16px_40px_-15px_rgba(0,0,0,0.5)]">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              Active Journey
+            </span>
+            <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+              75% complete
+            </span>
           </div>
 
-          <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/50 backdrop-blur-xs">
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
+          <p className="text-base font-semibold text-[var(--text-main)]">
+            Distributed Backend Systems
+          </p>
+
+          <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+            <div className="h-full w-3/4 rounded-full bg-emerald-600 dark:bg-emerald-500" />
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center gap-2.5 text-xs text-[var(--text-muted)]">
+              <span className="w-4 h-4 rounded bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 flex items-center justify-center shrink-0">
+                <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+              <span className="line-through">Cache-aside vs. write-through</span>
             </div>
-            <div>
-              <h4 className="text-xs font-semibold text-slate-200">Contextual Topic Notes</h4>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Record insights, code snippets, and key takeaways directly attached to learning topics.
-              </p>
+            <div className="flex items-center gap-2.5 text-xs text-[var(--text-main)] font-medium">
+              <span className="w-4 h-4 rounded border border-[var(--border-strong)] bg-[var(--bg-page)] shrink-0" />
+              <span>Consistent hashing &amp; node failover</span>
             </div>
           </div>
         </div>
+      </aside>
 
-        {/* Security & Architecture Footer */}
-        <div className="relative z-10 pt-4 border-t border-slate-800/80 text-[11px] text-slate-500 flex items-center justify-between">
-          <span>Protected with PBKDF2 & JWT Auth</span>
-          <span>FastAPI Clean Architecture</span>
-        </div>
-      </div>
-
-      {/* Right Pane: Form Area */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 lg:p-16">
+      {/* Right Pane: Clean Sign-In Form */}
+      <div className="lg:col-span-7 flex items-center justify-center px-4 py-12 sm:px-8 lg:px-16">
         <div className="w-full max-w-md space-y-8">
-          <div>
-            <div className="inline-flex lg:hidden items-center justify-center w-10 h-10 rounded-xl bg-emerald-600 text-white font-bold text-lg mb-4 shadow-sm">
-              M
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Sign in to your account
+          <div className="space-y-2">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--text-main)]">
+              Welcome back
             </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Don&apos;t have an account yet?{' '}
-              <Link
-                href="/register"
-                className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-              >
-                Create one now
-              </Link>
+            <p className="text-sm text-[var(--text-muted)]">
+              Sign in to continue your learning journeys.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 sm:p-8 shadow-sm dark:shadow-xl backdrop-blur-sm transition-colors duration-200">
-            {errorMessage && (
-              <div className="mb-6 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
-                <svg className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <div className="flex-1 leading-relaxed">{errorMessage}</div>
-              </div>
-            )}
+          {errorMessage && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs sm:text-sm text-rose-700 dark:text-rose-300 flex items-start gap-2.5"
+            >
+              <svg className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span className="leading-relaxed">{errorMessage}</span>
+            </div>
+          )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label htmlFor="email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Email Address
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="developer@example.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
-                />
-              </div>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-1.5">
+              <label htmlFor="email" className="block text-xs font-semibold text-[var(--text-main)]">
+                Email address
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-main)] placeholder:text-[var(--text-muted)]/60 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
+              />
+            </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
-                  >
-                    {showPassword ? 'Hide password' : 'Show password'}
-                  </button>
-                </div>
+            <div className="space-y-1.5">
+              <label htmlFor="password" className="block text-xs font-semibold text-[var(--text-main)]">
+                Password
+              </label>
+              <div className="relative">
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
@@ -168,27 +145,55 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all font-mono"
+                  placeholder="Enter your password"
+                  className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-main)] placeholder:text-[var(--text-muted)]/60 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+                >
+                  {showPassword ? (
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    </svg>
+                  ) : (
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                  )}
+                </button>
               </div>
+            </div>
 
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/30 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {isLoading ? (
-                  <>
-                    <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                    <span>Signing in...</span>
-                  </>
-                ) : (
-                  <span>Sign In →</span>
-                )}
-              </button>
-            </form>
-          </div>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 disabled:opacity-50 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {isLoading ? (
+                <>
+                  <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                  <span>Signing in...</span>
+                </>
+              ) : (
+                <span>Sign in</span>
+              )}
+            </button>
+          </form>
+
+          <p className="text-center text-sm text-[var(--text-muted)]">
+            Don&apos;t have an account?{' '}
+            <Link
+              href="/register"
+              className="font-semibold text-[var(--text-main)] hover:text-emerald-600 dark:hover:text-emerald-400 underline underline-offset-4 transition-colors"
+            >
+              Create one
+            </Link>
+          </p>
         </div>
       </div>
     </div>

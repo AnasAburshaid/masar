@@ -15,7 +15,7 @@ frontend/
 │   │   ├── page.tsx            # Landing page (hero, interactive workspace preview, features, workflow)
 │   │   ├── layout.tsx          # RootLayout (Geist fonts, ThemeProvider, AuthProvider)
 │   │   ├── globals.css         # Tailwind v4 import, @variant dark override, CSS tokens
-│   │   ├── login/page.tsx      # Sign-in page with SaaS split-screen layout
+│   │   ├── login/page.tsx      # Sign-in page with theme-harmonious split layout and active journey snapshot
 │   │   ├── register/page.tsx   # Sign-up page with live validation & auto-login
 │   │   ├── dashboard/page.tsx  # Progress dashboard, KPI grid, roadmap distribution meter
 │   │   ├── profile/page.tsx    # Knowledge profile (verified skills, AI-inferred items review, bio editor)
