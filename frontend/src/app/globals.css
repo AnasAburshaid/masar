@@ -3,28 +3,28 @@
 @variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --bg-page: #fafbfd;
+  --bg-page: #ffffff;
   --bg-surface: #ffffff;
-  --bg-subtle: #f1f5f9;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text-main: #0b1120;
-  --text-muted: #475569;
-  --brand-primary: #059669;
-  --brand-accent: #0d9488;
+  --bg-subtle: #f4f4f5;
+  --border-subtle: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text-main: #09090b;
+  --text-muted: #52525b;
+  --brand-primary: #09090b;
+  --brand-accent: #059669;
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  --bg-page: #070b14;
-  --bg-surface: #0f172a;
-  --bg-subtle: #162033;
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --brand-primary: #10b981;
-  --brand-accent: #2dd4bf;
+  --bg-page: #09090b;
+  --bg-surface: #111113;
+  --bg-subtle: #18181b;
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
+  --text-main: #fafafa;
+  --text-muted: #a1a1aa;
+  --brand-primary: #fafafa;
+  --brand-accent: #10b981;
 }
 
 html {
@@ -50,11 +50,11 @@ body {
 }
 
 ::selection {
-  background-color: rgba(16, 185, 129, 0.22);
+  background-color: rgba(16, 185, 129, 0.2);
   color: var(--text-main);
 }
 
 .dark ::selection {
-  background-color: rgba(45, 212, 191, 0.25);
+  background-color: rgba(16, 185, 129, 0.28);
   color: #ffffff;
 }
