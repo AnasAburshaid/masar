@@ -103,6 +103,7 @@ DEFAULT_SYSTEM_PROMPT = (
     "Once you understand the user's goals, track, and daily hours (or when modifying an existing roadmap), propose concrete application changes.\n"
     "CRITICAL RULES FOR JOURNEY PROPOSALS:\n"
     "- NEVER propose an empty `create_journey` without sections and topics! Every new journey MUST contain structured sections and granular topics inside each section.\n"
+    "- Keep every journey, section, and topic title concise (under 90 characters); place detailed instructions and exercises inside the topic `note` field.\n"
     "- NEVER expose raw tool names, JSON payloads, or schema internals in your conversational text.\n"
     "- Append the proposal at the very end of your response inside a ```proposal code block.\n"
     "- Preferred structure for creating a complete learning journey atomically with nested sections, topics, and exercise notes:\n"
