@@ -21,7 +21,7 @@ export default function RegisterPage() {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!email || !password || !confirmPassword) {
+    if (!email.trim() || !password || !confirmPassword) {
       setErrorMessage('Please fill in all required fields.');
       return;
     }
@@ -39,18 +39,16 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      // 1. Register account
-      await register({ email, password });
-
-      // 2. Automatically log in upon successful registration
-      await login({ email, password });
-
+      await register({ email: email.trim(), password });
+      await login({ email: email.trim(), password });
       router.push('/dashboard');
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         setErrorMessage(err.userMessage);
       } else {
-        setErrorMessage(err instanceof Error ? err.message : 'Registration failed. Please try again.');
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Registration failed. Please try again.'
+        );
       }
     } finally {
       setIsLoading(false);
@@ -58,128 +56,79 @@ export default function RegisterPage() {
   };
 
   const isPasswordLongEnough = password.length >= 8;
-  const doPasswordsMatch = password.length > 0 && confirmPassword.length > 0 && password === confirmPassword;
+  const doPasswordsMatch =
+    password.length > 0 && confirmPassword.length > 0 && password === confirmPassword;
 
   return (
-    <div className="flex-1 flex min-h-[calc(100vh-4rem)]">
-      {/* Left Pane: Visual SaaS Showcase (Hidden on Mobile) */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-slate-900 text-white p-12 flex-col justify-between border-r border-slate-800">
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-teal-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
+    <div className="relative flex-1 flex items-center justify-center px-4 py-12 sm:px-6 overflow-hidden bg-[#f7f9fc] dark:bg-[#07090f] transition-colors duration-200">
+      {/* Subtle Atmospheric Backdrop (Light & Dark) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(16,185,129,0.13),transparent_65%)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(16,185,129,0.18),transparent_65%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(20,184,166,0.08),transparent_60%)] dark:bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(45,212,191,0.09),transparent_60%)]"
+      />
 
-        <div className="relative z-10 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Start Your Engineering Journey
-          </div>
-          <h2 className="text-3xl font-extrabold tracking-tight leading-tight">
-            Stop losing track of tutorials, docs, and half-finished topics.
-          </h2>
-          <p className="text-slate-400 text-sm max-w-md leading-relaxed">
-            Create structured learning paths for Distributed Systems, Modern Frontend, Cloud Architecture, or any domain you aim to master.
-          </p>
+      <div className="relative z-10 w-full max-w-[400px] space-y-6">
+        {/* Centered Brand Identity */}
+        <div className="flex flex-col items-center text-center space-y-3">
+          <Link
+            href="/"
+            aria-label="Masar Home"
+            className="w-11 h-11 rounded-2xl bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white dark:text-zinc-950 shadow-[0_8px_20px_-6px_rgba(5,150,105,0.45)] dark:shadow-[0_8px_24px_-6px_rgba(16,185,129,0.4)] transition-transform hover:scale-[1.04]"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2.4}
+                d="M13 10V3L4 14h7v7l9-11h-7z"
+              />
+            </svg>
+          </Link>
+          <h1 className="text-2xl font-bold tracking-[-0.025em] text-zinc-950 dark:text-zinc-50">
+            Create your Masar account
+          </h1>
         </div>
 
-        {/* Steps Card Showcase */}
-        <div className="relative z-10 space-y-3 py-8">
-          <div className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 flex items-center gap-3.5">
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0">
-              1
+        {/* Clean Elevated Auth Card */}
+        <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0f1219] p-6 sm:p-7 shadow-[0_20px_48px_-16px_rgba(15,23,42,0.08)] dark:shadow-[0_24px_56px_-16px_rgba(0,0,0,0.75)]">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mb-5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5"
+            >
+              <svg className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span className="leading-relaxed">{errorMessage}</span>
             </div>
-            <div className="text-xs">
-              <span className="font-semibold text-slate-200">Define Learning Journeys</span>
-              <p className="text-slate-400 text-[11px] mt-0.5">Map out your curriculum into bite-sized sections.</p>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="email" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#fafbfd] dark:bg-[#090c12] border border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
+              />
             </div>
-          </div>
 
-          <div className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 flex items-center gap-3.5">
-            <div className="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-400 font-bold text-xs flex items-center justify-center shrink-0">
-              2
-            </div>
-            <div className="text-xs">
-              <span className="font-semibold text-slate-200">Check Off Topic Milestones</span>
-              <p className="text-slate-400 text-[11px] mt-0.5">Track genuine completion with instant progress feedback.</p>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 flex items-center gap-3.5">
-            <div className="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 font-bold text-xs flex items-center justify-center shrink-0">
-              3
-            </div>
-            <div className="text-xs">
-              <span className="font-semibold text-slate-200">Retain Knowledge with Notes</span>
-              <p className="text-slate-400 text-[11px] mt-0.5">Capture technical insights and commands directly with topics.</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="relative z-10 pt-4 border-t border-slate-800/80 text-[11px] text-slate-500 flex items-center justify-between">
-          <span>Single-User Isolation & Ownership</span>
-          <span>Open Source REST Engine</span>
-        </div>
-      </div>
-
-      {/* Right Pane: Registration Form */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 lg:p-16">
-        <div className="w-full max-w-md space-y-8">
-          <div>
-            <div className="inline-flex lg:hidden items-center justify-center w-10 h-10 rounded-xl bg-emerald-600 text-white font-bold text-lg mb-4 shadow-sm">
-              M
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Create your account
-            </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Already have an account?{' '}
-              <Link
-                href="/login"
-                className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-              >
-                Sign in here
-              </Link>
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 sm:p-8 shadow-sm dark:shadow-xl backdrop-blur-sm transition-colors duration-200">
-            {errorMessage && (
-              <div className="mb-6 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
-                <svg className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <div className="flex-1 leading-relaxed">{errorMessage}</div>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Email Address
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="developer@example.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
-                  >
-                    {showPassword ? 'Hide password' : 'Show password'}
-                  </button>
-                </div>
+            <div className="space-y-1.5">
+              <label htmlFor="password" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Password
+              </label>
+              <div className="relative">
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
@@ -188,59 +137,107 @@ export default function RegisterPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all font-mono"
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#fafbfd] dark:bg-[#090c12] border border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
                 />
-                <div className="mt-1 flex items-center gap-1.5 text-[11px]">
-                  <span className={`w-1.5 h-1.5 rounded-full ${isPasswordLongEnough ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600'}`} />
-                  <span className={isPasswordLongEnough ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}>
-                    At least 8 characters
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="confirmPassword" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Confirm Password
-                </label>
-                <input
-                  id="confirmPassword"
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Repeat your password"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all font-mono"
-                />
-                {confirmPassword.length > 0 && (
-                  <div className="mt-1 flex items-center gap-1.5 text-[11px]">
-                    <span className={`w-1.5 h-1.5 rounded-full ${doPasswordsMatch ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                    <span className={doPasswordsMatch ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}>
-                      {doPasswordsMatch ? 'Passwords match' : 'Passwords do not match'}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-2">
                 <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/30 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  {isLoading ? (
-                    <>
-                      <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                      <span>Creating account...</span>
-                    </>
+                  {showPassword ? (
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    </svg>
                   ) : (
-                    <span>Create Account & Start Learning →</span>
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
                   )}
                 </button>
               </div>
-            </form>
-          </div>
+              <div className="flex items-center gap-1.5 text-[11px] pt-0.5">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isPasswordLongEnough
+                      ? 'bg-emerald-500'
+                      : 'bg-zinc-300 dark:bg-zinc-600'
+                  }`}
+                />
+                <span
+                  className={
+                    isPasswordLongEnough
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                  }
+                >
+                  At least 8 characters
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="confirmPassword" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Confirm password
+              </label>
+              <input
+                id="confirmPassword"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#fafbfd] dark:bg-[#090c12] border border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
+              />
+              {confirmPassword.length > 0 && (
+                <div className="flex items-center gap-1.5 text-[11px] pt-0.5">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      doPasswordsMatch ? 'bg-emerald-500' : 'bg-rose-500'
+                    }`}
+                  />
+                  <span
+                    className={
+                      doPasswordsMatch
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-rose-500'
+                    }
+                  >
+                    {doPasswordsMatch ? 'Passwords match' : 'Passwords do not match'}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full mt-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 disabled:opacity-50 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {isLoading ? (
+                <>
+                  <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                  <span>Creating account...</span>
+                </>
+              ) : (
+                <span>Create account</span>
+              )}
+            </button>
+          </form>
         </div>
+
+        <p className="text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+          Already have an account?{' '}
+          <Link
+            href="/login"
+            className="font-semibold text-zinc-950 dark:text-zinc-100 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+          >
+            Sign in
+          </Link>
+        </p>
       </div>
     </div>
   );

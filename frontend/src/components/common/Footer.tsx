@@ -1,11 +1,19 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 
-export function Footer() {
+const WORKSPACE_PREFIXES = ['/dashboard', '/journeys', '/profile', '/chat'];
+
+function FooterContent() {
   const { isAuthenticated } = useAuth();
+  const pathname = usePathname();
+
+  if (WORKSPACE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+    return null;
+  }
 
   return (
     <footer className="w-full border-t border-[var(--border-subtle)] bg-[var(--bg-page)] py-6 text-xs text-[var(--text-muted)] transition-colors duration-200">
@@ -18,20 +26,9 @@ export function Footer() {
 
         <nav aria-label="Footer navigation" className="flex items-center gap-5">
           {isAuthenticated ? (
-            <>
-              <Link href="/dashboard" className="hover:text-[var(--text-main)] transition-colors">
-                Dashboard
-              </Link>
-              <Link href="/journeys" className="hover:text-[var(--text-main)] transition-colors">
-                Journeys
-              </Link>
-              <Link href="/profile" className="hover:text-[var(--text-main)] transition-colors">
-                Profile
-              </Link>
-              <Link href="/chat" className="hover:text-[var(--text-main)] transition-colors">
-                AI Chat
-              </Link>
-            </>
+            <Link href="/dashboard" className="hover:text-[var(--text-main)] transition-colors font-medium text-[var(--text-main)]">
+              Open workspace
+            </Link>
           ) : (
             <>
               <Link href="/login" className="hover:text-[var(--text-main)] transition-colors">
@@ -45,5 +42,13 @@ export function Footer() {
         </nav>
       </div>
     </footer>
+  );
+}
+
+export function Footer() {
+  return (
+    <Suspense fallback={null}>
+      <FooterContent />
+    </Suspense>
   );
 }
