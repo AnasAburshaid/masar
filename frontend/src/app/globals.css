@@ -3,31 +3,33 @@
 @variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --bg-page: #f8fafc;
+  --bg-page: #ffffff;
   --bg-surface: #ffffff;
-  --bg-subtle: #f1f5f9;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text-main: #0f172a;
-  --text-muted: #64748b;
-  --brand-primary: #4f46e5;
+  --bg-subtle: #f4f4f5;
+  --border-subtle: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text-main: #09090b;
+  --text-muted: #52525b;
+  --brand-primary: #09090b;
   --brand-accent: #059669;
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  --bg-page: #0b0f19;
-  --bg-surface: #111827;
-  --bg-subtle: #161f30;
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --brand-primary: #6366f1;
+  --bg-page: #09090b;
+  --bg-surface: #111113;
+  --bg-subtle: #18181b;
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
+  --text-main: #fafafa;
+  --text-muted: #a1a1aa;
+  --brand-primary: #fafafa;
   --brand-accent: #10b981;
 }
 
 html {
   color-scheme: light dark;
+  scroll-behavior: smooth;
 }
 
 html.dark {
@@ -44,5 +46,15 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 200ms var(--ease-out-expo), color 200ms var(--ease-out-expo);
+}
+
+::selection {
+  background-color: rgba(16, 185, 129, 0.2);
+  color: var(--text-main);
+}
+
+.dark ::selection {
+  background-color: rgba(16, 185, 129, 0.28);
+  color: #ffffff;
 }

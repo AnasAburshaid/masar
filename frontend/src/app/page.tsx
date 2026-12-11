@@ -1,111 +1,284 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { HealthWidget } from '@/components/common/HealthWidget';
 import { useAuth } from '@/context/AuthContext';
+
+type PreviewTab = 'roadmap' | 'mentor' | 'profile';
+
+interface PreviewTopic {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+const INITIAL_TOPICS: PreviewTopic[] = [
+  { id: 't1', title: 'Cache-aside vs. write-through strategies', completed: true },
+  { id: 't2', title: 'Eviction policies & TTL jitter', completed: true },
+  { id: 't3', title: 'Consistent hashing across Redis shards', completed: false },
+];
 
 export default function HomePage() {
   const { isAuthenticated } = useAuth();
+  const [activeTab, setActiveTab] = useState<PreviewTab>('roadmap');
+  const [topics, setTopics] = useState<PreviewTopic[]>(INITIAL_TOPICS);
+  const [proposalStatus, setProposalStatus] = useState<'pending' | 'approved' | 'dismissed'>('pending');
+  const [skillStatus, setSkillStatus] = useState<'pending' | 'confirmed' | 'dismissed'>('pending');
+
+  const completedCount = topics.filter((t) => t.completed).length;
+  const completionPct = Math.round((completedCount / topics.length) * 100);
+
+  const toggleTopic = (id: string) => {
+    setTopics((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
+    );
+  };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 py-12 sm:py-20 transition-colors duration-200">
-      <div className="max-w-4xl w-full text-center space-y-6">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20 shadow-xs">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Developer Learning Tracker • Full-Stack Platform</span>
-        </div>
-
-        <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
-          Master Engineering Domains <br className="hidden sm:inline" />
-          <span className="bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300 bg-clip-text text-transparent">
-            One Structured Step at a Time
-          </span>
+    <div className="flex-1 flex flex-col bg-[var(--bg-page)]">
+      {/* Focused Hero + Interactive Workspace Preview */}
+      <section className="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pt-20 sm:pb-20 flex flex-col items-center text-center">
+        <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-[-0.03em] text-[var(--text-main)] leading-[1.08] max-w-3xl text-balance">
+          Master technical skills with a clear roadmap.
         </h1>
 
-        <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
-          Masar transforms scattered bookmarks and unorganized notes into actionable learning journeys. Track sections, check off topics, record insights, and measure real progress.
+        <p className="mt-5 text-base sm:text-lg text-[var(--text-muted)] max-w-xl leading-relaxed">
+          Organize your learning into structured journeys, keep notes in context, and get AI mentorship you control.
         </p>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           {isAuthenticated ? (
             <Link
               href="/dashboard"
-              className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-all shadow-sm shadow-emerald-600/30 hover:scale-[1.02]"
+              className="px-6 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-semibold text-sm active:scale-[0.98] transition-all"
             >
-              Open Dashboard →
+              Open dashboard
             </Link>
           ) : (
             <>
               <Link
                 href="/register"
-                className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-all shadow-sm shadow-emerald-600/30 hover:scale-[1.02]"
+                className="px-6 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-semibold text-sm active:scale-[0.98] transition-all"
               >
-                Start Learning Now
+                Start learning free
               </Link>
               <Link
                 href="/login"
-                className="px-6 py-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-sm border border-slate-200 dark:border-slate-700 transition-all shadow-xs"
+                className="px-6 py-3 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] font-semibold text-sm border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all"
               >
-                Sign In
+                Sign in
               </Link>
             </>
           )}
-
-          <a
-            href="http://localhost:8000/docs"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-5 py-3 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 font-medium text-sm hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
-          >
-            FastAPI Docs ↗
-          </a>
         </div>
-      </div>
 
-      {/* Backend API Health Status Indicator */}
-      <div className="w-full mt-14 sm:mt-18">
-        <HealthWidget />
-      </div>
+        {/* Interactive Product Preview */}
+        <div className="mt-12 w-full max-w-3xl text-left rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_24px_60px_-15px_rgba(9,9,11,0.08)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] overflow-hidden">
+          <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              Interactive preview
+            </span>
 
-      {/* Core Architectural Pillars */}
-      <div className="max-w-5xl w-full mt-16 grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/50 border border-slate-200/90 dark:border-slate-800/80 shadow-xs hover:shadow-md transition-all">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
+            <div
+              role="tablist"
+              aria-label="Workspace preview"
+              className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)]"
+            >
+              {(['roadmap', 'mentor', 'profile'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors cursor-pointer ${
+                    activeTab === tab
+                      ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  {tab === 'mentor' ? 'AI Mentor' : tab}
+                </button>
+              ))}
+            </div>
           </div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Clean Layered Design</h3>
-          <p className="mt-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-            Strict domain models, decoupled service abstractions, repository interfaces, and presentation boundaries.
-          </p>
-        </div>
 
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/50 border border-slate-200/90 dark:border-slate-800/80 shadow-xs hover:shadow-md transition-all">
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Stateless JWT Auth</h3>
-          <p className="mt-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-            PBKDF2 salted password hashing, signed access tokens, and strict cascading data ownership rules.
-          </p>
-        </div>
+          <div className="p-5 sm:p-6 min-h-[250px] flex flex-col justify-center">
+            {activeTab === 'roadmap' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-sm font-semibold text-[var(--text-main)]">
+                    Distributed Backend Systems
+                  </span>
+                  <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {completionPct}% complete ({completedCount}/{topics.length})
+                  </span>
+                </div>
 
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/50 border border-slate-200/90 dark:border-slate-800/80 shadow-xs hover:shadow-md transition-all">
-          <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-4">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
+                <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${completionPct}%` }}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  {topics.map((topic) => (
+                    <button
+                      key={topic.id}
+                      type="button"
+                      onClick={() => toggleTopic(topic.id)}
+                      className="w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                    >
+                      <span
+                        className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border transition-colors ${
+                          topic.completed
+                            ? 'bg-emerald-600 border-emerald-600 dark:bg-emerald-500 dark:border-emerald-500 text-white dark:text-zinc-950'
+                            : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
+                        }`}
+                      >
+                        {topic.completed && (
+                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.8} d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                      </span>
+                      <span
+                        className={`text-sm ${
+                          topic.completed
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-main)] font-medium'
+                        }`}
+                      >
+                        {topic.title}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'mentor' && (
+              <div className="space-y-4">
+                <p className="text-sm text-[var(--text-muted)]">
+                  &ldquo;Add <strong className="text-[var(--text-main)] font-medium">Consistent Hashing</strong> before Pub/Sub to close your distributed caching gap.&rdquo;
+                </p>
+
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--text-main)]">
+                      Proposed topic: Consistent Hashing &amp; Failover
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      {proposalStatus === 'approved'
+                        ? 'Added to your roadmap.'
+                        : proposalStatus === 'dismissed'
+                          ? 'Proposal dismissed.'
+                          : 'Waiting for your approval before modifying your journey.'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setProposalStatus('approved')}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 transition-colors cursor-pointer"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProposalStatus('dismissed')}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] transition-colors cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'profile' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  {['Python', 'FastAPI', 'PostgreSQL', 'Goal: Distributed Systems'].map((item) => (
+                    <span
+                      key={item}
+                      className="px-3 py-1 rounded-lg text-xs font-medium bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-subtle)]"
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--text-main)]">
+                      Extracted from notes: Redis Caching
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      {skillStatus === 'confirmed'
+                        ? 'Confirmed and saved to your profile.'
+                        : skillStatus === 'dismissed'
+                          ? 'Removed from suggestions.'
+                          : 'Confirm to personalize future AI recommendations.'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSkillStatus('confirmed')}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 transition-colors cursor-pointer"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSkillStatus('dismissed')}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] transition-colors cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Milestone Analytics</h3>
-          <p className="mt-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-            Real-time percentage calculations, section breakdowns, and genuine completion tracking.
-          </p>
         </div>
-      </div>
+      </section>
+
+      {/* Core Pillars Strip */}
+      <section className="border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-10">
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold text-[var(--text-main)]">
+              Structured Roadmaps
+            </h2>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+              Break any engineering domain into journeys, sections, topics, and study notes.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold text-[var(--text-main)]">
+              AI Mentor You Control
+            </h2>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+              Get next-step guidance and roadmap updates you approve before anything changes.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold text-[var(--text-main)]">
+              Knowledge Profile
+            </h2>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+              Save confirmed skills and extract topics from PDFs so advice matches your level.
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
