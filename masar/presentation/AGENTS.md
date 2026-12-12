@@ -46,7 +46,7 @@ masar/presentation/
 3. **Centralized Exception Handling:**
    - Handlers in `app.py` catch domain exceptions and map them to standard HTTP status codes:
      - `EntityNotFoundError` / `ActionProposalNotFoundError` ➔ `404 Not Found`
-     - `ValidationError` / `InvalidActionParametersError` / `ActionProposalAlreadyResolvedError` / `ActionExecutionError` / `UnknownToolError` / `RecommendationError` ➔ `400 Bad Request` / `422 Unprocessable Entity`
+     - `ValidationError` / `InsufficientTopicContextError` (returns `code: "insufficient_topic_context"`) / `InvalidActionParametersError` / `ActionProposalAlreadyResolvedError` / `ActionExecutionError` / `UnknownToolError` / `RecommendationError` ➔ `400 Bad Request` / `422 Unprocessable Entity`
      - `UnauthorizedError` / `AuthenticationError` / `AIAuthenticationError` ➔ `401 Unauthorized`
      - `ForbiddenError` / `AccessDeniedError` / `ActionProposalAccessDeniedError` ➔ `403 Forbidden`
      - `ConflictError` / `UserAlreadyExistsError` ➔ `409 Conflict`

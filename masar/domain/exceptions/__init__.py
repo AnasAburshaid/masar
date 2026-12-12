@@ -22,6 +22,7 @@ from masar.domain.exceptions.assessment import (
     AssessmentAttemptNotFoundError,
     AssessmentError,
     AssessmentNotFoundError,
+    InsufficientTopicContextError,
     InvalidAssessmentDataError,
 )
 from masar.domain.exceptions.base import (
@@ -105,6 +106,7 @@ __all__ = [
     "EntityNotFoundError",
     "FieldLengthError",
     "FileTooLargeError",
+    "InsufficientTopicContextError",
     "InvalidActionParametersError",
     "InvalidAssessmentDataError",
     "InvalidCredentialsError",

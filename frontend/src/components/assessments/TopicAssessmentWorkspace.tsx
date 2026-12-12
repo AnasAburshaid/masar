@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ApiError } from '@/services/api/errors';
 import { assessmentService } from '@/services/api/assessments';
+import { noteService } from '@/services/api/notes';
 import { topicService } from '@/services/api/topics';
 import type {
   Assessment,
@@ -56,6 +57,9 @@ export function TopicAssessmentWorkspace({
   const [isGenerating, setIsGenerating] = useState(false);
   const [startingAssessmentId, setStartingAssessmentId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [insufficientContextMessage, setInsufficientContextMessage] = useState<string | null>(null);
+  const [quickNoteContent, setQuickNoteContent] = useState('');
+  const [isSavingNoteAndRetry, setIsSavingNoteAndRetry] = useState(false);
 
   // Active attempt state
   const [stage, setStage] = useState<WorkspaceStage>('setup');
@@ -257,6 +261,7 @@ export function TopicAssessmentWorkspace({
   const handleGenerateAndStart = async (e: React.FormEvent) => {
     e.preventDefault();
     setActionError(null);
+    setInsufficientContextMessage(null);
     setIsGenerating(true);
     try {
       const created = await assessmentService.generateAssessment(topicId, {
@@ -270,14 +275,65 @@ export function TopicAssessmentWorkspace({
       setSelectedAnswers({});
       setCurrentQuestionIndex(0);
       setCompletedResult(null);
+      setQuickNoteContent('');
       setStage('taking');
     } catch (err: unknown) {
-      setActionError(
-        err instanceof ApiError
-          ? err.userMessage
-          : 'Could not generate an assessment right now. Please try again.'
-      );
+      if (err instanceof ApiError && err.isInsufficientTopicContext) {
+        setInsufficientContextMessage(err.userMessage);
+      } else {
+        setActionError(
+          err instanceof ApiError
+            ? err.userMessage
+            : 'Could not generate an assessment right now. Please try again.'
+        );
+      }
     } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleSaveQuickNoteAndGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = quickNoteContent.trim();
+    if (!trimmed) {
+      setActionError('Please enter study notes describing what this topic covers before generating.');
+      return;
+    }
+
+    setActionError(null);
+    setIsSavingNoteAndRetry(true);
+    setIsGenerating(true);
+    try {
+      await noteService.createNote({
+        topic_id: topicId,
+        content: trimmed,
+      });
+      const created = await assessmentService.generateAssessment(topicId, {
+        question_count: questionCount,
+        difficulty,
+      });
+      setSavedAssessments((prev) => [created, ...prev]);
+      const attempt = await assessmentService.startAttempt(created.id);
+      setActiveAssessment(created);
+      setActiveAttempt(attempt);
+      setSelectedAnswers({});
+      setCurrentQuestionIndex(0);
+      setCompletedResult(null);
+      setInsufficientContextMessage(null);
+      setQuickNoteContent('');
+      setStage('taking');
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.isInsufficientTopicContext) {
+        setInsufficientContextMessage(err.userMessage);
+      } else {
+        setActionError(
+          err instanceof ApiError
+            ? err.userMessage
+            : 'Saved your note, but could not generate the assessment right now. Please try again.'
+        );
+      }
+    } finally {
+      setIsSavingNoteAndRetry(false);
       setIsGenerating(false);
     }
   };
@@ -416,6 +472,65 @@ export function TopicAssessmentWorkspace({
         </div>
       </div>
 
+      {/* Insufficient / Ambiguous Topic Context Guidance */}
+      {insufficientContextMessage && stage === 'setup' && (
+        <div
+          role="alert"
+          className="p-4 sm:p-5 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800/70 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                More topic context or study notes needed
+              </h2>
+              <p className="text-xs sm:text-sm text-amber-800 dark:text-amber-200/90 leading-relaxed">
+                {insufficientContextMessage}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setInsufficientContextMessage(null)}
+              className="text-xs font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveQuickNoteAndGenerate} className="space-y-2.5">
+            <label
+              htmlFor="quick-topic-note"
+              className="block text-xs font-medium text-amber-900 dark:text-amber-200"
+            >
+              Add a quick study note explaining what this topic covers
+            </label>
+            <textarea
+              id="quick-topic-note"
+              rows={3}
+              value={quickNoteContent}
+              onChange={(e) => setQuickNoteContent(e.target.value)}
+              disabled={isSavingNoteAndRetry}
+              placeholder="Describe key concepts, subtopics, or reference points for this topic..."
+              className="w-full rounded-xl border border-amber-300 dark:border-amber-800/80 bg-[var(--bg-surface)] px-3 py-2 text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+            />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="submit"
+                disabled={isSavingNoteAndRetry || !quickNoteContent.trim()}
+                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 disabled:opacity-55 text-white dark:text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {isSavingNoteAndRetry ? 'Saving Note & Generating...' : 'Save Note & Generate Assessment'}
+              </button>
+              <Link
+                href={backHref}
+                className="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
+              >
+                Edit Topic in Journey
+              </Link>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Inline Action Error Banner */}
       {actionError && (
         <div
@@ -446,7 +561,7 @@ export function TopicAssessmentWorkspace({
                 Generate a practice MCQ quiz
               </h2>
               <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
-                Questions are tailored from this topic&apos;s journey context and your study notes.
+                Questions focus strictly on this topic and your study notes, using parent roadmap context only when relevant.
               </p>
             </div>
 

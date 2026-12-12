@@ -62,7 +62,7 @@ masar/application/
 │   ├── document_service.py     # Document uploads, text extraction, AI summarization, and retrieval
 │   ├── profile_service.py      # Personal knowledge profile, duplicate prevention, unknown-skill filtering, structured project/experience metadata, doc extraction
 │   ├── recommendation_service.py # Adaptive learning next-steps, knowledge gaps detection, journey improvement
-│   ├── assessment_generation_service.py # AI-powered topic MCQ generation with curriculum context & strict JSON validation
+│   ├── assessment_generation_service.py # AI-powered topic MCQ generation prioritizing Topic Title/Notes, conflict/insufficient-context detection & strict JSON validation
 │   ├── assessment_service.py   # Assessment retrieval, attempt start/submit lifecycle, server-side scoring, and history
 │   └── __init__.py
 ├── __init__.py                 # Top-level application re-exports

@@ -23,6 +23,7 @@ from masar.domain.exceptions import (
     EmptyDocumentError,
     EntityNotFoundError,
     FileTooLargeError,
+    InsufficientTopicContextError,
     ProfileAccessDeniedError,
     ProfileError,
     ProfileItemNotFoundError,
@@ -73,6 +74,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
             content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(InsufficientTopicContextError)
+    async def insufficient_topic_context_handler(
+        request: Request, exc: InsufficientTopicContextError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={
+                "detail": str(exc),
+                "code": "insufficient_topic_context",
+            },
         )
 
     @app.exception_handler(ValidationError)

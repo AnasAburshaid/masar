@@ -33,7 +33,7 @@ masar/domain/
 │   ├── note.py                 # NoteNotFound, NoteContentRequired, etc.
 │   ├── user.py                 # UserNotFound, UserAlreadyExists, InvalidCredentials, etc.
 │   ├── ai.py                   # AIError, AIAuthenticationError, AIRateLimitError, AITimeoutError, etc.
-│   ├── assessment.py           # AssessmentError, AssessmentNotFoundError, AssessmentAttemptNotFoundError, AssessmentAccessDeniedError, InvalidAssessmentDataError
+│   ├── assessment.py           # AssessmentError, AssessmentNotFoundError, AssessmentAttemptNotFoundError, AssessmentAccessDeniedError, InvalidAssessmentDataError, InsufficientTopicContextError
 │   ├── conversation.py         # ConversationNotFound, ConversationAccessDenied, etc.
 │   ├── action.py               # UnknownToolError, ActionProposalNotFoundError, ActionExecutionError, etc.
 │   ├── document.py             # DocumentError, UnsupportedFileType, FileTooLarge, etc.

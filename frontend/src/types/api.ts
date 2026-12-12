@@ -11,6 +11,7 @@ export interface RequestOptions extends RequestInit {
 
 export interface ApiErrorResponse {
   detail?: string | Array<{ loc?: string[]; msg?: string; type?: string }>;
+  code?: string;
   message?: string;
   error?: string;
 }

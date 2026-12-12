@@ -6,6 +6,7 @@ import type { ApiErrorResponse } from '@/types/api';
 export class ApiError extends Error {
   public readonly status: number;
   public readonly detail?: string;
+  public readonly code?: string;
   public readonly validationErrors?: Array<{ loc?: string[]; msg?: string; type?: string }>;
   public readonly isNetworkError: boolean;
   public readonly rawResponse?: unknown;
@@ -14,6 +15,7 @@ export class ApiError extends Error {
     message: string;
     status?: number;
     detail?: string;
+    code?: string;
     validationErrors?: Array<{ loc?: string[]; msg?: string; type?: string }>;
     isNetworkError?: boolean;
     rawResponse?: unknown;
@@ -22,6 +24,7 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = options.status ?? 0;
     this.detail = options.detail;
+    this.code = options.code;
     this.validationErrors = options.validationErrors;
     this.isNetworkError = options.isNetworkError ?? false;
     this.rawResponse = options.rawResponse;
@@ -56,6 +59,13 @@ export class ApiError extends Error {
    */
   public get isValidationError(): boolean {
     return this.status === 422;
+  }
+
+  /**
+   * Helper to identify assessment generation blocked by insufficient or conflicting topic context.
+   */
+  public get isInsufficientTopicContext(): boolean {
+    return this.status === 422 && this.code === 'insufficient_topic_context';
   }
 
   /**
@@ -98,9 +108,13 @@ export class ApiError extends Error {
     }
 
     let detail: string | undefined;
+    let code: string | undefined;
     let validationErrors: Array<{ loc?: string[]; msg?: string; type?: string }> | undefined;
 
     if (parsedBody) {
+      if (typeof parsedBody.code === 'string') {
+        code = parsedBody.code;
+      }
       if (typeof parsedBody.detail === 'string') {
         detail = parsedBody.detail;
       } else if (Array.isArray(parsedBody.detail)) {
@@ -120,6 +134,7 @@ export class ApiError extends Error {
       message,
       status: response.status,
       detail,
+      code,
       validationErrors,
       isNetworkError: false,
       rawResponse: parsedBody || fallbackText,

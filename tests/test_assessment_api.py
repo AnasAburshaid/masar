@@ -500,6 +500,82 @@ class TestAssessmentAPI(unittest.TestCase):
                 close_all_sessions()
                 get_engine(db_url).dispose()
 
+    def test_insufficient_topic_context_returns_422_without_persisting_and_recovers_with_notes(self) -> None:
+        batman_topic = self.client.post(
+            "/topics",
+            json={"section_id": self.section_id, "title": "Batman"},
+            headers=self.headers_a,
+        ).json()
+        batman_topic_id = batman_topic["id"]
+
+        self._enqueue_mock_ai(
+            json.dumps(
+                {
+                    "status": "insufficient_context",
+                    "message": "Topic 'Batman' conflicts with Concurrency Control and lacks study notes.",
+                }
+            )
+        )
+
+        fail_res = self.client.post(
+            f"/topics/{batman_topic_id}/assessments/generate",
+            json={"question_count": 2, "difficulty": "medium"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(fail_res.status_code, 422)
+        payload = fail_res.json()
+        self.assertEqual(payload["code"], "insufficient_topic_context")
+        self.assertIn("study notes", payload["detail"].lower())
+
+        # Verify nothing was persisted on insufficient-context rejection
+        list_res = self.client.get(
+            f"/topics/{batman_topic_id}/assessments",
+            headers=self.headers_a,
+        )
+        self.assertEqual(list_res.status_code, 200)
+        self.assertEqual(list_res.json(), [])
+
+        # Adding topic study notes enables generating topic-focused questions
+        self.client.post(
+            "/notes",
+            json={
+                "topic_id": batman_topic_id,
+                "content": "Bruce Wayne uses detective skills and Batcave forensics in Gotham City.",
+            },
+            headers=self.headers_a,
+        )
+        self._enqueue_mock_ai(
+            json.dumps(
+                {
+                    "status": "ok",
+                    "title": "Batman Detective Assessment",
+                    "questions": [
+                        {
+                            "prompt": "What primary base supports Bruce Wayne's forensic investigations?",
+                            "options": [
+                                "The Batcave",
+                                "Fortress of Solitude",
+                                "Stark Tower",
+                                "Hall of Justice",
+                            ],
+                            "correct_option_index": 0,
+                            "explanation": "The Batcave houses Batman's crime computer and forensic lab.",
+                            "tested_concept": "Batcave Forensics",
+                            "difficulty": "medium",
+                        }
+                    ],
+                }
+            )
+        )
+        ok_res = self.client.post(
+            f"/topics/{batman_topic_id}/assessments/generate",
+            json={"question_count": 1, "difficulty": "medium"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(ok_res.status_code, 201)
+        self.assertEqual(ok_res.json()["title"], "Batman Detective Assessment")
+        self.assertEqual(ok_res.json()["total_questions"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

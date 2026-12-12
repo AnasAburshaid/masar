@@ -26,3 +26,7 @@ class AssessmentAccessDeniedError(AccessDeniedError, AssessmentError):
 
 class InvalidAssessmentDataError(ValidationError, AssessmentError):
     """Raised when assessment, question, or attempt invariants are violated."""
+
+
+class InsufficientTopicContextError(InvalidAssessmentDataError):
+    """Raised when topic context is too ambiguous, conflicting, or minimal to generate MCQs."""
