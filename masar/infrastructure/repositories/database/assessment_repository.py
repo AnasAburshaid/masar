@@ -39,6 +39,7 @@ class SqlAssessmentRepository(AssessmentRepository):
             correct_option_index=model.correct_option_index,
             explanation=model.explanation,
             tested_concept=model.tested_concept,
+            difficulty=model.difficulty,
         )
 
     @classmethod
@@ -98,6 +99,7 @@ class SqlAssessmentRepository(AssessmentRepository):
                     correct_option_index=q.correct_option_index,
                     explanation=q.explanation,
                     tested_concept=q.tested_concept,
+                    difficulty=q.difficulty,
                 )
             )
         self._session.add(model)

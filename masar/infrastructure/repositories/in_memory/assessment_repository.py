@@ -33,6 +33,7 @@ class InMemoryAssessmentRepository(AssessmentRepository):
             correct_option_index=q.correct_option_index,
             explanation=q.explanation,
             tested_concept=q.tested_concept,
+            difficulty=q.difficulty,
         )
 
     @classmethod

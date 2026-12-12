@@ -51,6 +51,7 @@ class JsonAssessmentRepository(AssessmentRepository):
             correct_option_index=int(item["correct_option_index"]),
             explanation=str(item["explanation"]),
             tested_concept=str(item["tested_concept"]),
+            difficulty=str(item.get("difficulty", "medium")),
         )
 
     @staticmethod
@@ -64,6 +65,7 @@ class JsonAssessmentRepository(AssessmentRepository):
             "correct_option_index": q.correct_option_index,
             "explanation": q.explanation,
             "tested_concept": q.tested_concept,
+            "difficulty": q.difficulty,
         }
 
     @classmethod

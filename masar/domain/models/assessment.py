@@ -20,6 +20,7 @@ class AssessmentQuestion:
     correct_option_index: int
     explanation: str
     tested_concept: str
+    difficulty: str = "medium"
     order_index: int = 0
     assessment_id: int | None = None
     id: int | None = None
@@ -28,6 +29,8 @@ class AssessmentQuestion:
     MAX_PROMPT_LENGTH: ClassVar[int] = 1000
     MAX_EXPLANATION_LENGTH: ClassVar[int] = 2000
     MAX_CONCEPT_LENGTH: ClassVar[int] = 200
+    VALID_DIFFICULTIES: ClassVar[frozenset[str]] = frozenset({"easy", "medium", "hard"})
+    DEFAULT_DIFFICULTY: ClassVar[str] = "medium"
 
     def __post_init__(self) -> None:
         self.validate()
@@ -84,6 +87,17 @@ class AssessmentQuestion:
             raise FieldLengthError(
                 f"Tested concept cannot exceed {self.MAX_CONCEPT_LENGTH} characters."
             )
+
+        if not isinstance(self.difficulty, str) or not self.difficulty.strip():
+            raise InvalidAssessmentDataError(
+                f"Question difficulty must be one of {sorted(self.VALID_DIFFICULTIES)}."
+            )
+        normalized_difficulty = self.difficulty.strip().lower()
+        if normalized_difficulty not in self.VALID_DIFFICULTIES:
+            raise InvalidAssessmentDataError(
+                f"Question difficulty must be one of {sorted(self.VALID_DIFFICULTIES)}."
+            )
+        self.difficulty = normalized_difficulty
 
     def is_correct_answer(self, selected_option_index: int) -> bool:
         """Check whether the given option index matches the correct answer."""

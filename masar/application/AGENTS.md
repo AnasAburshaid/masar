@@ -45,6 +45,7 @@ masar/application/
 │   ├── document.py             # DocumentResponse, DocumentDetail, DocumentSummarizeResponse
 │   ├── profile.py              # ProfileItemSchema, LearningProfileResponseSchema, ProfileExtractionResponseSchema, ProfileBioUpdateSchema
 │   ├── recommendation.py       # RecommendationSchema, KnowledgeGapSchema, AdaptiveLearningSummarySchema
+│   ├── assessment.py           # AssessmentGenerationRequestSchema, GeneratedQuestionSchema, GeneratedAssessmentSchema
 │   └── __init__.py
 ├── services/                   # Application Use Cases & Workflows
 │   ├── journey_service.py      # CRUD, filtering, and ownership verification for journeys
@@ -61,6 +62,7 @@ masar/application/
 │   ├── document_service.py     # Document uploads, text extraction, AI summarization, and retrieval
 │   ├── profile_service.py      # Personal knowledge profile, duplicate prevention, unknown-skill filtering, structured project/experience metadata, doc extraction
 │   ├── recommendation_service.py # Adaptive learning next-steps, knowledge gaps detection, journey improvement
+│   ├── assessment_generation_service.py # AI-powered topic MCQ generation with curriculum context & strict JSON validation
 │   └── __init__.py
 ├── __init__.py                 # Top-level application re-exports
 └── AGENTS.md                   # This specification file

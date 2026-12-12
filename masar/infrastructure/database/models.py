@@ -353,6 +353,7 @@ class AssessmentQuestionModel(Base):
     correct_option_index: Mapped[int] = mapped_column(Integer, nullable=False)
     explanation: Mapped[str] = mapped_column(String(2000), nullable=False)
     tested_concept: Mapped[str] = mapped_column(String(200), nullable=False)
+    difficulty: Mapped[str] = mapped_column(String(20), default="medium", nullable=False)
 
     assessment: Mapped[AssessmentModel] = relationship(
         "AssessmentModel", back_populates="questions"
