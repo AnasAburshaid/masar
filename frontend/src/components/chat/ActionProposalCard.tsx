@@ -185,35 +185,65 @@ const JOURNEY_MUTATION_TOOLS = new Set([
   'delete_note',
 ]);
 
-function summarizeActionParams(params: Record<string, unknown>): string[] {
-  const keys = [
-    'name',
-    'category',
-    'level',
-    'title',
-    'item_id',
-    'journey_id',
-    'section_id',
-    'topic_id',
-    'document_id',
-    'duration',
+interface ActionParamDetails {
+  badges: Array<{ label: string; value: string }>;
+  longFields: Array<{ label: string; value: string }>;
+  listFields: Array<{ label: string; items: string[] }>;
+}
+
+function formatActionParamDetails(params: Record<string, unknown>): ActionParamDetails {
+  const shortKeys: Array<[string, string]> = [
+    ['name', 'Name'],
+    ['title', 'Title'],
+    ['category', 'Category'],
+    ['level', 'Level'],
+    ['duration', 'Duration'],
+    ['item_id', 'Profile Item ID'],
+    ['journey_id', 'Journey ID'],
+    ['section_id', 'Section ID'],
+    ['topic_id', 'Topic ID'],
+    ['note_id', 'Note ID'],
+    ['document_id', 'Document ID'],
+    ['is_confirmed', 'Confirmed'],
   ];
-  const badges: string[] = [];
-  for (const key of keys) {
+  const badges: Array<{ label: string; value: string }> = [];
+  for (const [key, label] of shortKeys) {
     const value = params[key];
     if (value !== undefined && value !== null && String(value).trim() !== '') {
-      badges.push(`${key}: ${String(value).trim()}`);
+      badges.push({ label, value: String(value).trim() });
     }
   }
-  if (typeof params.bio === 'string' && params.bio.trim()) {
-    const text = params.bio.trim();
-    badges.push(`bio: ${text.length > 60 ? `${text.slice(0, 60)}…` : text}`);
+
+  const longKeys: Array<[string, string]> = [
+    ['description', 'Description'],
+    ['bio', 'Profile Bio'],
+    ['content', 'Note Content'],
+  ];
+  const longFields: Array<{ label: string; value: string }> = [];
+  for (const [key, label] of longKeys) {
+    const value = params[key];
+    if (typeof value === 'string' && value.trim()) {
+      longFields.push({ label, value: value.trim() });
+    }
   }
-  if (typeof params.content === 'string' && params.content.trim()) {
-    const text = params.content.trim();
-    badges.push(`content: ${text.length > 60 ? `${text.slice(0, 60)}…` : text}`);
+
+  const listFields: Array<{ label: string; items: string[] }> = [];
+  if (Array.isArray(params.tools_used)) {
+    const tools = params.tools_used.map((t) => String(t).trim()).filter(Boolean);
+    if (tools.length > 0) {
+      listFields.push({ label: 'Tools Used', items: tools });
+    }
+  } else if (typeof params.tools_used === 'string' && params.tools_used.trim()) {
+    const tools = params.tools_used
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (tools.length > 0) {
+      listFields.push({ label: 'Tools Used', items: tools });
+    }
   }
-  return badges;
+
+  return { badges, longFields, listFields };
 }
 
 export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
@@ -487,17 +517,56 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                       )}
                     </div>
                     {(() => {
-                      const paramBadges = summarizeActionParams(act.parameters ?? {});
-                      if (paramBadges.length === 0) return null;
+                      const details = formatActionParamDetails(act.parameters ?? {});
+                      const hasDetails =
+                        details.badges.length > 0 ||
+                        details.longFields.length > 0 ||
+                        details.listFields.length > 0;
+                      if (!hasDetails) return null;
                       return (
-                        <div className="mt-2 pl-7 flex flex-wrap gap-1.5">
-                          {paramBadges.map((badge, bIdx) => (
-                            <span
-                              key={bIdx}
-                              className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/80 text-[10px] text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80"
+                        <div className="mt-2.5 pl-7 space-y-2">
+                          {details.badges.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {details.badges.map((badge, bIdx) => (
+                                <span
+                                  key={bIdx}
+                                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/80 text-[11px] text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80"
+                                >
+                                  <span className="text-slate-500 dark:text-slate-400 mr-1">
+                                    {badge.label}:
+                                  </span>
+                                  <span className="font-medium">{badge.value}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {details.longFields.map((field, fIdx) => (
+                            <div
+                              key={fIdx}
+                              className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-[11px] leading-relaxed"
                             >
-                              {badge}
-                            </span>
+                              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
+                                {field.label}
+                              </div>
+                              <div className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">
+                                {field.value}
+                              </div>
+                            </div>
+                          ))}
+                          {details.listFields.map((list, lIdx) => (
+                            <div key={lIdx} className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-1">
+                                {list.label}:
+                              </span>
+                              {list.items.map((item, iIdx) => (
+                                <span
+                                  key={iIdx}
+                                  className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 text-[10px] font-medium"
+                                >
+                                  {item}
+                                </span>
+                              ))}
+                            </div>
                           ))}
                         </div>
                       );

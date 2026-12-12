@@ -154,26 +154,39 @@ def _handle_create_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict
     return {"journey": result}
 
 
+def _parse_int_id(raw: Any, field_name: str = "id") -> int:
+    """Parse an integer ID, tolerating string values with a leading '#' (e.g. '#65')."""
+    if isinstance(raw, bool):
+        raise InvalidActionParametersError(f"Parameter '{field_name}' must be an integer, not a boolean.")
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, str):
+        cleaned = raw.strip().lstrip("#").strip()
+        if cleaned.isdigit() or (cleaned.startswith("-") and cleaned[1:].isdigit()):
+            return int(cleaned)
+    raise InvalidActionParametersError(f"Parameter '{field_name}' must be a valid integer ID (got {raw!r}).")
+
+
 def _handle_delete_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
-    jid = int(p["journey_id"])
+    jid = _parse_int_id(p["journey_id"], "journey_id")
     s.journey_service.delete_journey(journey_id=jid, user_id=u)
     return {"deleted": True, "journey_id": jid}
 
 
 def _handle_delete_section(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
-    sid = int(p["section_id"])
+    sid = _parse_int_id(p["section_id"], "section_id")
     s.section_service.delete_section(section_id=sid, user_id=u)
     return {"deleted": True, "section_id": sid}
 
 
 def _handle_delete_topic(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
-    tid = int(p["topic_id"])
+    tid = _parse_int_id(p["topic_id"], "topic_id")
     s.topic_service.delete_topic(topic_id=tid, user_id=u)
     return {"deleted": True, "topic_id": tid}
 
 
 def _handle_delete_note(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
-    nid = int(p["note_id"])
+    nid = _parse_int_id(p["note_id"], "note_id")
     s.note_service.delete_note(note_id=nid, user_id=u)
     return {"deleted": True, "note_id": nid}
 
@@ -228,7 +241,11 @@ def _handle_add_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> di
     ps = _require_profile_service(s)
     raw_level = _optional_trimmed(p.get("level"))
     source_id_raw = p.get("source_id")
-    source_id = int(source_id_raw) if source_id_raw is not None and str(source_id_raw).strip() else None
+    source_id = (
+        _parse_int_id(source_id_raw, "source_id")
+        if source_id_raw is not None and str(source_id_raw).strip()
+        else None
+    )
     raw_source = _optional_trimmed(p.get("source_type"))
     if raw_source and raw_source.lower() in {"conversation", "document", "manual"}:
         source_type = raw_source.lower()
@@ -268,7 +285,7 @@ def _handle_update_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) ->
     is_confirmed = bool(is_confirmed_raw) if is_confirmed_raw is not None else None
     item = ps.update_item(
         user_id=u,
-        item_id=int(p["item_id"]),
+        item_id=_parse_int_id(p["item_id"], "item_id"),
         name=_optional_trimmed(p.get("name")),
         category=raw_category.lower() if raw_category else None,
         level=raw_level.lower() if raw_level else None,
@@ -293,7 +310,7 @@ def _handle_update_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) ->
 
 def _handle_confirm_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
     ps = _require_profile_service(s)
-    item = ps.confirm_item(user_id=u, item_id=int(p["item_id"]))
+    item = ps.confirm_item(user_id=u, item_id=_parse_int_id(p["item_id"], "item_id"))
     return {
         "profile_item": {
             "id": item.id,
@@ -306,7 +323,7 @@ def _handle_confirm_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -
 
 def _handle_delete_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
     ps = _require_profile_service(s)
-    item_id = int(p["item_id"])
+    item_id = _parse_int_id(p["item_id"], "item_id")
     ps.delete_item(user_id=u, item_id=item_id)
     return {"deleted": True, "item_id": item_id}
 
@@ -322,7 +339,9 @@ def _handle_extract_profile_from_document(
     s: ServicesBundle, u: int, p: dict[str, Any]
 ) -> dict[str, Any]:
     ps = _require_profile_service(s)
-    result = ps.extract_from_document_with_report(user_id=u, document_id=int(p["document_id"]))
+    result = ps.extract_from_document_with_report(
+        user_id=u, document_id=_parse_int_id(p["document_id"], "document_id")
+    )
     return {
         "extracted_count": len(result.extracted_items),
         "extracted_items": [

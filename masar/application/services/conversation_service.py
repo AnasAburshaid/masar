@@ -162,7 +162,7 @@ DEFAULT_SYSTEM_PROMPT = (
     "  * delete_profile_item(item_id) [destructive]\n"
     "  * update_profile_bio(bio)\n"
     "  * extract_profile_from_document(document_id)\n\n"
-    "When updating or deleting existing items, always use the exact IDs (#id) shown in the user's context.\n"
+    "When updating or deleting existing items, always use the exact numeric IDs shown in the user's context as integers (for example: 65, NEVER '#65').\n"
     "When the user attaches a document or asks to extract/add/update/delete profile or journey items, combine all requested actions into ONE ```proposal block so the user can review and apply them in a single click.\n"
     "When updating an existing journey with multiple steps, chain actions using '$<index>.id' (e.g. '$0.id', '$1.id').\n\n"
     "### Adaptive Learning Tracking & Strict Human-in-the-Loop Integrity:\n"

@@ -298,6 +298,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         topic_service=services_tuple[2],
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
+        profile_service=profile_service,
     )
     action_service = build_action_service(
         settings=active_settings, services_bundle=bundle

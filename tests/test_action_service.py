@@ -760,6 +760,48 @@ class TestProfileAndDocumentActionTools(unittest.TestCase):
         self.assertIn(f"Topic #{topic.id}: 'Dockerfiles'", ctx)
         self.assertIn(f"[ID: #{item.id}] Python (language)", ctx)
 
+    def test_hash_prefixed_item_id_is_parsed_cleanly(self) -> None:
+        item = self.profile_service.add_item(
+            user_id=1, name="DVLD System", category="project", level="intermediate"
+        )
+        proposal = self.action_service.create_proposal(
+            conversation_id=1,
+            user_id=1,
+            title="Update DVLD System",
+            actions=[
+                ProposedAction(
+                    tool="update_profile_item",
+                    parameters={
+                        "item_id": f"#{item.id}",
+                        "duration": "April 2026 - June 2026 (3 months)",
+                        "description": "3-tier WinForms licensing management system",
+                    },
+                )
+            ],
+        )
+        executed, results = self.action_service.approve_and_execute_proposal(
+            proposal_id=proposal.id or 1,
+            user_id=1,
+        )
+        self.assertEqual(executed.status, "executed")
+        self.assertEqual(results[0].status, "success")
+        updated = self.profile_service.get_profile(user_id=1).items[0]
+        self.assertEqual(updated.duration, "April 2026 - June 2026 (3 months)")
+
+    def test_create_app_wires_profile_service_into_action_service(self) -> None:
+        from masar.config.settings import Settings
+        from masar.presentation.api.app import create_app
+
+        app = create_app(
+            Settings(
+                storage_type="in_memory",
+                ai_provider="mock",
+                strict_auth=False,
+                jwt_secret_key="c" * 32,
+            )
+        )
+        self.assertIsNotNone(app.state.action_service._services.profile_service)
+
 
 if __name__ == "__main__":
     unittest.main()
