@@ -91,7 +91,7 @@ class ActionService:
     ) -> tuple[ActionProposal, list[ActionResult]]:
         """Approve and execute a proposal's actions sequentially via application services."""
         proposal = self._verify_ownership(proposal_id, user_id)
-        if proposal.status != "pending":
+        if proposal.status not in {"pending", "failed"}:
             raise ActionProposalAlreadyResolvedError(
                 f"Cannot execute proposal {proposal_id} because its status is already '{proposal.status}'."
             )

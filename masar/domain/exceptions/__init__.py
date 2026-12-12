@@ -44,6 +44,7 @@ from masar.domain.exceptions.document import (
 from masar.domain.exceptions.journey import JourneyNotFoundError
 from masar.domain.exceptions.note import NoteNotFoundError
 from masar.domain.exceptions.profile import (
+    DuplicateProfileItemError,
     ProfileAccessDeniedError,
     ProfileError,
     ProfileItemNotFoundError,
@@ -86,6 +87,7 @@ __all__ = [
     "DocumentExtractionError",
     "DocumentNotFoundError",
     "DomainError",
+    "DuplicateProfileItemError",
     "EmptyDocumentError",
     "EmptyFieldError",
     "EmptyMessageError",

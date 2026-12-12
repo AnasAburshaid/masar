@@ -126,7 +126,18 @@ def get_conversation_service(request: Request) -> ConversationService:
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
     )
-    service = build_conversation_service(settings=settings, services_bundle=bundle)
+    action_service = get_action_service(request)
+    doc_service = get_document_service(request)
+    profile_service = get_profile_service(request)
+    ai_service = get_ai_service(request)
+    service = build_conversation_service(
+        settings=settings,
+        ai_service=ai_service,
+        action_service=action_service,
+        services_bundle=bundle,
+        document_repository=doc_service._repo,
+        profile_repository=profile_service._repo,
+    )
     request.app.state.conversation_service = service
     return service
 
@@ -138,10 +149,19 @@ def get_action_service(request: Request) -> ActionService:
         and request.app.state.action_service is not None
     ):
         return request.app.state.action_service  # type: ignore[no-any-return]
+    from masar.application.services.tool_registry import ServicesBundle
     from masar.container import build_action_service
 
     settings = get_app_settings(request)
-    service = build_action_service(settings=settings)
+    services_tuple = get_services(request)
+    bundle = ServicesBundle(
+        journey_service=services_tuple[0],
+        section_service=services_tuple[1],
+        topic_service=services_tuple[2],
+        note_service=services_tuple[3],
+        progress_service=services_tuple[4],
+    )
+    service = build_action_service(settings=settings, services_bundle=bundle)
     request.app.state.action_service = service
     return service
 

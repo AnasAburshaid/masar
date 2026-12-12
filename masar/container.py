@@ -262,6 +262,7 @@ def build_ai_service(
 def build_action_service(
     storage_type: str | None = None,
     database_url: str | None = None,
+    data_file: str | Path | None = None,
     settings: Settings | None = None,
     services_bundle: ServicesBundle | None = None,
     action_proposal_repository: ActionProposalRepository | None = None,
@@ -276,6 +277,7 @@ def build_action_service(
     else:
         services = build_container(
             storage_type=storage_type,
+            data_file=data_file,
             database_url=database_url,
             settings=active_settings,
         )
@@ -315,7 +317,16 @@ def build_action_service(
         session_factory = get_session_factory(resolved_db_url)
         db_session = session_factory()
         proposal_repo = SqlActionProposalRepository(db_session)
-    elif resolved_storage in ("in_memory", "json"):
+    elif resolved_storage == "json":
+        from masar.infrastructure.repositories.json.action_proposal_repository import (
+            JsonActionProposalRepository,
+        )
+
+        resolved_data_file = (
+            data_file if data_file is not None else active_settings.data_file
+        )
+        proposal_repo = JsonActionProposalRepository(JsonStorage(resolved_data_file))
+    elif resolved_storage == "in_memory":
         from masar.infrastructure.repositories.in_memory.action_proposal_repository import (
             InMemoryActionProposalRepository,
         )
@@ -349,6 +360,7 @@ def build_conversation_service(
     resolved_action_service = action_service or build_action_service(
         storage_type=storage_type,
         database_url=database_url,
+        data_file=data_file,
         settings=active_settings,
         services_bundle=services_bundle,
     )
@@ -374,7 +386,16 @@ def build_conversation_service(
         session_factory = get_session_factory(resolved_db_url)
         db_session = session_factory()
         conv_repo = SqlConversationRepository(db_session)
-    elif resolved_storage in ("in_memory", "json"):
+    elif resolved_storage == "json":
+        from masar.infrastructure.repositories.json.conversation_repository import (
+            JsonConversationRepository,
+        )
+
+        resolved_data_file = (
+            data_file if data_file is not None else active_settings.data_file
+        )
+        conv_repo = JsonConversationRepository(JsonStorage(resolved_data_file))
+    elif resolved_storage == "in_memory":
         from masar.infrastructure.repositories.in_memory.conversation_repository import (
             InMemoryConversationRepository,
         )

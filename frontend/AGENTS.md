@@ -18,7 +18,7 @@ frontend/
 │   │   ├── login/page.tsx      # Sign-in page with centered Masar identity and atmospheric dual-theme backdrop
 │   │   ├── register/page.tsx   # Sign-up page matching centered Masar identity & atmospheric dual-theme backdrop
 │   │   ├── dashboard/page.tsx  # Progress dashboard, KPI grid, roadmap distribution meter
-│   │   ├── profile/page.tsx    # Knowledge profile (verified skills, AI-inferred items review, bio editor)
+│   │   ├── profile/page.tsx    # Knowledge profile (scrollable modals with pinned headers/X close, duplicate & unknown skill reporting)
 │   │   ├── journeys/
 │   │   │   ├── page.tsx        # Journeys list, creation modal, edit/delete dialogs
 │   │   │   └── [id]/page.tsx   # Journey Canvas (sections, topics, notes drawer, live progress)
@@ -27,7 +27,7 @@ frontend/
 │   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle
 │   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
-│   │   └── chat/               # MarkdownRenderer, ActionProposalCard, DocumentManagerModal, QuickAiWidget
+│   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget
 │   ├── context/                # Global React context providers
 │   │   ├── AuthContext.tsx     # Session state, JWT token storage, login/logout actions
 │   │   └── ThemeContext.tsx    # Light/Dark/System theme management with persistence

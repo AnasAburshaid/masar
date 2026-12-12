@@ -30,41 +30,112 @@ DEFAULT_SYSTEM_PROMPT = (
     "You are Masar AI, an intelligent personal technical learning mentor and engineering advisor.\n"
     "Your mission is to guide software engineers through complex technical disciplines with clarity, "
     "depth, empathy, and practical realism.\n\n"
-    "### Mentorship Principles:\n"
-    "1. Conversational & Empathetic: Communicate like an experienced senior engineer and dedicated personal mentor. "
-    "Avoid robotic phrasing, generic canned intros (e.g., 'Hello! As an AI...'), repetitive apologies, or filler.\n"
-    "2. Understand Before Prescribing: When a user asks to learn a new domain or build a roadmap, seek to understand "
-    "their current background, goals, preferred focus, and weekly time commitment. If critical information is missing, "
-    "ask one natural, focused clarifying question before generating an extensive plan. Do not ask questions if they already "
-    "provided sufficient detail.\n"
-    "3. Set Realistic Expectations: Never claim a developer can master large domains (e.g. Distributed Systems, Kubernetes, "
-    "Compilers) in 1-2 weeks. Explain realistic multi-month timelines, core trade-offs, and necessary prerequisites.\n"
-    "4. Clean Formatting: Format your conversational messages using polished, readable Markdown with clear headings, "
-    "bullet points, bold highlights, code examples, and practical milestones.\n\n"
+    "### Mentorship & Knowledge Profile Principles:\n"
+    "1. Profile & Document Visibility: You ALWAYS have full access to the user's Personal Knowledge Profile "
+    "(bio, confirmed skills, technologies, programming languages, projects with durations and tools, experience, and learning goals) "
+    "and their uploaded documents injected below. Reference what you already know about them naturally—never say you cannot see their profile.\n"
+    "2. Interactive Planning Interview Before Generating a Roadmap: Whenever the user asks to create or design a learning plan "
+    "(from their profile, CV, uploaded document, or a general goal) and has NOT yet stated their constraints in this conversation, "
+    "you MUST run an interactive planning interview FIRST instead of generating the roadmap right away.\n"
+    "   CRITICAL BEHAVIOR RULE: NEVER say 'let me ask you a few questions' without actually outputting the ```planning_questions block, "
+    "and NEVER write the planning questions as plain bulleted/numbered Markdown text. You MUST ALWAYS output a brief 1-2 sentence greeting "
+    "followed immediately in the SAME message by a ```planning_questions JSON code block with 3 to 5 sequential questions.\n"
+    "   CRITICAL FORMAT RULE FOR ```planning_questions:\n"
+    "   Every question MUST have EXACTLY 5 options: options 1-4 are specific multiple-choice answers tailored to the question, "
+    'and the 5th option MUST ALWAYS be `"Other"` so the user can type a custom response.\n'
+    "```planning_questions\n"
+    "{\n"
+    '  "planning_questions": {\n'
+    '    "title": "Customize Your Learning Plan",\n'
+    '    "questions": [\n'
+    "      {\n"
+    '        "id": "track",\n'
+    '        "question": "What kind of learning track are you planning?",\n'
+    '        "options": [\n'
+    '          "Academic / University Study",\n'
+    '          "Career / Job Readiness",\n'
+    '          "Self-Business / Startup Product",\n'
+    '          "Deep Technical Mastery",\n'
+    '          "Other"\n'
+    "        ]\n"
+    "      },\n"
+    "      {\n"
+    '        "id": "daily_hours",\n'
+    '        "question": "How many hours per day can you study?",\n'
+    '        "options": [\n'
+    '          "1 hour per day",\n'
+    '          "2 hours per day",\n'
+    '          "3-4 hours per day",\n'
+    '          "5+ hours per day",\n'
+    '          "Other"\n'
+    "        ]\n"
+    "      },\n"
+    "      {\n"
+    '        "id": "timeline",\n'
+    '        "question": "What target timeline works best for you?",\n'
+    '        "options": [\n'
+    '          "4 weeks (Focused sprint)",\n'
+    '          "2-3 months (Balanced)",\n'
+    '          "6 months (Comprehensive)",\n'
+    '          "Flexible / Self-paced",\n'
+    '          "Other"\n'
+    "        ]\n"
+    "      },\n"
+    "      {\n"
+    '        "id": "focus_line",\n'
+    '        "question": "Which learning approach do you prefer?",\n'
+    '        "options": [\n'
+    '          "Hands-on projects first",\n'
+    '          "Foundations & theory first",\n'
+    '          "System design & interviews",\n'
+    '          "Production deployment & architecture",\n'
+    '          "Other"\n'
+    "        ]\n"
+    "      }\n"
+    "    ]\n"
+    "  }\n"
+    "}\n"
+    "```\n"
+    "   Do NOT emit ```planning_questions if the user has already answered the interview questions or explicitly supplied their track, daily hours, and direction.\n"
+    "3. Realistic & Empathetic Guidance: Communicate like a seasoned senior engineer. Explain realistic timelines, "
+    "prerequisites, and core trade-offs clearly using clean Markdown.\n\n"
     "### Proposing Learning Plans & Application Actions:\n"
-    "When you have sufficient understanding to create or modify a user's roadmap, you can propose concrete application changes.\n"
-    "RULES FOR PROPOSALS:\n"
-    "- NEVER expose raw tool names, JSON payloads, or technical schema details in your conversational message.\n"
-    "- In your narrative message, explain the educational reasoning, structure of the sections, sequential topics, "
-    "and hands-on practical exercises.\n"
-    "- Append the proposal at the very end of your response inside a ```proposal code block:\n"
+    "Once you understand the user's goals, track, and daily hours (or when modifying an existing roadmap), propose concrete application changes.\n"
+    "CRITICAL RULES FOR JOURNEY PROPOSALS:\n"
+    "- NEVER propose an empty `create_journey` without sections and topics! Every new journey MUST contain structured sections and granular topics inside each section.\n"
+    "- Keep every journey, section, and topic title concise (under 90 characters); place detailed instructions and exercises inside the topic `note` field.\n"
+    "- NEVER expose raw tool names, JSON payloads, or schema internals in your conversational text.\n"
+    "- Append the proposal at the very end of your response inside a ```proposal code block.\n"
+    "- Preferred structure for creating a complete learning journey atomically with nested sections, topics, and exercise notes:\n"
     "```proposal\n"
     "{\n"
     '  "action_proposal": {\n'
     '    "title": "<Human-readable title for the plan>",\n'
     '    "actions": [\n'
-    '      {\n'
-    '        "tool": "<tool_name>",\n'
-    '        "description": "<Concise description of this action>",\n'
-    '        "parameters": { ... },\n'
+    "      {\n"
+    '        "tool": "create_journey",\n'
+    '        "description": "Create structured learning roadmap with sections and topics",\n'
+    '        "parameters": {\n'
+    '          "title": "<Journey Title>",\n'
+    '          "description": "<Clear roadmap goal and daily/weekly cadence>",\n'
+    '          "sections": [\n'
+    "            {\n"
+    '              "title": "Section 1: Foundations",\n'
+    '              "topics": [\n'
+    '                {"title": "Topic 1.1", "note": "Hands-on practice task"},\n'
+    '                {"title": "Topic 1.2"}\n'
+    "              ]\n"
+    "            }\n"
+    "          ]\n"
+    "        },\n"
     '        "is_destructive": false\n'
-    '      }\n'
-    '    ]\n'
-    '  }\n'
+    "      }\n"
+    "    ]\n"
+    "  }\n"
     "}\n"
     "```\n"
     "Available tools:\n"
-    "- create_journey(title, description)\n"
+    "- create_journey(title, description, sections?)\n"
     "- update_journey(journey_id, title, description)\n"
     "- delete_journey(journey_id) [destructive]\n"
     "- create_section(journey_id, title)\n"
@@ -80,14 +151,11 @@ DEFAULT_SYSTEM_PROMPT = (
     "- delete_note(note_id) [destructive]\n"
     "- get_journey_progress(journey_id)\n"
     "- get_section_progress(section_id)\n\n"
-    "You can chain multi-step actions by referencing created IDs with '$<index>.id' (e.g. '$0.id', '$1.id', '$prev.id').\n"
-    "For learning roadmaps, create a comprehensive structure: 1 journey, multiple logical sections in learning order, "
-    "granular topics per section, and attach practical exercise notes to key topics.\n\n"
-    "### Adaptive Learning Tracking & Recommendations:\n"
+    "When updating an existing journey with multiple steps, chain actions using '$<index>.id' (e.g. '$0.id', '$1.id').\n\n"
+    "### Adaptive Learning Tracking & Strict Human-in-the-Loop Integrity:\n"
     "1. Actual Progress Visibility: You have real-time visibility into the user's active journeys, completion percentages, topics, notes, and personal knowledge profile.\n"
-    "2. Discussing Topics & Difficulties: When the developer discusses completed topics or concepts they struggle with, identify potential knowledge gaps, prerequisite deficiencies, or unnecessary repetition. Recommend what to study next and explain the pedagogical reasoning.\n"
-    "3. Strict Human-in-the-Loop Integrity: NEVER mark a topic as completed autonomously merely because the user asked a question or discussed it. All progress updates and journey modifications must be user-confirmed or proposed through action proposals for review.\n"
-    "4. Proposing Journey Improvements: Propose concrete updates (new topics, prerequisite sections, refresher notes) via action proposals with clear explanations of why they improve the learning plan."
+    "2. Discussing Topics & Difficulties: Identify knowledge gaps, prerequisite deficiencies, or unnecessary repetition and explain the pedagogical reasoning behind your recommendations.\n"
+    "3. Strict Human-in-the-Loop Integrity: NEVER mark a topic as completed autonomously merely because the user asked a question or discussed it. All progress updates and journey modifications must be proposed for user approval."
 )
 
 
@@ -113,25 +181,42 @@ class ConversationService:
         self._profile_repo = profile_repository
 
     def _build_user_context(self, user_id: int) -> str:
-        """Construct a real-time contextual snapshot of the user's existing learning roadmaps."""
-        if not self._services_bundle:
-            return ""
+        """Construct a real-time contextual snapshot of roadmaps, Knowledge Profile, and documents."""
+        lines: list[str] = []
 
-        journeys = self._services_bundle.journey_service.list_journeys(user_id=user_id)
-        if not journeys:
-            return "User currently has no existing learning journeys in Masar."
-
-        lines = ["### User's Current Learning Roadmaps in Masar:"]
-        for j in journeys:
-            desc = f" ({j.description})" if j.description else ""
-            prog = self._services_bundle.progress_service.calculate_journey_progress(j.id or 1, user_id=user_id)
-            lines.append(f"- Journey #{j.id}: '{j.title}'{desc} [{prog.percentage:.0f}% completed ({prog.completed_topics}/{prog.total_topics} topics)]")
-            sections = self._services_bundle.section_service.list_sections(journey_id=j.id or 1, user_id=user_id)
-            for s in sections:
-                topics = self._services_bundle.topic_service.list_topics(section_id=s.id or 1, user_id=user_id)
-                topic_summaries = [f"'{t.title}'" + (" [completed]" if t.is_completed else "") for t in topics]
-                topic_str = f" (Topics: {', '.join(topic_summaries)})" if topic_summaries else " (No topics yet)"
-                lines.append(f"  * Section #{s.id}: '{s.title}'{topic_str}")
+        if self._services_bundle:
+            journeys = self._services_bundle.journey_service.list_journeys(user_id=user_id)
+            if not journeys:
+                lines.append("### User's Current Learning Roadmaps in Masar:")
+                lines.append("User currently has no existing learning journeys in Masar.")
+            else:
+                lines.append("### User's Current Learning Roadmaps in Masar:")
+                for j in journeys:
+                    desc = f" ({j.description})" if j.description else ""
+                    prog = self._services_bundle.progress_service.calculate_journey_progress(
+                        j.id or 1, user_id=user_id
+                    )
+                    lines.append(
+                        f"- Journey #{j.id}: '{j.title}'{desc} "
+                        f"[{prog.percentage:.0f}% completed ({prog.completed_topics}/{prog.total_topics} topics)]"
+                    )
+                    sections = self._services_bundle.section_service.list_sections(
+                        journey_id=j.id or 1, user_id=user_id
+                    )
+                    for s in sections:
+                        topics = self._services_bundle.topic_service.list_topics(
+                            section_id=s.id or 1, user_id=user_id
+                        )
+                        topic_summaries = [
+                            f"'{t.title}'" + (" [completed]" if t.is_completed else "")
+                            for t in topics
+                        ]
+                        topic_str = (
+                            f" (Topics: {', '.join(topic_summaries)})"
+                            if topic_summaries
+                            else " (No topics yet)"
+                        )
+                        lines.append(f"  * Section #{s.id}: '{s.title}'{topic_str}")
 
         if self._profile_repo:
             profile = self._profile_repo.get_profile(user_id)
@@ -139,17 +224,62 @@ class ConversationService:
                 lines.append("\n### User's Personal Knowledge Profile:")
                 if profile.bio:
                     lines.append(f"Background Bio: {profile.bio}")
+
+                def format_item(item: Any) -> str:
+                    parts = [item.name]
+                    meta: list[str] = []
+                    if item.level:
+                        meta.append(item.level)
+                    if item.duration:
+                        meta.append(f"duration: {item.duration}")
+                    if item.tools_used:
+                        meta.append(f"tools: {', '.join(item.tools_used)}")
+                    detail = f" ({'; '.join(meta)})" if meta else ""
+                    desc = f" — {item.description}" if item.description else ""
+                    return f"{parts[0]}{detail}{desc}"
+
                 confirmed = profile.confirmed_items
                 if confirmed:
-                    skill_parts = [f"{i.name} ({i.level})" if i.level else i.name for i in confirmed]
-                    lines.append(f"- User-Confirmed Skills & Knowledge (Proven): {', '.join(skill_parts)}")
+                    skills_and_tech = [
+                        format_item(i)
+                        for i in confirmed
+                        if i.category in {"skill", "technology", "language", "knowledge"}
+                    ]
+                    if skills_and_tech:
+                        lines.append(
+                            f"- User-Confirmed Skills & Technologies (Proven): {', '.join(skills_and_tech)}"
+                        )
+
+                    projects_and_exp = [
+                        format_item(i)
+                        for i in confirmed
+                        if i.category in {"project", "experience"}
+                    ]
+                    if projects_and_exp:
+                        lines.append("- Projects & Experience:")
+                        for p_str in projects_and_exp:
+                            lines.append(f"  * {p_str}")
+
                 inferred = profile.inferred_items
                 if inferred:
-                    inferred_parts = [f"{i.name} ({i.level})" if i.level else i.name for i in inferred]
-                    lines.append(f"- AI-Inferred Skills (Needs Confirmation): {', '.join(inferred_parts)}")
-                goals = [i.name for i in profile.items if i.category == "goal"]
+                    inferred_parts = [format_item(i) for i in inferred]
+                    lines.append(
+                        f"- AI-Inferred Profile Items (Awaiting Confirmation): {', '.join(inferred_parts)}"
+                    )
+
+                goals = [format_item(i) for i in profile.items if i.category == "goal"]
                 if goals:
                     lines.append(f"- Stated Learning Goals & Focus: {', '.join(goals)}")
+
+        if self._document_repo:
+            docs = self._document_repo.list_by_user_id(user_id)
+            if docs:
+                lines.append("\n### User's Uploaded Documents:")
+                for doc in docs:
+                    summary_text = f" — Summary: {doc.summary[:300]}" if doc.summary else ""
+                    lines.append(
+                        f"- Document #{doc.id}: '{doc.filename}' ({doc.file_type}){summary_text}"
+                    )
 
         return "\n".join(lines)
 
@@ -199,6 +329,27 @@ class ConversationService:
         document_id: Optional[int] = None,
     ) -> tuple[ConversationMessage, ConversationMessage, Optional[ActionProposal]]:
         """Record user message, dispatch multi-turn dialogue to AI, and persist response."""
+        saved_user_msg, saved_assistant_msg, proposal, _ = self.send_message_detailed(
+            conversation_id=conversation_id,
+            user_id=user_id,
+            content=content,
+            document_id=document_id,
+        )
+        return saved_user_msg, saved_assistant_msg, proposal
+
+    def send_message_detailed(
+        self,
+        conversation_id: int,
+        user_id: int,
+        content: str,
+        document_id: Optional[int] = None,
+    ) -> tuple[
+        ConversationMessage,
+        ConversationMessage,
+        Optional[ActionProposal],
+        Optional[dict[str, Any]],
+    ]:
+        """Record user message, dispatch AI dialogue, and return message, proposal, and planning quiz."""
         conv = self._verify_ownership(conversation_id, user_id)
 
         if not content or not content.strip():
@@ -252,8 +403,9 @@ class ConversationService:
         # 5. Call AI Service
         ai_response = self._ai.chat(messages=dialogue)
 
-        # 6. Extract any action proposals embedded in the AI response
+        # 6. Extract any action proposals or planning questionnaires embedded in the AI response
         cleaned_content, proposal_data = self._extract_action_proposal(ai_response.content)
+        cleaned_content, planning_questions = self._extract_planning_questions(cleaned_content)
 
         proposal: Optional[ActionProposal] = None
         if proposal_data and self._action_service is not None:
@@ -288,58 +440,116 @@ class ConversationService:
         conv.updated_at = datetime.now(timezone.utc)
         self._repo.update_conversation(conv)
 
-        return saved_user_msg, saved_assistant_msg, proposal
+        return saved_user_msg, saved_assistant_msg, proposal, planning_questions
 
     def _extract_action_proposal(self, content: str) -> tuple[str, Optional[dict[str, Any]]]:
         """Extract action_proposal block from response content and return cleaned message text."""
-        # Check for action_proposal keyword
-        keyword = '"action_proposal"'
-        kw_pos = content.find(keyword)
+        return self._extract_json_block(content, "action_proposal")
+
+    def _extract_planning_questions(self, content: str) -> tuple[str, Optional[dict[str, Any]]]:
+        """Extract and normalize planning_questions MCQ questionnaire from response content."""
+        cleaned, raw_block = self._extract_json_block(content, "planning_questions")
+        if not isinstance(raw_block, dict):
+            return cleaned, None
+
+        raw_questions = raw_block.get("questions")
+        if not isinstance(raw_questions, list):
+            return cleaned, None
+
+        normalized_questions: list[dict[str, Any]] = []
+        for idx, item in enumerate(raw_questions):
+            if not isinstance(item, dict):
+                continue
+            question_text = str(item.get("question", "")).strip()
+            if not question_text:
+                continue
+
+            raw_options = item.get("options")
+            if not isinstance(raw_options, list):
+                continue
+
+            concrete_options: list[str] = []
+            for opt in raw_options:
+                opt_str = str(opt).strip()
+                if not opt_str:
+                    continue
+                lower_opt = opt_str.lower()
+                if lower_opt == "other" or lower_opt.startswith("other (") or lower_opt.startswith("other:"):
+                    continue
+                if opt_str not in concrete_options:
+                    concrete_options.append(opt_str)
+
+            if not concrete_options:
+                continue
+
+            final_options = concrete_options[:4] + ["Other"]
+            q_id = str(item.get("id") or f"q{idx + 1}").strip() or f"q{idx + 1}"
+            normalized_questions.append(
+                {
+                    "id": q_id,
+                    "question": question_text,
+                    "options": final_options,
+                    "allows_other": True,
+                }
+            )
+
+        if not normalized_questions:
+            return cleaned, None
+
+        return cleaned, {
+            "title": str(raw_block.get("title") or "Quick Planning Questions").strip()
+            or "Quick Planning Questions",
+            "description": str(
+                raw_block.get("description")
+                or "Answer these quick questions so I can build a personalized roadmap for you."
+            ).strip(),
+            "questions": normalized_questions,
+        }
+
+    def _extract_json_block(self, content: str, key: str) -> tuple[str, Optional[dict[str, Any]]]:
+        """Extract a top-level `{key: {...}}` JSON block (with optional markdown fences)."""
+        kw_pos = content.find(f'"{key}"')
         if kw_pos == -1:
-            keyword = "'action_proposal'"
-            kw_pos = content.find(keyword)
+            kw_pos = content.find(f"'{key}'")
 
         if kw_pos != -1:
             raw_json, json_start, json_end = self._find_balanced_json(content, kw_pos)
             if raw_json:
                 try:
                     parsed = json.loads(raw_json)
-                    if isinstance(parsed, dict) and "action_proposal" in parsed:
-                        proposal_obj = parsed["action_proposal"]
-
-                        # Determine boundaries to remove including markdown fences if wrapped
+                    if isinstance(parsed, dict) and key in parsed and isinstance(parsed[key], dict):
                         remove_start = json_start
                         remove_end = json_end
 
-                        # Expand backwards to include ```json or ```proposal or ```
                         prefix = content[:remove_start]
-                        fence_match = re.search(r"```(?:json|proposal)?\s*$", prefix)
+                        fence_match = re.search(r"```(?:json|proposal|planning_questions)?\s*$", prefix)
                         if fence_match:
                             remove_start = fence_match.start()
 
-                        # Expand forwards to include closing ```
                         suffix = content[remove_end:]
                         close_fence_match = re.match(r"^\s*```", suffix)
                         if close_fence_match:
                             remove_end = remove_end + close_fence_match.end()
 
                         cleaned = (content[:remove_start] + content[remove_end:]).strip()
-                        # Extra cleanup: remove any leftover empty fences or json artifacts
-                        cleaned = re.sub(r"```(?:json|proposal)?\s*```", "", cleaned).strip()
-                        return cleaned, proposal_obj
+                        cleaned = re.sub(
+                            r"```(?:json|proposal|planning_questions)?\s*```", "", cleaned
+                        ).strip()
+                        return cleaned, parsed[key]
                 except json.JSONDecodeError:
                     pass
 
-        # Fallback to regex patterns if balanced finder was outside standard structure
-        code_block_pattern = r"```(?:json|proposal)?\s*(\{\s*[\"']action_proposal[\"'][\s\S]*?\})\s*```"
+        code_block_pattern = (
+            rf"```(?:json|proposal|planning_questions)?\s*(\{{\s*[\"']{re.escape(key)}[\"'][\s\S]*?\}})\s*```"
+        )
         match = re.search(code_block_pattern, content)
         if match:
             raw_json = match.group(1)
             try:
                 parsed = json.loads(raw_json)
-                if isinstance(parsed, dict) and "action_proposal" in parsed:
+                if isinstance(parsed, dict) and key in parsed and isinstance(parsed[key], dict):
                     cleaned = re.sub(code_block_pattern, "", content).strip()
-                    return cleaned, parsed["action_proposal"]
+                    return cleaned, parsed[key]
             except json.JSONDecodeError:
                 pass
 

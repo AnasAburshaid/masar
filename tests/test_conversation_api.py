@@ -182,6 +182,50 @@ class TestConversationAPI(unittest.TestCase):
         res = self.client.get("/conversations")
         self.assertEqual(res.status_code, 401)
 
+    def test_send_message_returns_planning_questions_schema(self) -> None:
+        conv_res = self.client.post(
+            "/conversations",
+            json={"title": "Planning Quiz Test"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(conv_res.status_code, 201)
+        conv_id = conv_res.json()["id"]
+
+        self.app.state.ai_service._provider.enqueue_response(
+            "Let me ask a few quick questions first.\n"
+            "```planning_questions\n"
+            "{\n"
+            '  "planning_questions": {\n'
+            '    "title": "Customize Your Plan",\n'
+            '    "questions": [\n'
+            "      {\n"
+            '        "id": "track",\n'
+            '        "question": "Which track fits best?",\n'
+            '        "options": ["Academic", "Career", "Startup", "Mastery", "Other"]\n'
+            "      }\n"
+            "    ]\n"
+            "  }\n"
+            "}\n"
+            "```"
+        )
+
+        msg_res = self.client.post(
+            f"/conversations/{conv_id}/messages",
+            json={"content": "Build my learning roadmap"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(msg_res.status_code, 201)
+        body = msg_res.json()
+        self.assertIn("planning_questions", body)
+        pq = body["planning_questions"]
+        self.assertIsNotNone(pq)
+        self.assertEqual(pq["title"], "Customize Your Plan")
+        self.assertTrue(pq["description"])
+        self.assertEqual(len(pq["questions"]), 1)
+        self.assertEqual(len(pq["questions"][0]["options"]), 5)
+        self.assertEqual(pq["questions"][0]["options"][-1], "Other")
+        self.assertTrue(pq["questions"][0]["allows_other"])
+
 
 if __name__ == "__main__":
     unittest.main()

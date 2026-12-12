@@ -21,7 +21,7 @@ masar/domain/
 │   ├── conversation.py         # Conversation and ConversationMessage entities
 │   ├── action.py               # ProposedAction, ActionResult, ActionProposal entities
 │   ├── document.py             # Document entity (uploaded learning materials, PDF/MD/TXT)
-│   ├── profile.py              # ProfileItem entity and LearningProfile aggregate (skills, goals, levels)
+│   ├── profile.py              # ProfileItem entity (with optional description, duration, tools_used) and LearningProfile aggregate
 │   ├── recommendation.py       # Recommendation, KnowledgeGap, and AdaptiveLearningSummary domain models
 │   └── __init__.py             # Re-exports of all domain models
 ├── exceptions/                 # Granular domain exception hierarchy
@@ -35,7 +35,7 @@ masar/domain/
 │   ├── conversation.py         # ConversationNotFound, ConversationAccessDenied, etc.
 │   ├── action.py               # UnknownToolError, ActionProposalNotFoundError, ActionExecutionError, etc.
 │   ├── document.py             # DocumentError, UnsupportedFileType, FileTooLarge, etc.
-│   ├── profile.py              # ProfileError, ProfileItemNotFoundError, ProfileAccessDeniedError
+│   ├── profile.py              # ProfileError, DuplicateProfileItemError, ProfileItemNotFoundError, ProfileAccessDeniedError
 │   ├── recommendation.py       # RecommendationError base exception
 │   ├── storage.py              # Domain-level persistence failure exceptions
 │   └── __init__.py             # Clean re-exports of all domain exceptions

@@ -81,6 +81,27 @@ class ConversationDetailResponseSchema(ConversationResponseSchema):
     proposals: list[ActionProposalResponseSchema] = Field(default_factory=list)
 
 
+class PlanningQuestionItemSchema(BaseModel):
+    """A single multiple-choice question in an AI planning interview."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    question: str
+    options: list[str] = Field(default_factory=list)
+    allows_other: bool = True
+
+
+class PlanningQuestionnaireSchema(BaseModel):
+    """Interactive step-by-step MCQ questionnaire returned by AI before building a plan."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = "Plan Customization"
+    description: Optional[str] = None
+    questions: list[PlanningQuestionItemSchema] = Field(default_factory=list)
+
+
 class SendMessageResponseSchema(BaseModel):
     """Schema returned after a user sends a message and the AI responds."""
 
@@ -89,3 +110,4 @@ class SendMessageResponseSchema(BaseModel):
     user_message: MessageResponseSchema
     assistant_message: MessageResponseSchema
     action_proposal: Optional[ActionProposalResponseSchema] = None
+    planning_questions: Optional[PlanningQuestionnaireSchema] = None

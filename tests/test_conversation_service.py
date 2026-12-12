@@ -248,6 +248,185 @@ class TestConversationService(unittest.TestCase):
         self.assertIn(f"Journey #{j.id}", populated_ctx)
         self.assertIn(f"Section #{s.id}", populated_ctx)
 
+    def test_build_user_context_injects_profile_and_docs_with_no_journeys(self) -> None:
+        from masar.application.services.conversation_service import DEFAULT_SYSTEM_PROMPT
+        from masar.domain.models.document import Document
+        from masar.domain.models.profile import ProfileItem
+        from masar.infrastructure.repositories.in_memory.document_repository import (
+            InMemoryDocumentRepository,
+        )
+        from masar.infrastructure.repositories.in_memory.profile_repository import (
+            InMemoryProfileRepository,
+        )
+
+        profile_repo = InMemoryProfileRepository()
+        profile_repo.update_bio(15, "Backend developer building SaaS APIs.")
+        profile_repo.add_item(
+            ProfileItem(
+                user_id=15,
+                category="project",
+                name="Analytics Pipeline",
+                description="Built event ingestion service",
+                duration="3 weeks",
+                tools_used=["Python", "Kafka"],
+                is_confirmed=True,
+            )
+        )
+        doc_repo = InMemoryDocumentRepository()
+        doc_repo.add(
+            Document(
+                user_id=15,
+                filename="cv_2026.pdf",
+                file_type="pdf",
+                file_size_bytes=512,
+                extracted_text="Backend experience",
+                summary="3 years backend engineering",
+            )
+        )
+
+        bundle = ServicesBundle(
+            journey_service=JourneyService(repository=InMemoryJourneyRepository()),
+            section_service=SectionService(
+                section_repository=InMemorySectionRepository(),
+                journey_repository=InMemoryJourneyRepository(),
+            ),
+            topic_service=TopicService(
+                topic_repository=InMemoryTopicRepository(),
+                section_repository=InMemorySectionRepository(),
+                journey_repository=InMemoryJourneyRepository(),
+            ),
+            note_service=NoteService(
+                note_repository=InMemoryNoteRepository(),
+                topic_repository=InMemoryTopicRepository(),
+                section_repository=InMemorySectionRepository(),
+                journey_repository=InMemoryJourneyRepository(),
+            ),
+            progress_service=ProgressService(
+                journey_repository=InMemoryJourneyRepository(),
+                section_repository=InMemorySectionRepository(),
+                topic_repository=InMemoryTopicRepository(),
+            ),
+        )
+
+        svc = ConversationService(
+            conversation_repository=self.repo,
+            ai_service=self.ai_service,
+            services_bundle=bundle,
+            profile_repository=profile_repo,
+            document_repository=doc_repo,
+        )
+        ctx = svc._build_user_context(user_id=15)
+        self.assertIn("no existing learning journeys", ctx)
+        self.assertIn("Backend developer building SaaS APIs.", ctx)
+        self.assertIn("Analytics Pipeline", ctx)
+        self.assertIn("duration: 3 weeks", ctx)
+        self.assertIn("tools: Python, Kafka", ctx)
+        self.assertIn("cv_2026.pdf", ctx)
+        self.assertIn("academic", DEFAULT_SYSTEM_PROMPT.lower())
+        self.assertIn("planning_questions", DEFAULT_SYSTEM_PROMPT.lower())
+        self.assertIn("hours per day", DEFAULT_SYSTEM_PROMPT.lower())
+
+    def test_send_message_detailed_extracts_planning_questions_with_five_options(self) -> None:
+        conv = self.service.create_conversation(user_id=1, title="Backend Roadmap")
+        self.mock_ai.enqueue_response(
+            "Let me ask a few quick questions to personalize your roadmap.\n\n"
+            "```json\n"
+            "{\n"
+            '  "planning_questions": {\n'
+            '    "title": "Tailor Your Backend Plan",\n'
+            '    "description": "Quick preferences before I create the roadmap.",\n'
+            '    "questions": [\n'
+            "      {\n"
+            '        "id": "q1",\n'
+            '        "question": "How many hours per week can you commit?",\n'
+            '        "options": ["2-4 hours", "5-8 hours", "9-12 hours", "15+ hours"]\n'
+            "      },\n"
+            "      {\n"
+            '        "id": "q2",\n'
+            '        "question": "What is your main goal?",\n'
+            '        "options": ["Junior job", "Production API", "System design", "Interview prep", "Other"]\n'
+            "      }\n"
+            "    ]\n"
+            "  }\n"
+            "}\n"
+            "```"
+        )
+
+        _, assistant_msg, proposal, planning_quiz = self.service.send_message_detailed(
+            conversation_id=conv.id or 1,
+            user_id=1,
+            content="Help me plan a backend learning roadmap.",
+        )
+
+        self.assertIsNone(proposal)
+        self.assertNotIn("planning_questions", assistant_msg.content)
+        self.assertIn("quick questions", assistant_msg.content.lower())
+        self.assertIsNotNone(planning_quiz)
+        assert planning_quiz is not None
+        self.assertEqual(planning_quiz["title"], "Tailor Your Backend Plan")
+        self.assertEqual(len(planning_quiz["questions"]), 2)
+        for q in planning_quiz["questions"]:
+            self.assertEqual(len(q["options"]), 5)
+            self.assertEqual(q["options"][-1], "Other")
+            self.assertTrue(q["allows_other"])
+
+    def test_json_storage_persists_conversations_and_proposals_per_user_across_restarts(self) -> None:
+        from pathlib import Path
+        import tempfile
+        from masar.container import build_action_service, build_conversation_service
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_path = Path(tmpdir) / "masar_test_data.json"
+            self.mock_ai.enqueue_response(
+                "Here is a proposed roadmap.\n"
+                "```proposal\n"
+                '{"action_proposal": {"title": "Python Plan", "actions": [{"tool": "create_journey", "description": "Create journey", "parameters": {"title": "Python Mastery", "description": "8 weeks"}, "is_destructive": false}]}}\n'
+                "```"
+            )
+
+            # First server boot writes conversations, messages, and proposals to JSON
+            svc1 = build_conversation_service(
+                storage_type="json",
+                data_file=data_path,
+                ai_service=self.ai_service,
+            )
+            conv_user1 = svc1.create_conversation(user_id=101, title="Backend Architecture")
+            svc1.send_message(
+                conversation_id=conv_user1.id or 1,
+                user_id=101,
+                content="Build me a Python roadmap",
+            )
+            conv_user2 = svc1.create_conversation(user_id=202, title="Frontend UI")
+
+            # Simulated server restart creates fresh services pointing at the same JSON file
+            action_svc2 = build_action_service(storage_type="json", data_file=data_path)
+            svc2 = build_conversation_service(
+                storage_type="json",
+                data_file=data_path,
+                ai_service=self.ai_service,
+                action_service=action_svc2,
+            )
+
+            reloaded_u1 = svc2.list_conversations(user_id=101)
+            reloaded_u2 = svc2.list_conversations(user_id=202)
+            self.assertEqual(len(reloaded_u1), 1)
+            self.assertEqual(reloaded_u1[0].id, conv_user1.id)
+            self.assertEqual(len(reloaded_u2), 1)
+            self.assertEqual(reloaded_u2[0].title, conv_user2.title)
+
+            _, msgs = svc2.get_conversation(conv_user1.id or 1, user_id=101)
+            self.assertEqual(len(msgs), 2)
+            self.assertEqual(msgs[0].content, "Build me a Python roadmap")
+
+            proposals = action_svc2.list_proposals(conv_user1.id or 1, user_id=101)
+            self.assertEqual(len(proposals), 1)
+            self.assertEqual(proposals[0].title, "Python Plan")
+
+            # Deleting conversation cascades cleanly across JSON collections
+            self.assertTrue(svc2.delete_conversation(conv_user1.id or 1, user_id=101))
+            self.assertEqual(svc2.list_conversations(user_id=101), [])
+            self.assertEqual(len(svc2.list_conversations(user_id=202)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

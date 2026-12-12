@@ -45,6 +45,58 @@ function parseJourneyPlan(actions: ProposedAction[], proposal: ActionProposal): 
   let totalTopics = 0;
   let totalNotes = 0;
 
+  // 1. Parse nested sections inside create_journey.parameters.sections if present
+  const nestedSections = journeyAction.parameters.sections;
+  if (Array.isArray(nestedSections)) {
+    nestedSections.forEach((rawSec, sIdx) => {
+      if (!rawSec || typeof rawSec !== 'object') return;
+      const secObj = rawSec as Record<string, unknown>;
+      const parsedSec: ParsedSection = {
+        title: (typeof secObj.title === 'string' && secObj.title) || `Section ${sIdx + 1}`,
+        actionIndex: 0,
+        topics: [],
+      };
+      const rawTopics = secObj.topics;
+      if (Array.isArray(rawTopics)) {
+        rawTopics.forEach((rawTop) => {
+          if (typeof rawTop === 'string' && rawTop.trim()) {
+            totalTopics++;
+            parsedSec.topics.push({
+              title: rawTop.trim(),
+              actionIndex: 0,
+              notes: [],
+            });
+          } else if (rawTop && typeof rawTop === 'object') {
+            const topObj = rawTop as Record<string, unknown>;
+            const topTitle = typeof topObj.title === 'string' ? topObj.title.trim() : '';
+            if (!topTitle) return;
+            totalTopics++;
+            const notes: string[] = [];
+            if (typeof topObj.note === 'string' && topObj.note.trim()) {
+              notes.push(topObj.note.trim());
+              totalNotes++;
+            }
+            if (Array.isArray(topObj.notes)) {
+              topObj.notes.forEach((n) => {
+                if (typeof n === 'string' && n.trim()) {
+                  notes.push(n.trim());
+                  totalNotes++;
+                }
+              });
+            }
+            parsedSec.topics.push({
+              title: topTitle,
+              actionIndex: 0,
+              notes,
+            });
+          }
+        });
+      }
+      sections.push(parsedSec);
+    });
+  }
+
+  // 2. Also parse chained create_section / create_topic / create_note actions
   actions.forEach((act, idx) => {
     if (act.tool === 'create_section') {
       currentSection = {
@@ -64,7 +116,6 @@ function parseJourneyPlan(actions: ProposedAction[], proposal: ActionProposal): 
       if (currentSection) {
         currentSection.topics.push(currentTopic);
       } else {
-        // Fallback section if topics defined before sections
         const defaultSec: ParsedSection = {
           title: 'Core Curriculum',
           actionIndex: idx,
@@ -82,12 +133,18 @@ function parseJourneyPlan(actions: ProposedAction[], proposal: ActionProposal): 
     }
   });
 
-  // Extract created journey ID if executed successfully
+  // Extract created journey ID if executed successfully (supports both {journey: {id}} and {id})
   let createdJourneyId: number | undefined;
   if (proposal.status === 'executed' && proposal.results.length > 0) {
     const journeyResult = proposal.results.find((r) => r.tool === 'create_journey' && r.status === 'success');
-    if (journeyResult?.data && typeof journeyResult.data.id === 'number') {
-      createdJourneyId = journeyResult.data.id;
+    const data = journeyResult?.data as Record<string, unknown> | undefined;
+    if (data) {
+      const nestedJourney = data.journey as Record<string, unknown> | undefined;
+      if (nestedJourney && typeof nestedJourney.id === 'number') {
+        createdJourneyId = nestedJourney.id;
+      } else if (typeof data.id === 'number') {
+        createdJourneyId = data.id;
+      }
     }
   }
 
@@ -398,26 +455,30 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
 
       {/* Footer Controls */}
       <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-        {proposal.status === 'pending' ? (
+        {proposal.status === 'pending' || proposal.status === 'failed' ? (
           <>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Review carefully before execution. No changes are applied automatically.
+              {proposal.status === 'failed'
+                ? 'Execution failed previously. You can retry creating this roadmap or ask AI Mentor to refine it.'
+                : 'Review carefully before execution. No changes are applied automatically.'}
             </p>
             <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={isProcessing}
-                onClick={handleReject}
-                className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold disabled:opacity-50 transition-colors"
-              >
-                Reject Plan
-              </button>
+              {proposal.status === 'pending' && (
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={handleReject}
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  Reject Plan
+                </button>
+              )}
               {onRequestEdit && (
                 <button
                   type="button"
                   disabled={isProcessing}
                   onClick={handleEditRequest}
-                  className="px-3.5 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-semibold disabled:opacity-50 transition-colors"
+                  className="px-3.5 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-semibold disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   Refine with AI ✎
                 </button>
@@ -426,7 +487,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                 type="button"
                 disabled={isProcessing}
                 onClick={handleApprove}
-                className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-all flex items-center gap-1.5"
+                className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 {isProcessing ? (
                   <>
@@ -434,7 +495,11 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                     <span>Executing Plan...</span>
                   </>
                 ) : (
-                  <span>Approve & Create Roadmap →</span>
+                  <span>
+                    {proposal.status === 'failed'
+                      ? 'Retry & Create Roadmap →'
+                      : 'Approve & Create Roadmap →'}
+                  </span>
                 )}
               </button>
             </div>

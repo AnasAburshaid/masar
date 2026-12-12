@@ -385,6 +385,165 @@ class TestActionServiceAndRegistry(unittest.TestCase):
         self.assertNotIn("```json", assistant_msg.content)
         self.assertIn("I have prepared an end-to-end roadmap", assistant_msg.content)
 
+    def test_create_journey_with_nested_sections_topics_and_notes(self) -> None:
+        actions = [
+            ProposedAction(
+                tool="create_journey",
+                parameters={
+                    "title": "Systems Engineering",
+                    "description": "Academic track at 2h/day",
+                    "sections": [
+                        {
+                            "title": "Networking Foundations",
+                            "topics": [
+                                {"title": "TCP/IP & Flow Control", "note": "Capture packets with Wireshark"},
+                                {"title": "TLS Handshake"},
+                            ],
+                        },
+                        {
+                            "title": "Distributed Consensus",
+                            "topics": ["Raft Leader Election"],
+                        },
+                    ],
+                },
+            )
+        ]
+
+        proposal = self.action_service.create_proposal(
+            conversation_id=1,
+            user_id=1,
+            title="Atomic Structured Journey",
+            actions=actions,
+        )
+
+        executed_proposal, results = self.action_service.approve_and_execute_proposal(
+            proposal_id=proposal.id or 1,
+            user_id=1,
+        )
+        self.assertEqual(executed_proposal.status, "executed")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].status, "success")
+
+        journeys = self.journey_service.list_journeys(user_id=1)
+        self.assertEqual(len(journeys), 1)
+        sections = self.section_service.list_sections(journey_id=journeys[0].id or 1, user_id=1)
+        self.assertEqual([s.title for s in sections], ["Networking Foundations", "Distributed Consensus"])
+
+        sec1_topics = self.topic_service.list_topics(section_id=sections[0].id or 1, user_id=1)
+        self.assertEqual([t.title for t in sec1_topics], ["TCP/IP & Flow Control", "TLS Handshake"])
+        notes = self.note_service.list_notes(topic_id=sec1_topics[0].id or 1, user_id=1)
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0].content, "Capture packets with Wireshark")
+
+        sec2_topics = self.topic_service.list_topics(section_id=sections[1].id or 1, user_id=1)
+        self.assertEqual([t.title for t in sec2_topics], ["Raft Leader Election"])
+
+    def test_create_journey_handles_long_titles_and_full_roadmap_payload(self) -> None:
+        long_topic_title = (
+            "GitHub Actions CI/CD: Build, Test, Security Scan, Docker Push, "
+            "Deploy to Azure Container Apps / AWS ECS"
+        )
+        very_long_title = "Very Detailed Topic " + ("Architecture " * 20)
+        actions = [
+            ProposedAction(
+                tool="create_journey",
+                parameters={
+                    "title": "Production-Ready .NET Backend Sprint",
+                    "description": (
+                        "140-hour focused sprint (5 hrs/day x 4 weeks) transforming your solid "
+                        ".NET foundation into production-grade architecture, deployment, and system design skills."
+                    ),
+                    "sections": [
+                        {
+                            "title": "Week 3: Containerization, CI/CD & Cloud Deployment",
+                            "topics": [
+                                {"title": long_topic_title, "note": "Full CI/CD pipeline practice"},
+                                {"title": very_long_title, "note": "Keep notes concise"},
+                            ],
+                        },
+                        {
+                            "title": "Week 4: System Design Mastery, Portfolio Polish & Interview Sprint",
+                            "topics": [
+                                {
+                                    "title": "System Design Fundamentals: Scalability, Consistency, CAP, Load Balancing, Sharding, Eventual Consistency",
+                                    "note": "Complete 3 written designs",
+                                },
+                                {
+                                    "title": "Mock Interviews & Final Portfolio Polish: Resume Tailoring, GitHub Profile, LinkedIn, Cover Letter Template",
+                                    "note": "Record 2 mock sessions",
+                                },
+                            ],
+                        },
+                    ],
+                },
+            )
+        ]
+
+        proposal = self.action_service.create_proposal(
+            conversation_id=1,
+            user_id=1,
+            title="Production Sprint Roadmap",
+            actions=actions,
+        )
+        executed, results = self.action_service.approve_and_execute_proposal(
+            proposal_id=proposal.id or 1,
+            user_id=1,
+        )
+        self.assertEqual(executed.status, "executed")
+        self.assertEqual(results[0].status, "success")
+
+        journeys = self.journey_service.list_journeys(user_id=1)
+        self.assertEqual(len(journeys), 1)
+        sections = self.section_service.list_sections(journey_id=journeys[0].id or 1, user_id=1)
+        self.assertEqual(len(sections), 2)
+        sec1_topics = self.topic_service.list_topics(section_id=sections[0].id or 1, user_id=1)
+        self.assertTrue(sec1_topics[0].title.startswith("GitHub Actions CI/CD"))
+        self.assertLessEqual(len(sec1_topics[0].title), 100)
+        self.assertLessEqual(len(sec1_topics[1].title), 100)
+        sec2_topics = self.topic_service.list_topics(section_id=sections[1].id or 1, user_id=1)
+        self.assertEqual(len(sec2_topics), 2)
+        for topic in sec2_topics:
+            self.assertLessEqual(len(topic.title), 100)
+
+    def test_failed_proposal_rolls_back_partial_journey_and_allows_retry(self) -> None:
+        proposal = self.action_service.create_proposal(
+            conversation_id=1,
+            user_id=1,
+            title="Retryable Failed Plan",
+            actions=[
+                ProposedAction(
+                    tool="create_journey",
+                    parameters={
+                        "title": "Recoverable Journey",
+                        "sections": [
+                            {"title": "Valid Section", "topics": [{"title": "Topic 1", "note": " " * 0 + "x" * 6000}]}
+                        ],
+                    },
+                )
+            ],
+        )
+
+        # Exceeds Note.MAX_CONTENT_LENGTH (5000): should fail AND roll back the created journey & section
+        failed_prop, fail_results = self.action_service.approve_and_execute_proposal(
+            proposal_id=proposal.id or 1,
+            user_id=1,
+        )
+        self.assertEqual(failed_prop.status, "failed")
+        self.assertEqual(fail_results[0].status, "failure")
+        self.assertEqual(self.journey_service.list_journeys(user_id=1), [])
+
+        # Fix parameter and retry executing the failed proposal directly
+        failed_prop.actions[0].parameters["sections"][0]["topics"][0]["note"] = "Valid note content"
+        self.proposal_repo.update_proposal(failed_prop)
+
+        retried, retry_results = self.action_service.approve_and_execute_proposal(
+            proposal_id=proposal.id or 1,
+            user_id=1,
+        )
+        self.assertEqual(retried.status, "executed")
+        self.assertEqual(retry_results[0].status, "success")
+        self.assertEqual(len(self.journey_service.list_journeys(user_id=1)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

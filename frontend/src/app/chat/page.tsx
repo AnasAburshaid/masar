@@ -5,10 +5,16 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { conversationService } from '@/services/api/conversations';
 import { actionService } from '@/services/api/actions';
-import { Conversation, ConversationDetail, ConversationMessage } from '@/types/conversation';
+import {
+  Conversation,
+  ConversationDetail,
+  ConversationMessage,
+  PlanningQuestionnaire,
+} from '@/types/conversation';
 import { ActionProposal } from '@/types/action';
 import { ActionProposalCard } from '@/components/chat/ActionProposalCard';
 import { DocumentManagerModal } from '@/components/chat/DocumentManagerModal';
+import { PlanningQuizCard } from '@/components/chat/PlanningQuizCard';
 import { DocumentItem } from '@/types/document';
 import { MarkdownRenderer } from '@/components/chat/MarkdownRenderer';
 import { ApiError } from '@/services/api/errors';
@@ -55,6 +61,10 @@ function ChatWorkspace() {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [activeDetail, setActiveDetail] = useState<ConversationDetail | null>(null);
   const [proposals, setProposals] = useState<ActionProposal[]>([]);
+  const [questionnairesByMsgId, setQuestionnairesByMsgId] = useState<
+    Record<number, PlanningQuestionnaire>
+  >({});
+  const [submittedQuizMsgIds, setSubmittedQuizMsgIds] = useState<Record<number, boolean>>({});
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -258,6 +268,13 @@ function ChatWorkspace() {
           result.action_proposal!,
           ...prev.filter((p) => p.id !== result.action_proposal!.id),
         ]);
+      }
+
+      if (result.planning_questions) {
+        setQuestionnairesByMsgId((prev) => ({
+          ...prev,
+          [result.assistant_message.id]: result.planning_questions!,
+        }));
       }
 
       const updatedList = await conversationService.listConversations();
@@ -507,34 +524,62 @@ function ChatWorkspace() {
             <div className="max-w-3xl mx-auto space-y-5">
               {activeDetail.messages.map((msg) => {
                 const isUser = msg.role === 'user';
+                const quiz = !isUser ? questionnairesByMsgId[msg.id] : undefined;
+                const isQuizSubmitted = Boolean(submittedQuizMsgIds[msg.id]);
                 return (
-                  <div
-                    key={msg.id}
-                    className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
-                  >
-                    {!isUser && (
-                      <div className="w-7 h-7 rounded-lg bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 flex-shrink-0 flex items-center justify-center text-[11px] font-bold mt-0.5">
-                        AI
+                  <div key={msg.id} className="space-y-2">
+                    <div
+                      className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
+                    >
+                      {!isUser && (
+                        <div className="w-7 h-7 rounded-lg bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 flex-shrink-0 flex items-center justify-center text-[11px] font-bold mt-0.5">
+                          AI
+                        </div>
+                      )}
+
+                      <div
+                        className={`rounded-2xl px-4 py-3 text-sm leading-relaxed max-w-[82%] ${
+                          isUser
+                            ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                            : 'bg-[var(--bg-page)] text-[var(--text-main)] border border-[var(--border-subtle)]'
+                        }`}
+                      >
+                        {isUser ? (
+                          <div className="whitespace-pre-wrap text-xs sm:text-sm leading-relaxed">
+                            {msg.content}
+                          </div>
+                        ) : (
+                          <div className="text-xs sm:text-sm">
+                            <MarkdownRenderer content={msg.content} />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {quiz && !isQuizSubmitted && (
+                      <div className="pl-10">
+                        <PlanningQuizCard
+                          questionnaire={quiz}
+                          disabled={isSending}
+                          onSubmit={(formattedAnswers) => {
+                            setSubmittedQuizMsgIds((prev) => ({ ...prev, [msg.id]: true }));
+                            handleSendMessage(formattedAnswers);
+                          }}
+                        />
                       </div>
                     )}
 
-                    <div
-                      className={`rounded-2xl px-4 py-3 text-sm leading-relaxed max-w-[82%] ${
-                        isUser
-                          ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
-                          : 'bg-[var(--bg-page)] text-[var(--text-main)] border border-[var(--border-subtle)]'
-                      }`}
-                    >
-                      {isUser ? (
-                        <div className="whitespace-pre-wrap text-xs sm:text-sm leading-relaxed">
-                          {msg.content}
+                    {quiz && isQuizSubmitted && (
+                      <div className="pl-10">
+                        <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2 text-xs text-[var(--text-muted)]">
+                          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                          <span>
+                            Submitted {quiz.questions.length} planning{' '}
+                            {quiz.questions.length === 1 ? 'answer' : 'answers'}
+                          </span>
                         </div>
-                      ) : (
-                        <div className="text-xs sm:text-sm">
-                          <MarkdownRenderer content={msg.content} />
-                        </div>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

@@ -99,6 +99,35 @@ class TestProfileAPI(unittest.TestCase):
         )
         self.assertEqual(forbidden_res.status_code, 403)
 
+    def test_add_and_update_structured_project_api(self) -> None:
+        add_res = self.client.post(
+            "/profile/items",
+            json={
+                "name": "Realtime Chat Service",
+                "category": "project",
+                "level": "intermediate",
+                "description": "WebSocket messaging server with Redis Pub/Sub.",
+                "duration": "3 weeks",
+                "tools_used": ["Python", "FastAPI", "Redis"],
+                "is_confirmed": True,
+            },
+            headers=self.headers_a,
+        )
+        self.assertEqual(add_res.status_code, 201)
+        data = add_res.json()
+        self.assertEqual(data["duration"], "3 weeks")
+        self.assertEqual(data["description"], "WebSocket messaging server with Redis Pub/Sub.")
+        self.assertEqual(data["tools_used"], ["Python", "FastAPI", "Redis"])
+
+        put_res = self.client.put(
+            f"/profile/items/{data['id']}",
+            json={"duration": "5 weeks", "tools_used": ["Python", "Redis"]},
+            headers=self.headers_a,
+        )
+        self.assertEqual(put_res.status_code, 200)
+        self.assertEqual(put_res.json()["duration"], "5 weeks")
+        self.assertEqual(put_res.json()["tools_used"], ["Python", "Redis"])
+
     def test_confirm_item(self) -> None:
         # Add unconfirmed item
         add_res = self.client.post(
@@ -182,6 +211,50 @@ class TestProfileAPI(unittest.TestCase):
         self.assertGreater(len(data["extracted_items"]), 0)
         for item in data["extracted_items"]:
             self.assertFalse(item["is_confirmed"])
+        self.assertEqual(data["skipped_duplicates"], [])
+        self.assertEqual(data["ignored_unknown"], [])
+
+    def test_duplicate_item_returns_409_and_extraction_reports_skipped(self) -> None:
+        first_res = self.client.post(
+            "/profile/items",
+            json={"name": "Next.js", "category": "technology", "is_confirmed": True},
+            headers=self.headers_a,
+        )
+        self.assertEqual(first_res.status_code, 201)
+
+        dup_res = self.client.post(
+            "/profile/items",
+            json={"name": "NextJS", "category": "technology", "is_confirmed": True},
+            headers=self.headers_a,
+        )
+        self.assertEqual(dup_res.status_code, 409)
+
+        content = b"Built apps using Next.js and Kubernetes."
+        up_res = self.client.post(
+            "/documents/upload",
+            files={"file": ("skills.md", io.BytesIO(content), "text/markdown")},
+            headers=self.headers_a,
+        )
+        self.assertEqual(up_res.status_code, 201)
+        doc_id = up_res.json()["id"]
+
+        self.app.state.ai_service._provider.enqueue_response(
+            '{"items": ['
+            '{"name": "Next.js", "category": "technology", "level": "advanced"},'
+            '{"name": "Kubernetes", "category": "technology", "level": "intermediate"}'
+            '], "ignored_unknown": ["ZorgLang99"]}'
+        )
+
+        extract_res = self.client.post(
+            f"/profile/extract/document/{doc_id}",
+            headers=self.headers_a,
+        )
+        self.assertEqual(extract_res.status_code, 200)
+        payload = extract_res.json()
+        extracted_names = [item["name"] for item in payload["extracted_items"]]
+        self.assertEqual(extracted_names, ["Kubernetes"])
+        self.assertEqual(payload["skipped_duplicates"], ["Next.js"])
+        self.assertEqual(payload["ignored_unknown"], ["ZorgLang99"])
 
 
 if __name__ == "__main__":

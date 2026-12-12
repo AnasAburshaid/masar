@@ -21,6 +21,8 @@ from masar.application.schemas.conversation import (
     ConversationUpdateSchema,
     MessageCreateSchema,
     MessageResponseSchema,
+    PlanningQuestionItemSchema,
+    PlanningQuestionnaireSchema,
     SendMessageResponseSchema,
 )
 from masar.application.schemas.document import (
@@ -103,6 +105,8 @@ __all__ = [
     "ConversationUpdateSchema",
     "MessageCreateSchema",
     "MessageResponseSchema",
+    "PlanningQuestionItemSchema",
+    "PlanningQuestionnaireSchema",
     "SendMessageResponseSchema",
     # Document
     "DocumentDetailSchema",

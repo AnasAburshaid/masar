@@ -1,5 +1,11 @@
 """JSON repository implementations package."""
 
+from masar.infrastructure.repositories.json.action_proposal_repository import (
+    JsonActionProposalRepository,
+)
+from masar.infrastructure.repositories.json.conversation_repository import (
+    JsonConversationRepository,
+)
 from masar.infrastructure.repositories.json.document_repository import (
     JsonDocumentRepository,
 )
@@ -17,6 +23,8 @@ from masar.infrastructure.repositories.json.topic_repository import JsonTopicRep
 from masar.infrastructure.repositories.json.user_repository import JsonUserRepository
 
 __all__ = [
+    "JsonActionProposalRepository",
+    "JsonConversationRepository",
     "JsonDocumentRepository",
     "JsonJourneyRepository",
     "JsonNoteRepository",

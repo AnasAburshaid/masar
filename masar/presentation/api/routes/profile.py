@@ -67,6 +67,9 @@ def add_profile_item(
         name=payload.name,
         category=payload.category,
         level=payload.level,
+        description=payload.description,
+        duration=payload.duration,
+        tools_used=payload.tools_used,
         is_confirmed=payload.is_confirmed,
         source_type="manual",
     )
@@ -85,13 +88,16 @@ def update_profile_item(
     current_user: Annotated[User, Depends(get_current_user)],
     item_id: int = Path(..., ge=1, description="ID of the profile item"),
 ) -> ProfileItemSchema:
-    """Modify name, level, category, or confirmation status of a profile item."""
+    """Modify name, level, category, structured details, or confirmation status of a profile item."""
     item = profile_service.update_item(
         user_id=current_user.id or 1,
         item_id=item_id,
         name=payload.name,
         category=payload.category,
         level=payload.level,
+        description=payload.description,
+        duration=payload.duration,
+        tools_used=payload.tools_used,
         is_confirmed=payload.is_confirmed,
     )
     return ProfileItemSchema.model_validate(item)
@@ -140,12 +146,14 @@ def extract_profile_from_document(
     document_id: int = Path(..., ge=1, description="ID of the uploaded document"),
 ) -> ProfileExtractionResponseSchema:
     """Analyze a document and extract skills, experience, and goals awaiting user review."""
-    items = profile_service.extract_from_document(
+    report = profile_service.extract_from_document_with_report(
         user_id=current_user.id or 1,
         document_id=document_id,
     )
     return ProfileExtractionResponseSchema(
-        extracted_items=[ProfileItemSchema.model_validate(i) for i in items],
+        extracted_items=[ProfileItemSchema.model_validate(i) for i in report.extracted_items],
+        skipped_duplicates=report.skipped_duplicates,
+        ignored_unknown=report.ignored_unknown,
         source_type="document",
         source_id=document_id,
     )

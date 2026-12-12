@@ -111,8 +111,8 @@ class ActionProposal:
         return any(action.is_destructive for action in self.actions)
 
     def approve(self) -> None:
-        """Mark proposal as approved by user."""
-        if self.status != "pending":
+        """Mark proposal as approved by user (allows retrying previously failed proposals)."""
+        if self.status not in {"pending", "failed"}:
             raise ValidationError(f"Cannot approve proposal in '{self.status}' state.")
         self.status = "approved"
 
