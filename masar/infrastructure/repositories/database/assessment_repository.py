@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 from masar.application.interfaces.repositories.assessment_repository import (
     AssessmentRepository,
 )
+from masar.domain.exceptions.assessment import AssessmentAttemptNotFoundError
 from masar.domain.models.assessment import (
     Assessment,
     AssessmentAttempt,
@@ -190,6 +191,39 @@ class SqlAssessmentRepository(AssessmentRepository):
         )
         model = self._session.scalars(stmt).first()
         return self._to_attempt_entity(model) if model else None
+
+    def update_attempt(self, attempt: AssessmentAttempt) -> AssessmentAttempt:
+        if attempt.id is None:
+            raise AssessmentAttemptNotFoundError("Assessment attempt ID is required for update.")
+        stmt = (
+            select(AssessmentAttemptModel)
+            .options(selectinload(AssessmentAttemptModel.answers))
+            .where(AssessmentAttemptModel.id == attempt.id)
+        )
+        model = self._session.scalars(stmt).first()
+        if model is None:
+            raise AssessmentAttemptNotFoundError(
+                f"Assessment attempt with ID {attempt.id} was not found."
+            )
+
+        model.score = attempt.score
+        model.total_questions = attempt.total_questions
+        model.percentage = attempt.percentage
+        model.passed = attempt.passed
+        model.status = attempt.status
+        model.submitted_at = attempt.submitted_at
+        model.answers.clear()
+        for ans in attempt.answers:
+            model.answers.append(
+                AttemptAnswerModel(
+                    question_id=ans.question_id,
+                    selected_option_index=ans.selected_option_index,
+                    is_correct=ans.is_correct,
+                )
+            )
+        self._session.commit()
+        self._session.refresh(model)
+        return self._to_attempt_entity(model)
 
     def list_attempts_by_assessment(
         self, assessment_id: int, user_id: int

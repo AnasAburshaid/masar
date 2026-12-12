@@ -1,5 +1,8 @@
 """API route packages."""
 
+from masar.presentation.api.routes.assessments import (
+    router as assessments_router,
+)
 from masar.presentation.api.routes.conversations import (
     router as conversations_router,
 )
@@ -11,6 +14,7 @@ from masar.presentation.api.routes.sections import router as sections_router
 from masar.presentation.api.routes.topics import router as topics_router
 
 __all__ = [
+    "assessments_router",
     "conversations_router",
     "root_router",
     "journeys_router",

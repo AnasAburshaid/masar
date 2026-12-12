@@ -17,6 +17,7 @@ masar/presentation/
 │   │   ├── sections.py         # /sections & /journeys/{journey_id}/sections
 │   │   ├── topics.py           # /topics & status toggles (/complete, /pending)
 │   │   ├── notes.py            # /notes & /topics/{topic_id}/notes
+│   │   ├── assessments.py      # /topics/{topic_id}/assessments/generate, /assessments, & /assessments/{id}/attempts lifecycle
 │   │   ├── conversations.py    # /conversations (CRUD, multi-turn /messages, and action proposals /approve & /reject)
 │   │   ├── documents.py        # /documents (/upload, list, detail, delete, /summarize)
 │   │   ├── profile.py          # /profile (GET profile, PUT bio, CRUD /items, /confirm, /extract)
@@ -52,7 +53,7 @@ masar/presentation/
      - `AIRateLimitError` ➔ `429 Too Many Requests`
      - `AITimeoutError` ➔ `504 Gateway Timeout`
      - `AIProviderError` ➔ `502 Bad Gateway`
-     - `AIConfigurationError` / `AIError` / `ActionError` / `StorageError` ➔ `500 Internal Server Error`
+     - `AIConfigurationError` / `AIError` / `ActionError` / `AssessmentError` / `StorageError` ➔ `500 Internal Server Error` (`AssessmentError` fallback ➔ `400 Bad Request`)
 4. **Security & Authentication Enforcement:**
    - Protected routes must depend on `Annotated[User, Depends(get_current_user)]`.
    - The `current_user.id` is explicitly passed to Application Services to guarantee data ownership isolation.

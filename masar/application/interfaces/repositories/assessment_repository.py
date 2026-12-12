@@ -37,6 +37,10 @@ class AssessmentRepository(ABC):
         """Retrieve an assessment attempt and its answers by unique identifier."""
 
     @abstractmethod
+    def update_attempt(self, attempt: AssessmentAttempt) -> AssessmentAttempt:
+        """Persist updates and submitted answers for an existing assessment attempt."""
+
+    @abstractmethod
     def list_attempts_by_assessment(
         self, assessment_id: int, user_id: int
     ) -> list[AssessmentAttempt]:

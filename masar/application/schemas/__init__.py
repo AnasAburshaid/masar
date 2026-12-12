@@ -15,7 +15,14 @@ from masar.application.schemas.ai import (
     CompletionRequestSchema,
 )
 from masar.application.schemas.assessment import (
+    AssessmentAttemptResultSchema,
+    AssessmentAttemptSummarySchema,
     AssessmentGenerationRequestSchema,
+    AssessmentQuestionPublicSchema,
+    AssessmentResponseSchema,
+    AttemptAnswerInputSchema,
+    AttemptQuestionResultSchema,
+    AttemptSubmitRequestSchema,
     GeneratedAssessmentSchema,
     GeneratedQuestionSchema,
 )
@@ -104,7 +111,14 @@ __all__ = [
     "ChatRequestSchema",
     "CompletionRequestSchema",
     # Assessment
+    "AssessmentAttemptResultSchema",
+    "AssessmentAttemptSummarySchema",
     "AssessmentGenerationRequestSchema",
+    "AssessmentQuestionPublicSchema",
+    "AssessmentResponseSchema",
+    "AttemptAnswerInputSchema",
+    "AttemptQuestionResultSchema",
+    "AttemptSubmitRequestSchema",
     "GeneratedAssessmentSchema",
     "GeneratedQuestionSchema",
     # Conversation

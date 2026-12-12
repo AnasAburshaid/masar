@@ -7,6 +7,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from masar.application.services import (
     ActionService,
     AIService,
+    AssessmentGenerationService,
+    AssessmentService,
     ConversationService,
     DocumentService,
     JourneyService,
@@ -230,6 +232,64 @@ def get_recommendation_service(request: Request) -> RecommendationService:
         profile_service=profile_service,
     )
     request.app.state.recommendation_service = service
+    return service
+
+
+def get_assessment_service(request: Request) -> AssessmentService:
+    """Dependency provider for AssessmentService."""
+    if (
+        hasattr(request.app.state, "assessment_service")
+        and request.app.state.assessment_service is not None
+    ):
+        return cast(AssessmentService, request.app.state.assessment_service)
+    from masar.application.services.tool_registry import ServicesBundle
+    from masar.container import build_assessment_service
+
+    settings = get_app_settings(request)
+    services_tuple = get_services(request)
+    bundle = ServicesBundle(
+        journey_service=services_tuple[0],
+        section_service=services_tuple[1],
+        topic_service=services_tuple[2],
+        note_service=services_tuple[3],
+        progress_service=services_tuple[4],
+    )
+    service = build_assessment_service(settings=settings, services_bundle=bundle)
+    request.app.state.assessment_service = service
+    return service
+
+
+def get_assessment_generation_service(request: Request) -> AssessmentGenerationService:
+    """Dependency provider for AssessmentGenerationService."""
+    if (
+        hasattr(request.app.state, "assessment_generation_service")
+        and request.app.state.assessment_generation_service is not None
+    ):
+        return cast(
+            AssessmentGenerationService,
+            request.app.state.assessment_generation_service,
+        )
+    from masar.application.services.tool_registry import ServicesBundle
+    from masar.container import build_assessment_generation_service
+
+    settings = get_app_settings(request)
+    services_tuple = get_services(request)
+    bundle = ServicesBundle(
+        journey_service=services_tuple[0],
+        section_service=services_tuple[1],
+        topic_service=services_tuple[2],
+        note_service=services_tuple[3],
+        progress_service=services_tuple[4],
+    )
+    assessment_service = get_assessment_service(request)
+    ai_service = get_ai_service(request)
+    service = build_assessment_generation_service(
+        settings=settings,
+        ai_service=ai_service,
+        services_bundle=bundle,
+        assessment_repository=assessment_service._assessment_repository,
+    )
+    request.app.state.assessment_generation_service = service
     return service
 
 

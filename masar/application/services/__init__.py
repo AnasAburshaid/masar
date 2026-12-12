@@ -5,6 +5,7 @@ from masar.application.services.ai_service import AIService
 from masar.application.services.assessment_generation_service import (
     AssessmentGenerationService,
 )
+from masar.application.services.assessment_service import AssessmentService
 from masar.application.services.conversation_service import ConversationService
 from masar.application.services.document_service import DocumentService
 from masar.application.services.journey_service import JourneyService
@@ -21,6 +22,7 @@ __all__ = [
     "ActionService",
     "AIService",
     "AssessmentGenerationService",
+    "AssessmentService",
     "ConversationService",
     "DocumentService",
     "JourneyService",

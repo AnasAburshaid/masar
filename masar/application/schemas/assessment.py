@@ -1,8 +1,11 @@
-"""Pydantic validation schemas for AI-powered MCQ assessment generation."""
+"""Pydantic validation schemas for AI-powered MCQ assessment generation and REST API DTOs."""
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from masar.domain.models.assessment import Assessment, AssessmentAttempt
 
 
 class AssessmentGenerationRequestSchema(BaseModel):
@@ -76,3 +79,140 @@ class GeneratedAssessmentSchema(BaseModel):
 
     title: str = Field(..., min_length=1, max_length=200)
     questions: list[GeneratedQuestionSchema] = Field(..., min_length=1, max_length=20)
+
+
+class AssessmentQuestionPublicSchema(BaseModel):
+    """Public MCQ question representation without exposing correct answers or explanations."""
+
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+    id: int
+    order_index: int
+    prompt: str
+    options: list[str]
+    tested_concept: str
+    difficulty: str
+
+
+class AssessmentResponseSchema(BaseModel):
+    """Serialized topic assessment returned before or during attempts (no answer leakage)."""
+
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+    id: int
+    topic_id: int
+    user_id: int
+    title: str
+    total_questions: int
+    questions: list[AssessmentQuestionPublicSchema]
+    created_at: datetime
+    updated_at: datetime
+
+
+class AttemptAnswerInputSchema(BaseModel):
+    """Input answer for one MCQ question in a submitted attempt."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: int = Field(..., gt=0)
+    selected_option_index: int = Field(..., ge=0, le=3)
+
+    @field_validator("question_id", "selected_option_index", mode="before")
+    @classmethod
+    def _reject_booleans(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("Value must be an integer, not a boolean.")
+        return value
+
+
+class AttemptSubmitRequestSchema(BaseModel):
+    """Payload submitting answers for all questions in an assessment attempt."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    answers: list[AttemptAnswerInputSchema] = Field(..., min_length=1)
+
+
+class AssessmentAttemptSummarySchema(BaseModel):
+    """Attempt metadata and score summary for starting and listing attempts."""
+
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+    id: int
+    assessment_id: int
+    user_id: int
+    score: int
+    total_questions: int
+    percentage: float
+    passed: bool
+    status: str
+    created_at: datetime
+    submitted_at: datetime | None = None
+
+
+class AttemptQuestionResultSchema(BaseModel):
+    """Detailed per-question feedback revealed only after attempt submission."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: int
+    order_index: int
+    prompt: str
+    options: list[str]
+    tested_concept: str
+    difficulty: str
+    selected_option_index: int
+    correct_option_index: int
+    is_correct: bool
+    explanation: str
+
+
+class AssessmentAttemptResultSchema(AssessmentAttemptSummarySchema):
+    """Detailed assessment attempt result; reveals answers only when completed."""
+
+    results: list[AttemptQuestionResultSchema] = Field(default_factory=list)
+
+    @classmethod
+    def from_domain(
+        cls,
+        attempt: AssessmentAttempt,
+        assessment: Assessment,
+    ) -> "AssessmentAttemptResultSchema":
+        """Map domain AssessmentAttempt and Assessment safely, gating answers until completed."""
+        question_by_id = {q.id: q for q in assessment.questions if q.id is not None}
+        results: list[AttemptQuestionResultSchema] = []
+
+        if attempt.status == "completed":
+            answer_by_q = {ans.question_id: ans for ans in attempt.answers}
+            for q in sorted(assessment.questions, key=lambda item: (item.order_index, item.id or 0)):
+                if q.id is None or q.id not in answer_by_q:
+                    continue
+                ans = answer_by_q[q.id]
+                results.append(
+                    AttemptQuestionResultSchema(
+                        question_id=q.id,
+                        order_index=q.order_index,
+                        prompt=q.prompt,
+                        options=list(q.options),
+                        tested_concept=q.tested_concept,
+                        difficulty=q.difficulty,
+                        selected_option_index=ans.selected_option_index,
+                        correct_option_index=q.correct_option_index,
+                        is_correct=ans.is_correct,
+                        explanation=q.explanation,
+                    )
+                )
+
+        return cls(
+            id=attempt.id or 0,
+            assessment_id=attempt.assessment_id,
+            user_id=attempt.user_id,
+            score=attempt.score,
+            total_questions=attempt.total_questions,
+            percentage=attempt.percentage,
+            passed=attempt.passed,
+            status=attempt.status,
+            created_at=attempt.created_at,
+            submitted_at=attempt.submitted_at,
+            results=results,
+        )

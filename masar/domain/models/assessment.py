@@ -212,6 +212,7 @@ class AssessmentAttempt:
     submitted_at: datetime | None = None
 
     VALID_STATUSES: ClassVar[set[str]] = {"in_progress", "completed"}
+    PASSING_PERCENTAGE: ClassVar[float] = 70.0
 
     def __post_init__(self) -> None:
         self.validate()
@@ -253,3 +254,22 @@ class AssessmentAttempt:
             raise AssessmentAccessDeniedError(
                 "Access denied: this assessment attempt belongs to another user."
             )
+
+    def submit(self, answers: list[AttemptAnswer], total_questions: int) -> None:
+        """Transition an in-progress attempt to completed and compute server-side score."""
+        if self.status != "in_progress":
+            raise InvalidAssessmentDataError("Assessment attempt has already been submitted.")
+        if total_questions <= 0:
+            raise InvalidAssessmentDataError("Assessment must contain at least one question.")
+
+        correct_count = sum(1 for ans in answers if ans.is_correct)
+        percentage = round((correct_count / total_questions) * 100.0, 2)
+
+        self.answers = list(answers)
+        self.total_questions = total_questions
+        self.score = correct_count
+        self.percentage = percentage
+        self.passed = percentage >= self.PASSING_PERCENTAGE
+        self.status = "completed"
+        self.submitted_at = datetime.now(timezone.utc)
+        self.validate()

@@ -5,6 +5,7 @@ from pathlib import Path
 from masar.application.interfaces.ai import AIProvider
 from masar.application.interfaces.repositories import (
     ActionProposalRepository,
+    AssessmentRepository,
     ConversationRepository,
     DocumentRepository,
     JourneyRepository,
@@ -17,6 +18,8 @@ from masar.application.interfaces.repositories import (
 from masar.application.services import (
     ActionService,
     AIService,
+    AssessmentGenerationService,
+    AssessmentService,
     ConversationService,
     DocumentService,
     JourneyService,
@@ -662,6 +665,135 @@ def build_recommendation_service(
         progress_service=bundle.progress_service,
         profile_service=prof_service,
         ai_service=resolved_ai,
+    )
+
+
+def build_assessment_repository(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+) -> AssessmentRepository:
+    """Instantiate the configured AssessmentRepository adapter."""
+    active_settings = settings or get_settings()
+    resolved_storage = (
+        storage_type if storage_type is not None else active_settings.storage_type
+    )
+
+    if resolved_storage in ("database", "postgres"):
+        from masar.infrastructure.database.session import (
+            Base,
+            get_engine,
+            get_session_factory,
+        )
+        from masar.infrastructure.repositories.database.assessment_repository import (
+            SqlAssessmentRepository,
+        )
+
+        resolved_db_url = (
+            database_url if database_url is not None else active_settings.database_url
+        )
+        engine = get_engine(resolved_db_url)
+        Base.metadata.create_all(bind=engine)
+        session_factory = get_session_factory(resolved_db_url)
+        db_session = session_factory()
+        return SqlAssessmentRepository(db_session)
+    if resolved_storage == "json":
+        from masar.infrastructure.repositories.json.assessment_repository import (
+            JsonAssessmentRepository,
+        )
+
+        resolved_data_file = (
+            data_file if data_file is not None else active_settings.data_file
+        )
+        return JsonAssessmentRepository(JsonStorage(resolved_data_file))
+    if resolved_storage == "in_memory":
+        from masar.infrastructure.repositories.in_memory.assessment_repository import (
+            InMemoryAssessmentRepository,
+        )
+
+        return InMemoryAssessmentRepository()
+
+    raise ValueError(f"Unknown storage type: {resolved_storage}")
+
+
+def build_assessment_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    services_bundle: ServicesBundle | None = None,
+    assessment_repository: AssessmentRepository | None = None,
+) -> AssessmentService:
+    """Instantiate and wire up AssessmentService."""
+    active_settings = settings or get_settings()
+    repo = assessment_repository or build_assessment_repository(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+    )
+    if services_bundle is not None:
+        topic_service = services_bundle.topic_service
+    else:
+        services_tuple = build_container(
+            storage_type=storage_type,
+            data_file=data_file,
+            database_url=database_url,
+            settings=active_settings,
+        )
+        topic_service = services_tuple[2]
+
+    return AssessmentService(
+        assessment_repository=repo,
+        topic_service=topic_service,
+    )
+
+
+def build_assessment_generation_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    ai_service: AIService | None = None,
+    services_bundle: ServicesBundle | None = None,
+    assessment_repository: AssessmentRepository | None = None,
+) -> AssessmentGenerationService:
+    """Instantiate and wire up AssessmentGenerationService."""
+    active_settings = settings or get_settings()
+    resolved_ai = ai_service or build_ai_service(settings=active_settings)
+    repo = assessment_repository or build_assessment_repository(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+    )
+
+    bundle: ServicesBundle
+    if services_bundle is not None:
+        bundle = services_bundle
+    else:
+        services_tuple = build_container(
+            storage_type=storage_type,
+            data_file=data_file,
+            database_url=database_url,
+            settings=active_settings,
+        )
+        bundle = ServicesBundle(
+            journey_service=services_tuple[0],
+            section_service=services_tuple[1],
+            topic_service=services_tuple[2],
+            note_service=services_tuple[3],
+            progress_service=services_tuple[4],
+        )
+
+    return AssessmentGenerationService(
+        ai_service=resolved_ai,
+        journey_service=bundle.journey_service,
+        section_service=bundle.section_service,
+        topic_service=bundle.topic_service,
+        note_service=bundle.note_service,
+        assessment_repository=repo,
     )
 
 
