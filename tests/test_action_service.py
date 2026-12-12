@@ -11,6 +11,7 @@ from masar.application.services.ai_service import AIService
 from masar.application.services.conversation_service import ConversationService
 from masar.application.services.journey_service import JourneyService
 from masar.application.services.note_service import NoteService
+from masar.application.services.profile_service import ProfileService
 from masar.application.services.progress_service import ProgressService
 from masar.application.services.section_service import SectionService
 from masar.application.services.tool_registry import ServicesBundle, ToolRegistry
@@ -23,12 +24,15 @@ from masar.domain.exceptions.action import (
     UnknownToolError,
 )
 from masar.domain.models.action import ActionProposal, ProposedAction
+from masar.domain.models.document import Document
 from masar.infrastructure.ai.mock_provider import MockAIProvider
 from masar.infrastructure.repositories.in_memory import (
     InMemoryActionProposalRepository,
     InMemoryConversationRepository,
+    InMemoryDocumentRepository,
     InMemoryJourneyRepository,
     InMemoryNoteRepository,
+    InMemoryProfileRepository,
     InMemorySectionRepository,
     InMemoryTopicRepository,
 )
@@ -543,6 +547,260 @@ class TestActionServiceAndRegistry(unittest.TestCase):
         self.assertEqual(retried.status, "executed")
         self.assertEqual(retry_results[0].status, "success")
         self.assertEqual(len(self.journey_service.list_journeys(user_id=1)), 1)
+
+
+class TestProfileAndDocumentActionTools(unittest.TestCase):
+    """Verify AI profile add/update/delete/extract tools and context ID visibility."""
+
+    def setUp(self) -> None:
+        self.journey_repo = InMemoryJourneyRepository()
+        self.section_repo = InMemorySectionRepository()
+        self.topic_repo = InMemoryTopicRepository()
+        self.note_repo = InMemoryNoteRepository()
+        self.proposal_repo = InMemoryActionProposalRepository()
+        self.conversation_repo = InMemoryConversationRepository()
+        self.profile_repo = InMemoryProfileRepository()
+        self.document_repo = InMemoryDocumentRepository()
+        self.mock_ai = MockAIProvider()
+        self.ai_service = AIService(ai_provider=self.mock_ai)
+
+        self.journey_service = JourneyService(
+            repository=self.journey_repo,
+            section_repository=self.section_repo,
+            topic_repository=self.topic_repo,
+            note_repository=self.note_repo,
+        )
+        self.section_service = SectionService(
+            section_repository=self.section_repo,
+            journey_repository=self.journey_repo,
+            topic_repository=self.topic_repo,
+            note_repository=self.note_repo,
+        )
+        self.topic_service = TopicService(
+            topic_repository=self.topic_repo,
+            section_repository=self.section_repo,
+            note_repository=self.note_repo,
+            journey_repository=self.journey_repo,
+        )
+        self.note_service = NoteService(
+            note_repository=self.note_repo,
+            topic_repository=self.topic_repo,
+            section_repository=self.section_repo,
+            journey_repository=self.journey_repo,
+        )
+        self.progress_service = ProgressService(
+            journey_repository=self.journey_repo,
+            section_repository=self.section_repo,
+            topic_repository=self.topic_repo,
+        )
+        self.profile_service = ProfileService(
+            profile_repository=self.profile_repo,
+            ai_service=self.ai_service,
+            document_repository=self.document_repo,
+        )
+
+        self.bundle = ServicesBundle(
+            journey_service=self.journey_service,
+            section_service=self.section_service,
+            topic_service=self.topic_service,
+            note_service=self.note_service,
+            progress_service=self.progress_service,
+            profile_service=self.profile_service,
+        )
+        self.registry = ToolRegistry()
+        self.action_service = ActionService(
+            proposal_repository=self.proposal_repo,
+            tool_registry=self.registry,
+            services_bundle=self.bundle,
+        )
+
+    def test_profile_tools_registered_with_expected_destructive_flags(self) -> None:
+        tools = {t.name: t for t in self.registry.list_tools()}
+        expected_profile_tools = {
+            "get_profile",
+            "add_profile_item",
+            "update_profile_item",
+            "confirm_profile_item",
+            "delete_profile_item",
+            "update_profile_bio",
+            "extract_profile_from_document",
+        }
+        for name in expected_profile_tools:
+            self.assertIn(name, tools)
+        self.assertTrue(tools["delete_profile_item"].is_destructive)
+        self.assertFalse(tools["add_profile_item"].is_destructive)
+        self.assertFalse(tools["update_profile_item"].is_destructive)
+
+    def test_one_press_proposal_adds_updates_and_deletes_profile_items(self) -> None:
+        existing = self.profile_service.add_item(
+            user_id=1,
+            name="C#",
+            category="language",
+            level="intermediate",
+        )
+        obsolete = self.profile_service.add_item(
+            user_id=1,
+            name="jQuery",
+            category="technology",
+            level="beginner",
+        )
+
+        proposal = self.action_service.create_proposal(
+            conversation_id=1,
+            user_id=1,
+            title="Sync Profile from Resume",
+            actions=[
+                ProposedAction(
+                    tool="update_profile_bio",
+                    parameters={"bio": "Backend .NET and Python engineer"},
+                ),
+                ProposedAction(
+                    tool="update_profile_item",
+                    parameters={"item_id": existing.id, "level": "advanced"},
+                ),
+                ProposedAction(
+                    tool="add_profile_item",
+                    parameters={
+                        "name": "ASP.NET Core",
+                        "category": "technology",
+                        "level": "advanced",
+                        "tools_used": ["EF Core", "PostgreSQL"],
+                    },
+                ),
+                ProposedAction(
+                    tool="delete_profile_item",
+                    parameters={"item_id": obsolete.id},
+                ),
+            ],
+        )
+        self.assertTrue(proposal.has_destructive_actions)
+
+        executed, results = self.action_service.approve_and_execute_proposal(
+            proposal_id=proposal.id or 1,
+            user_id=1,
+        )
+        self.assertEqual(executed.status, "executed")
+        self.assertTrue(all(r.status == "success" for r in results))
+
+        profile = self.profile_service.get_profile(user_id=1)
+        self.assertEqual(profile.bio, "Backend .NET and Python engineer")
+        by_name = {item.name: item for item in profile.items}
+        self.assertEqual(by_name["C#"].level, "advanced")
+        self.assertIn("ASP.NET Core", by_name)
+        self.assertEqual(by_name["ASP.NET Core"].tools_used, ["EF Core", "PostgreSQL"])
+        self.assertTrue(by_name["ASP.NET Core"].is_confirmed)
+        self.assertNotIn("jQuery", by_name)
+
+    def test_extract_profile_from_document_tool_executes_in_one_press(self) -> None:
+        doc = self.document_repo.add(
+            Document(
+                user_id=1,
+                filename="cv.txt",
+                file_type="text",
+                file_size_bytes=48,
+                extracted_text="Built distributed APIs in Go and Docker for 2 years.",
+                summary="Go and Docker backend engineer.",
+            )
+        )
+        self.mock_ai.enqueue_response(
+            json.dumps(
+                {
+                    "bio": "Backend engineer experienced with Go and Docker.",
+                    "items": [
+                        {"name": "Go", "category": "language", "level": "intermediate"},
+                        {"name": "Docker", "category": "technology", "level": "intermediate"},
+                    ],
+                }
+            )
+        )
+
+        proposal = self.action_service.create_proposal(
+            conversation_id=1,
+            user_id=1,
+            title="Extract Profile From cv.txt",
+            actions=[
+                ProposedAction(
+                    tool="extract_profile_from_document",
+                    parameters={"document_id": doc.id},
+                )
+            ],
+        )
+        executed, results = self.action_service.approve_and_execute_proposal(
+            proposal_id=proposal.id or 1,
+            user_id=1,
+        )
+        self.assertEqual(executed.status, "executed")
+        self.assertEqual(results[0].data["extracted_count"], 2)
+        names = {item.name for item in self.profile_service.get_profile(user_id=1).items}
+        self.assertEqual(names, {"Go", "Docker"})
+
+    def test_conversation_context_includes_entity_ids_for_topics_and_profile(self) -> None:
+        journey = self.journey_service.create_journey(title="Cloud Track", user_id=1)
+        section = self.section_service.create_section(
+            journey_id=journey.id or 1, title="Containers", user_id=1
+        )
+        topic = self.topic_service.create_topic(
+            section_id=section.id or 1, title="Dockerfiles", user_id=1
+        )
+        item = self.profile_service.add_item(
+            user_id=1, name="Python", category="language", level="advanced"
+        )
+
+        conv_service = ConversationService(
+            conversation_repository=self.conversation_repo,
+            ai_service=self.ai_service,
+            action_service=self.action_service,
+            services_bundle=self.bundle,
+            document_repository=self.document_repo,
+            profile_repository=self.profile_repo,
+        )
+        ctx = conv_service._build_user_context(user_id=1)
+        self.assertIn(f"Journey #{journey.id}", ctx)
+        self.assertIn(f"Section #{section.id}", ctx)
+        self.assertIn(f"Topic #{topic.id}: 'Dockerfiles'", ctx)
+        self.assertIn(f"[ID: #{item.id}] Python (language)", ctx)
+
+    def test_hash_prefixed_item_id_is_parsed_cleanly(self) -> None:
+        item = self.profile_service.add_item(
+            user_id=1, name="DVLD System", category="project", level="intermediate"
+        )
+        proposal = self.action_service.create_proposal(
+            conversation_id=1,
+            user_id=1,
+            title="Update DVLD System",
+            actions=[
+                ProposedAction(
+                    tool="update_profile_item",
+                    parameters={
+                        "item_id": f"#{item.id}",
+                        "duration": "April 2026 - June 2026 (3 months)",
+                        "description": "3-tier WinForms licensing management system",
+                    },
+                )
+            ],
+        )
+        executed, results = self.action_service.approve_and_execute_proposal(
+            proposal_id=proposal.id or 1,
+            user_id=1,
+        )
+        self.assertEqual(executed.status, "executed")
+        self.assertEqual(results[0].status, "success")
+        updated = self.profile_service.get_profile(user_id=1).items[0]
+        self.assertEqual(updated.duration, "April 2026 - June 2026 (3 months)")
+
+    def test_create_app_wires_profile_service_into_action_service(self) -> None:
+        from masar.config.settings import Settings
+        from masar.presentation.api.app import create_app
+
+        app = create_app(
+            Settings(
+                storage_type="in_memory",
+                ai_provider="mock",
+                strict_auth=False,
+                jwt_secret_key="c" * 32,
+            )
+        )
+        self.assertIsNotNone(app.state.action_service._services.profile_service)
 
 
 if __name__ == "__main__":

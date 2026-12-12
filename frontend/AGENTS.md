@@ -39,7 +39,7 @@ frontend/
 │   │   └── ThemeContext.tsx    # Light/Dark/System theme management with persistence
 │   ├── services/api/           # Type-safe API client layer
 │   │   ├── client.ts           # ApiClient fetch wrapper (Bearer token injection, error mapping)
-│   │   ├── errors.ts           # ApiError class with status code helpers
+│   │   ├── errors.ts           # ApiError class with HTTP status and insufficient_topic_context code helpers
 │   │   ├── auth.ts             # Auth endpoints (/auth/login, /auth/register, /auth/me)
 │   │   ├── journeys.ts         # /journeys CRUD
 │   │   ├── sections.ts         # /sections CRUD

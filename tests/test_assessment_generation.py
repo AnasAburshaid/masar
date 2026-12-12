@@ -12,7 +12,10 @@ from masar.application.services.note_service import NoteService
 from masar.application.services.section_service import SectionService
 from masar.application.services.topic_service import TopicService
 from masar.domain.exceptions.ai import AIError
-from masar.domain.exceptions.assessment import InvalidAssessmentDataError
+from masar.domain.exceptions.assessment import (
+    InsufficientTopicContextError,
+    InvalidAssessmentDataError,
+)
 from masar.domain.exceptions.base import AccessDeniedError, InvalidIdError
 from masar.domain.exceptions.topic import TopicNotFoundError
 from masar.infrastructure.ai.mock_provider import MockAIProvider
@@ -398,6 +401,263 @@ class TestAssessmentGenerationService(unittest.TestCase):
                 topic_id=self.topic.id or 1,
                 user_id=self.user_id,
             )
+
+    def test_prompt_prioritizes_topic_subject_over_parent_context(self) -> None:
+        self.mock_provider.enqueue_response(
+            json.dumps({"status": "ok", **_valid_ai_payload(count=2, difficulty="medium")})
+        )
+
+        self.service.generate_assessment(
+            topic_id=self.topic.id or 1,
+            user_id=self.user_id,
+            question_count=2,
+            difficulty="medium",
+            persist=False,
+        )
+
+        messages = self.mock_provider.recorded_calls[0]["messages"]
+        system_prompt = messages[0].content
+        user_prompt = messages[1].content
+
+        self.assertIn("Topic Title and Topic Study Notes are the AUTHORITATIVE definition", system_prompt)
+        self.assertIn("MUST NEVER override", system_prompt)
+        self.assertIn('"status": "insufficient_context"', system_prompt)
+
+        primary_idx = user_prompt.index("Primary Assessment Subject (Authoritative):")
+        topic_idx = user_prompt.index("Topic Title: B-Tree Indexes")
+        notes_idx = user_prompt.index("leftmost prefix rule")
+        secondary_idx = user_prompt.index("Secondary Parent Context")
+        journey_idx = user_prompt.index("Journey Title: Backend Engineering Track")
+        self.assertLess(primary_idx, topic_idx)
+        self.assertLess(topic_idx, notes_idx)
+        self.assertLess(notes_idx, secondary_idx)
+        self.assertLess(secondary_idx, journey_idx)
+
+    def test_batman_conflicting_topic_without_notes_returns_insufficient_context(self) -> None:
+        dotnet_journey = self.journey_service.create_journey(
+            title="Production-Ready .NET Backend Sprint",
+            description="4-week sprint covering Clean Architecture, DDD, EF Core, and cloud readiness.",
+            user_id=self.user_id,
+        )
+        arch_section = self.section_service.create_section(
+            journey_id=dotnet_journey.id or 1,
+            title="Week 1: Advanced Architecture & Clean Code Foundations",
+            user_id=self.user_id,
+        )
+        batman_topic = self.topic_service.create_topic(
+            section_id=arch_section.id or 1,
+            title="Batman",
+            user_id=self.user_id,
+        )
+
+        self.mock_provider.enqueue_response(
+            json.dumps(
+                {
+                    "status": "insufficient_context",
+                    "message": "Topic 'Batman' conflicts with the parent .NET architecture section and has no study notes.",
+                }
+            )
+        )
+
+        with self.assertRaises(InsufficientTopicContextError) as ctx:
+            self.service.generate_assessment(
+                topic_id=batman_topic.id or 1,
+                user_id=self.user_id,
+                question_count=3,
+                difficulty="medium",
+            )
+
+        error_text = str(ctx.exception).lower()
+        self.assertIn("batman", error_text)
+        self.assertIn("study notes", error_text)
+        self.assertEqual(
+            self.assessment_repo.list_assessments_by_topic(
+                batman_topic.id or 1,
+                self.user_id,
+            ),
+            [],
+        )
+
+        # Ensure Batman (and not Clean Architecture fallback) was sent as primary subject
+        user_prompt = self.mock_provider.recorded_calls[0]["messages"][1].content
+        self.assertLess(
+            user_prompt.index("Topic Title: Batman"),
+            user_prompt.index("Section Title: Week 1: Advanced Architecture"),
+        )
+
+    def test_batman_topic_with_explicit_notes_generates_topic_focused_questions(self) -> None:
+        dotnet_journey = self.journey_service.create_journey(
+            title="Production-Ready .NET Backend Sprint",
+            description="Clean Architecture and distributed backend concepts.",
+            user_id=self.user_id,
+        )
+        arch_section = self.section_service.create_section(
+            journey_id=dotnet_journey.id or 1,
+            title="Week 1: Advanced Architecture & Clean Code Foundations",
+            user_id=self.user_id,
+        )
+        batman_topic = self.topic_service.create_topic(
+            section_id=arch_section.id or 1,
+            title="Batman",
+            user_id=self.user_id,
+        )
+        self.note_service.create_note(
+            topic_id=batman_topic.id or 1,
+            content="Focus on detective forensics in Gotham and the 1939 Detective Comics #27 debut.",
+            user_id=self.user_id,
+        )
+
+        self.mock_provider.enqueue_response(
+            json.dumps(
+                {
+                    "status": "ok",
+                    "title": "Batman Comics & Forensics Assessment",
+                    "questions": [
+                        {
+                            "prompt": "In which 1939 issue did Batman first appear?",
+                            "options": [
+                                "Detective Comics #27",
+                                "Action Comics #1",
+                                "Batman #1",
+                                "World's Finest #1",
+                            ],
+                            "correct_option_index": 0,
+                            "explanation": "Batman debuted in Detective Comics #27 in May 1939.",
+                            "tested_concept": "Batman Publication Origin",
+                            "difficulty": "easy",
+                        },
+                        {
+                            "prompt": "Which investigative strength primarily sets Batman apart in Gotham stories?",
+                            "options": [
+                                "Deductive forensic analysis",
+                                "Kryptonian heat vision",
+                                "Speed Force manipulation",
+                                "Atlantean telepathy",
+                            ],
+                            "correct_option_index": 0,
+                            "explanation": "Batman is known as the World's Greatest Detective relying on forensic skill.",
+                            "tested_concept": "Detective Forensics",
+                            "difficulty": "easy",
+                        },
+                    ],
+                }
+            )
+        )
+
+        assessment = self.service.generate_assessment(
+            topic_id=batman_topic.id or 1,
+            user_id=self.user_id,
+            question_count=2,
+            difficulty="easy",
+        )
+
+        self.assertEqual(assessment.title, "Batman Comics & Forensics Assessment")
+        self.assertEqual(len(assessment.questions), 2)
+        self.assertIn("Detective Comics #27", assessment.questions[0].options)
+        combined = "\n".join(msg.content for msg in self.mock_provider.recorded_calls[0]["messages"])
+        self.assertIn("Detective Comics #27 debut", combined)
+
+    def test_valid_technical_topic_without_notes_generates_topic_assessment(self) -> None:
+        docker_topic = self.topic_service.create_topic(
+            section_id=self.section.id or 1,
+            title="Docker Multi-Stage Builds",
+            user_id=self.user_id,
+        )
+        self.mock_provider.enqueue_response(
+            json.dumps(
+                {
+                    "status": "ok",
+                    "title": "Docker Multi-Stage Builds Quiz",
+                    "questions": [
+                        {
+                            "prompt": "Why do multi-stage Dockerfiles use a final runtime stage?",
+                            "options": [
+                                "To exclude build tools and reduce final image size",
+                                "To disable layer caching across builds",
+                                "To embed host kernel headers inside containers",
+                                "To require root privileges at container startup",
+                            ],
+                            "correct_option_index": 0,
+                            "explanation": "Copying only compiled artifacts leaves SDKs behind and shrinks the image.",
+                            "tested_concept": "Image Size Optimization",
+                            "difficulty": "medium",
+                        }
+                    ],
+                }
+            )
+        )
+
+        assessment = self.service.generate_assessment(
+            topic_id=docker_topic.id or 1,
+            user_id=self.user_id,
+            question_count=1,
+            difficulty="medium",
+        )
+
+        self.assertEqual(assessment.title, "Docker Multi-Stage Builds Quiz")
+        self.assertEqual(len(assessment.questions), 1)
+        self.assertEqual(assessment.questions[0].tested_concept, "Image Size Optimization")
+
+    def test_placeholder_topic_without_notes_raises_insufficient_context_before_ai_call(self) -> None:
+        placeholder = self.topic_service.create_topic(
+            section_id=self.section.id or 1,
+            title="Chapter 1",
+            user_id=self.user_id,
+        )
+
+        with self.assertRaises(InsufficientTopicContextError) as ctx:
+            self.service.generate_assessment(
+                topic_id=placeholder.id or 1,
+                user_id=self.user_id,
+                question_count=2,
+            )
+
+        self.assertIn("study notes", str(ctx.exception).lower())
+        self.assertEqual(len(self.mock_provider.recorded_calls), 0)
+
+        # Adding descriptive study notes resolves the insufficient context blocker
+        self.note_service.create_note(
+            topic_id=placeholder.id or 1,
+            content="Covers TCP three-way handshake and congestion control.",
+            user_id=self.user_id,
+        )
+        self.mock_provider.enqueue_response(
+            json.dumps({"status": "ok", **_valid_ai_payload(count=2, difficulty="medium", title="TCP Basics")})
+        )
+        assessment = self.service.generate_assessment(
+            topic_id=placeholder.id or 1,
+            user_id=self.user_id,
+            question_count=2,
+            difficulty="medium",
+        )
+        self.assertEqual(assessment.title, "TCP Basics")
+        self.assertEqual(len(self.mock_provider.recorded_calls), 1)
+
+    def test_long_hard_explanations_are_gracefully_fitted_within_bounds(self) -> None:
+        long_explanation = (
+            "Semantic chunking splits documents based on embedding similarity shifts. " * 35
+        ).strip()
+        self.assertGreater(len(long_explanation), 2000)
+
+        payload = _valid_ai_payload(count=2, difficulty="hard", title="RAG Chunking Assessment")
+        questions = payload["questions"]
+        assert isinstance(questions, list)
+        questions[0]["explanation"] = long_explanation
+        questions[1]["explanation"] = long_explanation
+
+        self.mock_provider.enqueue_response(json.dumps({"status": "ok", **payload}))
+
+        assessment = self.service.generate_assessment(
+            topic_id=self.topic.id or 1,
+            user_id=self.user_id,
+            question_count=2,
+            difficulty="hard",
+        )
+
+        self.assertEqual(len(assessment.questions), 2)
+        for q in assessment.questions:
+            self.assertLessEqual(len(q.explanation), 2000)
+            self.assertTrue(q.explanation.endswith(".") or q.explanation.endswith("…"))
 
 
 if __name__ == "__main__":

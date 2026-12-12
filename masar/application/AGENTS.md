@@ -56,13 +56,13 @@ masar/application/
 │   ├── user_service.py         # User registration, authentication, JWT token issuance
 │   ├── ai_service.py           # AI prompt & chat orchestration and domain validation
 │   ├── conversation_service.py # Personal mentor workflows, step-by-step MCQ planning questionnaire parsing, profile & doc context injection, and proposal parsing
-│   ├── tool_registry.py        # Controlled tool catalog (including nested journey/section/topic/note creation) and execution routing
+│   ├── tool_registry.py        # Controlled tool catalog (journeys, sections, topics, notes, progress, and learning profile/document extraction) and execution routing
 │   ├── action_service.py       # Human-in-the-loop proposal validation, approval, and execution
 │   ├── document_extractor.py   # Multi-format plain text extraction (PDF, TXT, MD)
 │   ├── document_service.py     # Document uploads, text extraction, AI summarization, and retrieval
 │   ├── profile_service.py      # Personal knowledge profile, duplicate prevention, unknown-skill filtering, structured project/experience metadata, doc extraction
 │   ├── recommendation_service.py # Adaptive learning next-steps, knowledge gaps detection, journey improvement
-│   ├── assessment_generation_service.py # AI-powered topic MCQ generation with curriculum context & strict JSON validation
+│   ├── assessment_generation_service.py # AI-powered topic MCQ generation prioritizing Topic Title/Notes, conflict/insufficient-context detection & strict JSON validation
 │   ├── assessment_service.py   # Assessment retrieval, attempt start/submit lifecycle, server-side scoring, and history
 │   └── __init__.py
 ├── __init__.py                 # Top-level application re-exports

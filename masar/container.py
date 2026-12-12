@@ -290,6 +290,12 @@ def build_action_service(
             topic_service=services[2],
             note_service=services[3],
             progress_service=services[4],
+            profile_service=build_profile_service(
+                storage_type=storage_type,
+                database_url=database_url,
+                data_file=data_file,
+                settings=active_settings,
+            ),
         )
 
     resolved_registry = tool_registry or ToolRegistry()

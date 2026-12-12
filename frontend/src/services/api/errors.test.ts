@@ -54,3 +54,22 @@ test('ApiError parses response detail properly', async () => {
   assert.equal(apiError.detail, 'Journey not found with id 999');
   assert.equal(apiError.userMessage, 'Journey not found with id 999');
 });
+
+test('ApiError identifies insufficient_topic_context responses', async () => {
+  const mockResponse = new Response(
+    JSON.stringify({
+      detail: 'Topic "Batman" needs a clearer description or study notes before generating questions.',
+      code: 'insufficient_topic_context',
+    }),
+    {
+      status: 422,
+      headers: { 'Content-Type': 'application/json' },
+    }
+  );
+
+  const apiError = await ApiError.fromResponse(mockResponse);
+  assert.equal(apiError.status, 422);
+  assert.equal(apiError.isValidationError, true);
+  assert.equal(apiError.isInsufficientTopicContext, true);
+  assert.ok(apiError.userMessage.includes('study notes'));
+});

@@ -12,16 +12,42 @@ from masar.application.interfaces.repositories.assessment_repository import (
 from masar.application.schemas.assessment import (
     AssessmentGenerationRequestSchema,
     GeneratedAssessmentSchema,
+    InsufficientContextAssessmentSchema,
 )
 from masar.application.services.ai_service import AIService
 from masar.application.services.journey_service import JourneyService
 from masar.application.services.note_service import NoteService
 from masar.application.services.section_service import SectionService
 from masar.application.services.topic_service import TopicService
-from masar.domain.exceptions.assessment import InvalidAssessmentDataError
+from masar.domain.exceptions.assessment import (
+    InsufficientTopicContextError,
+    InvalidAssessmentDataError,
+)
 from masar.domain.exceptions.base import InvalidIdError
 from masar.domain.models.ai import ChatMessage
 from masar.domain.models.assessment import Assessment, AssessmentQuestion
+
+_MAX_TITLE_LEN = Assessment.MAX_TITLE_LENGTH
+_MAX_PROMPT_LEN = AssessmentQuestion.MAX_PROMPT_LENGTH
+_MAX_EXPLANATION_LEN = AssessmentQuestion.MAX_EXPLANATION_LENGTH
+_MAX_CONCEPT_LEN = AssessmentQuestion.MAX_CONCEPT_LENGTH
+
+
+def _fit_text(raw: Any, max_len: int) -> Any:
+    """Trim oversized AI text cleanly at sentence/word boundaries within schema bounds."""
+    if not isinstance(raw, str):
+        return raw
+    text = raw.strip()
+    if len(text) <= max_len:
+        return text
+    cutoff = max(1, max_len - 1)
+    truncated = text[:cutoff].rstrip()
+    last_period = truncated.rfind(". ")
+    if last_period > max_len // 2:
+        return truncated[: last_period + 1].rstrip()
+    if " " in truncated and len(truncated) > max_len // 2:
+        truncated = truncated.rsplit(" ", 1)[0].rstrip()
+    return f"{truncated}…"
 from masar.domain.models.journey import Journey
 from masar.domain.models.note import Note
 from masar.domain.models.section import Section
@@ -30,6 +56,16 @@ from masar.domain.models.topic import Topic
 _JSON_CODE_BLOCK_RE = re.compile(
     r"```(?:json)?\s*(.*?)\s*```",
     re.DOTALL | re.IGNORECASE,
+)
+_PLACEHOLDER_TITLE_RE = re.compile(
+    r"(?:tbd|todo|placeholder|untitled|none|n/a|na|misc|stuff|notes|review|summary|"
+    r"practice|topic|section|chapter|lesson|module|part|week|day|unit|item)"
+    r"(?:\s*#?\s*\d+)?",
+    re.IGNORECASE,
+)
+_DEFAULT_INSUFFICIENT_CONTEXT_GUIDANCE = (
+    "Please provide a clearer topic description or add study notes explaining what this topic covers "
+    "before generating an assessment."
 )
 
 
@@ -85,6 +121,8 @@ class AssessmentGenerationService:
         journey = self._journey_service.get_journey(section.journey_id, user_id=user_id)
         notes = self._note_service.list_notes(topic_id, user_id=user_id)
 
+        self._ensure_sufficient_topic_context(topic=topic, notes=notes)
+
         messages = self._build_prompt_messages(
             journey=journey,
             section=section,
@@ -124,6 +162,19 @@ class AssessmentGenerationService:
             return self._assessment_repository.add_assessment(assessment)
         return assessment
 
+    @classmethod
+    def _ensure_sufficient_topic_context(cls, *, topic: Topic, notes: list[Note]) -> None:
+        """Reject clearly non-descriptive placeholder topics when no study notes exist."""
+        if any(note.content.strip() for note in notes):
+            return
+        normalized = " ".join(topic.title.strip().split())
+        alnum_chars = [ch for ch in normalized if ch.isalnum()]
+        if len(alnum_chars) < 2 or normalized.isdigit() or _PLACEHOLDER_TITLE_RE.fullmatch(normalized):
+            raise InsufficientTopicContextError(
+                f"Topic '{topic.title}' does not contain enough context to determine what concepts to test. "
+                f"{_DEFAULT_INSUFFICIENT_CONTEXT_GUIDANCE}"
+            )
+
     @staticmethod
     def _build_prompt_messages(
         *,
@@ -142,39 +193,62 @@ class AssessmentGenerationService:
         journey_desc = journey.description.strip() if journey.description else "None provided"
 
         system_prompt = (
-            "You are an expert technical assessment designer creating high-signal multiple-choice "
-            "questions (MCQs) to evaluate deep comprehension of a developer's study topic.\n"
-            "You MUST return ONLY a single valid JSON object (no surrounding prose or commentary) "
-            "matching this exact schema:\n"
+            "You are an expert assessment designer creating high-signal multiple-choice "
+            "questions (MCQs) strictly focused on the learner's selected topic.\n"
+            "First, evaluate whether the Topic Title and Topic Study Notes provide enough clear, "
+            "unambiguous information to determine what the assessment must cover.\n\n"
+            "Subject Priority Rules:\n"
+            "1. Topic Title and Topic Study Notes are the AUTHORITATIVE definition of the assessment subject.\n"
+            "2. Section Title, Journey Title, and Journey Description are SECONDARY supporting context only; "
+            "use them solely to clarify terminology when the topic genuinely aligns with them.\n"
+            "3. Parent context (Section or Journey) MUST NEVER override, replace, or steer questions away "
+            "from an explicitly different Topic Title or Topic Study Notes.\n"
+            "4. If Topic Title and parent context clearly conflict (for example, the topic names an unrelated "
+            "subject with no study notes explaining why it belongs there), do NOT assume the parent context is "
+            "what the learner intended.\n"
+            "5. If the topic is ambiguous, underspecified, or conflicts with the parent context without "
+            "clarifying study notes, do NOT invent unrelated questions or fall back to Section/Journey questions.\n\n"
+            "Output Contract:\n"
+            "You MUST return ONLY a single valid JSON object (no surrounding prose or commentary) matching ONE "
+            "of these two schemas:\n\n"
+            "Schema A - When sufficient topic context exists to generate relevant questions:\n"
             "{\n"
-            '  "title": "Concise assessment title (max 200 chars)",\n'
+            '  "status": "ok",\n'
+            '  "title": "Concise assessment title anchored in Topic Title (max 200 chars)",\n'
             '  "questions": [\n'
             "    {\n"
-            '      "prompt": "Clear technical question text",\n'
+            '      "prompt": "Clear question text focused strictly on the selected topic",\n'
             '      "options": ["Option A", "Option B", "Option C", "Option D"],\n'
             '      "correct_option_index": 0,\n'
             '      "explanation": "Why the correct option is accurate and distractors are wrong",\n'
-            '      "tested_concept": "Specific sub-concept evaluated by this question",\n'
+            '      "tested_concept": "Specific sub-concept evaluated within the selected topic",\n'
             '      "difficulty": "easy | medium | hard"\n'
             "    }\n"
             "  ]\n"
-            "}\n"
-            "Rules:\n"
+            "}\n\n"
+            "Schema B - When topic context is insufficient, ambiguous, or unresolved due to conflict with parent context:\n"
+            "{\n"
+            '  "status": "insufficient_context",\n'
+            '  "message": "Clear explanation asking the user to provide a topic description or study notes for this topic."\n'
+            "}\n\n"
+            "Rules for Schema A:\n"
             "- Generate the exact requested number of questions.\n"
             "- Every question MUST have exactly 4 distinct answer options.\n"
             "- correct_option_index MUST be an integer from 0 to 3.\n"
-            "- Every question MUST include non-empty explanation, tested_concept, and difficulty "
+            "- Every question MUST include non-empty explanation (concise, under 1200 chars), tested_concept (under 150 chars), and difficulty "
             "('easy', 'medium', or 'hard').\n"
-            "- Focus specifically on the selected topic and incorporate the learner's notes when present."
+            "- Focus specifically on the selected Topic Title and incorporate Topic Study Notes when present."
         )
 
         user_prompt = (
-            "Generate a topic MCQ assessment using the following learning context:\n\n"
-            f"Journey Title: {journey.title}\n"
-            f"Journey Description: {journey_desc}\n"
-            f"Section Title: {section.title}\n"
-            f"Topic Title: {topic.title}\n"
-            f"Topic Notes:\n{notes_section}\n\n"
+            "Evaluate the topic context and either generate a topic MCQ assessment or report insufficient context:\n\n"
+            "Primary Assessment Subject (Authoritative):\n"
+            f"- Topic Title: {topic.title}\n"
+            f"- Topic Study Notes:\n{notes_section}\n\n"
+            "Secondary Parent Context (Supporting only - NEVER override Topic Title or Topic Study Notes):\n"
+            f"- Section Title: {section.title}\n"
+            f"- Journey Title: {journey.title}\n"
+            f"- Journey Description: {journey_desc}\n\n"
             "Requirements:\n"
             f"- Exact question count: {question_count}\n"
             f"- Target difficulty: {difficulty}\n"
@@ -238,8 +312,50 @@ class AssessmentGenerationService:
         *,
         expected_count: int,
     ) -> GeneratedAssessmentSchema:
+        raw_status = payload.get("status")
+        if isinstance(raw_status, str) and raw_status.strip().lower() == "insufficient_context":
+            try:
+                insufficient = InsufficientContextAssessmentSchema.model_validate(
+                    {**payload, "status": "insufficient_context"}
+                )
+            except ValidationError as exc:
+                raise InsufficientTopicContextError(
+                    _DEFAULT_INSUFFICIENT_CONTEXT_GUIDANCE
+                ) from exc
+
+            message = insufficient.message.strip()
+            if not message:
+                message = _DEFAULT_INSUFFICIENT_CONTEXT_GUIDANCE
+            elif "note" not in message.lower() and "description" not in message.lower():
+                message = f"{message.rstrip('.')} — {_DEFAULT_INSUFFICIENT_CONTEXT_GUIDANCE}"
+            raise InsufficientTopicContextError(message)
+
+        normalized_payload = dict(payload)
+        if "title" in normalized_payload:
+            normalized_payload["title"] = _fit_text(normalized_payload["title"], _MAX_TITLE_LEN)
+        raw_questions = normalized_payload.get("questions")
+        if isinstance(raw_questions, list):
+            fitted_questions: list[Any] = []
+            for q in raw_questions:
+                if isinstance(q, dict):
+                    q_copy = dict(q)
+                    if "prompt" in q_copy:
+                        q_copy["prompt"] = _fit_text(q_copy["prompt"], _MAX_PROMPT_LEN)
+                    if "explanation" in q_copy:
+                        q_copy["explanation"] = _fit_text(
+                            q_copy["explanation"], _MAX_EXPLANATION_LEN
+                        )
+                    if "tested_concept" in q_copy:
+                        q_copy["tested_concept"] = _fit_text(
+                            q_copy["tested_concept"], _MAX_CONCEPT_LEN
+                        )
+                    fitted_questions.append(q_copy)
+                else:
+                    fitted_questions.append(q)
+            normalized_payload["questions"] = fitted_questions
+
         try:
-            validated = GeneratedAssessmentSchema.model_validate(payload)
+            validated = GeneratedAssessmentSchema.model_validate(normalized_payload)
         except ValidationError as exc:
             raise InvalidAssessmentDataError(
                 f"AI generated malformed or incomplete MCQ assessment data: {exc}"

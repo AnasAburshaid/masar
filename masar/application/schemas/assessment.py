@@ -77,8 +77,18 @@ class GeneratedAssessmentSchema(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
+    status: Literal["ok"] = "ok"
     title: str = Field(..., min_length=1, max_length=200)
     questions: list[GeneratedQuestionSchema] = Field(..., min_length=1, max_length=20)
+
+
+class InsufficientContextAssessmentSchema(BaseModel):
+    """Structured AI response returned when topic context is insufficient, ambiguous, or conflicting."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="ignore")
+
+    status: Literal["insufficient_context"]
+    message: str = Field(default="", max_length=1000)
 
 
 class AssessmentQuestionPublicSchema(BaseModel):

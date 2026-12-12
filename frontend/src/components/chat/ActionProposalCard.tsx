@@ -158,6 +158,94 @@ function parseJourneyPlan(actions: ProposedAction[], proposal: ActionProposal): 
   };
 }
 
+const PROFILE_TOOLS = new Set([
+  'get_profile',
+  'add_profile_item',
+  'update_profile_item',
+  'confirm_profile_item',
+  'delete_profile_item',
+  'update_profile_bio',
+  'extract_profile_from_document',
+]);
+
+const JOURNEY_MUTATION_TOOLS = new Set([
+  'create_journey',
+  'update_journey',
+  'delete_journey',
+  'create_section',
+  'update_section',
+  'delete_section',
+  'create_topic',
+  'update_topic',
+  'complete_topic',
+  'pending_topic',
+  'delete_topic',
+  'create_note',
+  'update_note',
+  'delete_note',
+]);
+
+interface ActionParamDetails {
+  badges: Array<{ label: string; value: string }>;
+  longFields: Array<{ label: string; value: string }>;
+  listFields: Array<{ label: string; items: string[] }>;
+}
+
+function formatActionParamDetails(params: Record<string, unknown>): ActionParamDetails {
+  const shortKeys: Array<[string, string]> = [
+    ['name', 'Name'],
+    ['title', 'Title'],
+    ['category', 'Category'],
+    ['level', 'Level'],
+    ['duration', 'Duration'],
+    ['item_id', 'Profile Item ID'],
+    ['journey_id', 'Journey ID'],
+    ['section_id', 'Section ID'],
+    ['topic_id', 'Topic ID'],
+    ['note_id', 'Note ID'],
+    ['document_id', 'Document ID'],
+    ['is_confirmed', 'Confirmed'],
+  ];
+  const badges: Array<{ label: string; value: string }> = [];
+  for (const [key, label] of shortKeys) {
+    const value = params[key];
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      badges.push({ label, value: String(value).trim() });
+    }
+  }
+
+  const longKeys: Array<[string, string]> = [
+    ['description', 'Description'],
+    ['bio', 'Profile Bio'],
+    ['content', 'Note Content'],
+  ];
+  const longFields: Array<{ label: string; value: string }> = [];
+  for (const [key, label] of longKeys) {
+    const value = params[key];
+    if (typeof value === 'string' && value.trim()) {
+      longFields.push({ label, value: value.trim() });
+    }
+  }
+
+  const listFields: Array<{ label: string; items: string[] }> = [];
+  if (Array.isArray(params.tools_used)) {
+    const tools = params.tools_used.map((t) => String(t).trim()).filter(Boolean);
+    if (tools.length > 0) {
+      listFields.push({ label: 'Tools Used', items: tools });
+    }
+  } else if (typeof params.tools_used === 'string' && params.tools_used.trim()) {
+    const tools = params.tools_used
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (tools.length > 0) {
+      listFields.push({ label: 'Tools Used', items: tools });
+    }
+  }
+
+  return { badges, longFields, listFields };
+}
+
 export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
   proposal,
   onApprove,
@@ -200,6 +288,8 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
   };
 
   const journeyPlan = parseJourneyPlan(proposal.actions, proposal);
+  const hasProfileActions = proposal.actions.some((a) => PROFILE_TOOLS.has(a.tool));
+  const hasJourneyMutations = proposal.actions.some((a) => JOURNEY_MUTATION_TOOLS.has(a.tool));
 
   const getStatusBadge = () => {
     switch (proposal.status) {
@@ -396,36 +486,96 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-[10px] font-mono text-slate-600 dark:text-slate-400">
-                        {idx + 1}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold ${
-                          act.is_destructive
-                            ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
-                            : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-                        }`}
-                      >
-                        {act.tool.replace(/_/g, ' ').toUpperCase()}
-                      </span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">
-                        {act.description || act.tool}
-                      </span>
-                    </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-[10px] font-mono text-slate-600 dark:text-slate-400">
+                          {idx + 1}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold ${
+                            act.is_destructive
+                              ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
+                              : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                          }`}
+                        >
+                          {act.tool.replace(/_/g, ' ').toUpperCase()}
+                        </span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200">
+                          {act.description || act.tool}
+                        </span>
+                      </div>
 
-                    {result && (
-                      <span
-                        className={`text-[11px] font-semibold ${
-                          result.status === 'success'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {result.status === 'success' ? '✓ Done' : `✕ Failed`}
-                      </span>
+                      {result && (
+                        <span
+                          className={`text-[11px] font-semibold shrink-0 ${
+                            result.status === 'success'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {result.status === 'success' ? '✓ Done' : '✕ Failed'}
+                        </span>
+                      )}
+                    </div>
+                    {(() => {
+                      const details = formatActionParamDetails(act.parameters ?? {});
+                      const hasDetails =
+                        details.badges.length > 0 ||
+                        details.longFields.length > 0 ||
+                        details.listFields.length > 0;
+                      if (!hasDetails) return null;
+                      return (
+                        <div className="mt-2.5 pl-7 space-y-2">
+                          {details.badges.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {details.badges.map((badge, bIdx) => (
+                                <span
+                                  key={bIdx}
+                                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/80 text-[11px] text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80"
+                                >
+                                  <span className="text-slate-500 dark:text-slate-400 mr-1">
+                                    {badge.label}:
+                                  </span>
+                                  <span className="font-medium">{badge.value}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {details.longFields.map((field, fIdx) => (
+                            <div
+                              key={fIdx}
+                              className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-[11px] leading-relaxed"
+                            >
+                              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
+                                {field.label}
+                              </div>
+                              <div className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">
+                                {field.value}
+                              </div>
+                            </div>
+                          ))}
+                          {details.listFields.map((list, lIdx) => (
+                            <div key={lIdx} className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-1">
+                                {list.label}:
+                              </span>
+                              {list.items.map((item, iIdx) => (
+                                <span
+                                  key={iIdx}
+                                  className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 text-[10px] font-medium"
+                                >
+                                  {item}
+                                </span>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                    {result && result.status === 'failure' && result.error && (
+                      <p className="mt-2 pl-7 text-[11px] text-rose-600 dark:text-rose-400">
+                        {result.error}
+                      </p>
                     )}
-                  </div>
                 </div>
               );
             })}
@@ -497,27 +647,50 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                 ) : (
                   <span>
                     {proposal.status === 'failed'
-                      ? 'Retry & Create Roadmap →'
-                      : 'Approve & Create Roadmap →'}
+                      ? journeyPlan
+                        ? 'Retry & Create Roadmap →'
+                        : 'Retry & Apply Changes →'
+                      : journeyPlan
+                        ? 'Approve & Create Roadmap →'
+                        : 'Approve & Apply Changes →'}
                   </span>
                 )}
               </button>
             </div>
           </>
         ) : proposal.status === 'executed' ? (
-          <div className="w-full flex items-center justify-between">
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
               <span>✓</span>
-              <span>All changes applied to your learning dashboard.</span>
+              <span>All changes applied to your Masar workspace.</span>
             </span>
-            {journeyPlan?.createdJourneyId && (
-              <Link
-                href={`/journeys/${journeyPlan.createdJourneyId}`}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs transition-all"
-              >
-                <span>Open Journey Canvas →</span>
-              </Link>
-            )}
+            <div className="flex items-center gap-2">
+              {hasProfileActions && (
+                <Link
+                  href="/profile"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs transition-all"
+                >
+                  <span>View Knowledge Profile →</span>
+                </Link>
+              )}
+              {journeyPlan?.createdJourneyId ? (
+                <Link
+                  href={`/journeys/${journeyPlan.createdJourneyId}`}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs transition-all"
+                >
+                  <span>Open Journey Canvas →</span>
+                </Link>
+              ) : (
+                hasJourneyMutations && (
+                  <Link
+                    href="/journeys"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-semibold transition-all"
+                  >
+                    <span>Open Journeys →</span>
+                  </Link>
+                )
+              )}
+            </div>
           </div>
         ) : (
           <div className="w-full text-right text-xs text-slate-400">

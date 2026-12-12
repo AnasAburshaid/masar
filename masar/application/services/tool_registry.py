@@ -5,10 +5,12 @@ from typing import Any, Callable, NamedTuple
 
 from masar.application.services.journey_service import JourneyService
 from masar.application.services.note_service import NoteService
+from masar.application.services.profile_service import ProfileService
 from masar.application.services.progress_service import ProgressService
 from masar.application.services.section_service import SectionService
 from masar.application.services.topic_service import TopicService
 from masar.domain.exceptions.action import (
+    ActionExecutionError,
     InvalidActionParametersError,
     UnknownToolError,
 )
@@ -37,6 +39,7 @@ class ServicesBundle(NamedTuple):
     topic_service: TopicService
     note_service: NoteService
     progress_service: ProgressService
+    profile_service: ProfileService | None = None
 
 
 @dataclass(frozen=True)
@@ -151,28 +154,209 @@ def _handle_create_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict
     return {"journey": result}
 
 
+def _parse_int_id(raw: Any, field_name: str = "id") -> int:
+    """Parse an integer ID, tolerating string values with a leading '#' (e.g. '#65')."""
+    if isinstance(raw, bool):
+        raise InvalidActionParametersError(f"Parameter '{field_name}' must be an integer, not a boolean.")
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, str):
+        cleaned = raw.strip().lstrip("#").strip()
+        if cleaned.isdigit() or (cleaned.startswith("-") and cleaned[1:].isdigit()):
+            return int(cleaned)
+    raise InvalidActionParametersError(f"Parameter '{field_name}' must be a valid integer ID (got {raw!r}).")
+
+
 def _handle_delete_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
-    jid = int(p["journey_id"])
+    jid = _parse_int_id(p["journey_id"], "journey_id")
     s.journey_service.delete_journey(journey_id=jid, user_id=u)
     return {"deleted": True, "journey_id": jid}
 
 
 def _handle_delete_section(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
-    sid = int(p["section_id"])
+    sid = _parse_int_id(p["section_id"], "section_id")
     s.section_service.delete_section(section_id=sid, user_id=u)
     return {"deleted": True, "section_id": sid}
 
 
 def _handle_delete_topic(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
-    tid = int(p["topic_id"])
+    tid = _parse_int_id(p["topic_id"], "topic_id")
     s.topic_service.delete_topic(topic_id=tid, user_id=u)
     return {"deleted": True, "topic_id": tid}
 
 
 def _handle_delete_note(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
-    nid = int(p["note_id"])
+    nid = _parse_int_id(p["note_id"], "note_id")
     s.note_service.delete_note(note_id=nid, user_id=u)
     return {"deleted": True, "note_id": nid}
+
+
+def _require_profile_service(s: ServicesBundle) -> ProfileService:
+    if s.profile_service is None:
+        raise ActionExecutionError("Profile service is not configured for tool execution.")
+    return s.profile_service
+
+
+def _coerce_str_list(raw: Any) -> list[str] | None:
+    if raw is None:
+        return None
+    if isinstance(raw, list):
+        return [str(item).strip() for item in raw if str(item).strip()]
+    if isinstance(raw, str):
+        return [part.strip() for part in raw.split(",") if part.strip()]
+    return None
+
+
+def _optional_trimmed(raw: Any) -> str | None:
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    return text or None
+
+
+def _handle_get_profile(s: ServicesBundle, u: int, _p: dict[str, Any]) -> dict[str, Any]:
+    ps = _require_profile_service(s)
+    profile = ps.get_profile(user_id=u)
+    return {
+        "profile": {
+            "bio": profile.bio,
+            "items": [
+                {
+                    "id": item.id,
+                    "name": item.name,
+                    "category": item.category,
+                    "level": item.level,
+                    "description": item.description,
+                    "duration": item.duration,
+                    "tools_used": list(item.tools_used),
+                    "is_confirmed": item.is_confirmed,
+                }
+                for item in profile.items
+            ],
+        }
+    }
+
+
+def _handle_add_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
+    ps = _require_profile_service(s)
+    raw_level = _optional_trimmed(p.get("level"))
+    source_id_raw = p.get("source_id")
+    source_id = (
+        _parse_int_id(source_id_raw, "source_id")
+        if source_id_raw is not None and str(source_id_raw).strip()
+        else None
+    )
+    raw_source = _optional_trimmed(p.get("source_type"))
+    if raw_source and raw_source.lower() in {"conversation", "document", "manual"}:
+        source_type = raw_source.lower()
+    else:
+        source_type = "document" if source_id is not None else "conversation"
+    item = ps.add_item(
+        user_id=u,
+        name=str(p["name"]).strip(),
+        category=str(p["category"]).strip().lower(),
+        level=raw_level.lower() if raw_level else None,
+        description=_optional_trimmed(p.get("description")),
+        duration=_optional_trimmed(p.get("duration")),
+        tools_used=_coerce_str_list(p.get("tools_used")),
+        is_confirmed=bool(p.get("is_confirmed", True)),
+        source_type=source_type,
+        source_id=source_id,
+    )
+    return {
+        "profile_item": {
+            "id": item.id,
+            "name": item.name,
+            "category": item.category,
+            "level": item.level,
+            "description": item.description,
+            "duration": item.duration,
+            "tools_used": list(item.tools_used),
+            "is_confirmed": item.is_confirmed,
+        }
+    }
+
+
+def _handle_update_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
+    ps = _require_profile_service(s)
+    raw_level = _optional_trimmed(p.get("level"))
+    raw_category = _optional_trimmed(p.get("category"))
+    is_confirmed_raw = p.get("is_confirmed")
+    is_confirmed = bool(is_confirmed_raw) if is_confirmed_raw is not None else None
+    item = ps.update_item(
+        user_id=u,
+        item_id=_parse_int_id(p["item_id"], "item_id"),
+        name=_optional_trimmed(p.get("name")),
+        category=raw_category.lower() if raw_category else None,
+        level=raw_level.lower() if raw_level else None,
+        description=_optional_trimmed(p.get("description")),
+        duration=_optional_trimmed(p.get("duration")),
+        tools_used=_coerce_str_list(p.get("tools_used")),
+        is_confirmed=is_confirmed,
+    )
+    return {
+        "profile_item": {
+            "id": item.id,
+            "name": item.name,
+            "category": item.category,
+            "level": item.level,
+            "description": item.description,
+            "duration": item.duration,
+            "tools_used": list(item.tools_used),
+            "is_confirmed": item.is_confirmed,
+        }
+    }
+
+
+def _handle_confirm_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
+    ps = _require_profile_service(s)
+    item = ps.confirm_item(user_id=u, item_id=_parse_int_id(p["item_id"], "item_id"))
+    return {
+        "profile_item": {
+            "id": item.id,
+            "name": item.name,
+            "category": item.category,
+            "is_confirmed": item.is_confirmed,
+        }
+    }
+
+
+def _handle_delete_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
+    ps = _require_profile_service(s)
+    item_id = _parse_int_id(p["item_id"], "item_id")
+    ps.delete_item(user_id=u, item_id=item_id)
+    return {"deleted": True, "item_id": item_id}
+
+
+def _handle_update_profile_bio(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
+    ps = _require_profile_service(s)
+    bio = str(p["bio"]).strip()
+    ps.update_bio(user_id=u, bio=bio)
+    return {"bio": bio}
+
+
+def _handle_extract_profile_from_document(
+    s: ServicesBundle, u: int, p: dict[str, Any]
+) -> dict[str, Any]:
+    ps = _require_profile_service(s)
+    result = ps.extract_from_document_with_report(
+        user_id=u, document_id=_parse_int_id(p["document_id"], "document_id")
+    )
+    return {
+        "extracted_count": len(result.extracted_items),
+        "extracted_items": [
+            {
+                "id": item.id,
+                "name": item.name,
+                "category": item.category,
+                "level": item.level,
+                "is_confirmed": item.is_confirmed,
+            }
+            for item in result.extracted_items
+        ],
+        "skipped_duplicates": result.skipped_duplicates,
+        "ignored_unknown": result.ignored_unknown,
+    }
 
 
 class ToolRegistry:
@@ -638,5 +822,111 @@ class ToolRegistry:
                         "percentage": prog.percentage,
                     }
                 },
+            )
+        )
+
+        # ----------------- Learning Profile & Document Extraction -----------------
+        self.register(
+            ToolDefinition(
+                name="get_profile",
+                description="Retrieve the user's Learning Profile bio and all profile items with IDs.",
+                parameters_schema={},
+                required_parameters=[],
+                is_destructive=False,
+                handler=_handle_get_profile,
+            )
+        )
+
+        self.register(
+            ToolDefinition(
+                name="add_profile_item",
+                description="Add a skill, technology, language, experience, project, knowledge, or goal item to the user's Learning Profile.",
+                parameters_schema={
+                    "name": {"type": "string", "description": "Name of the skill, project, experience, or goal"},
+                    "category": {
+                        "type": "string",
+                        "description": "One of: skill, technology, language, experience, project, knowledge, goal",
+                    },
+                    "level": {
+                        "type": "string",
+                        "description": "Optional proficiency level: beginner, intermediate, advanced, expert",
+                    },
+                    "description": {"type": "string", "description": "Optional summary or role/project details"},
+                    "duration": {"type": "string", "description": "Optional duration (e.g. '6 months', '2023-2025')"},
+                    "tools_used": {
+                        "type": "array",
+                        "description": "Optional list of tools/technologies used",
+                    },
+                    "is_confirmed": {"type": "boolean", "description": "Whether item is confirmed (default true)"},
+                    "source_type": {"type": "string", "description": "Optional source type (e.g. document, chat)"},
+                    "source_id": {"type": "integer", "description": "Optional source document ID"},
+                },
+                required_parameters=["name", "category"],
+                is_destructive=False,
+                handler=_handle_add_profile_item,
+            )
+        )
+
+        self.register(
+            ToolDefinition(
+                name="update_profile_item",
+                description="Update an existing item in the user's Learning Profile by item_id.",
+                parameters_schema={
+                    "item_id": {"type": "integer", "description": "ID of the profile item to update"},
+                    "name": {"type": "string", "description": "Updated item name"},
+                    "category": {"type": "string", "description": "Updated category"},
+                    "level": {"type": "string", "description": "Updated proficiency level"},
+                    "description": {"type": "string", "description": "Updated description"},
+                    "duration": {"type": "string", "description": "Updated duration"},
+                    "tools_used": {"type": "array", "description": "Updated list of tools used"},
+                    "is_confirmed": {"type": "boolean", "description": "Updated confirmation flag"},
+                },
+                required_parameters=["item_id"],
+                is_destructive=False,
+                handler=_handle_update_profile_item,
+            )
+        )
+
+        self.register(
+            ToolDefinition(
+                name="confirm_profile_item",
+                description="Confirm an AI-inferred item on the user's Learning Profile.",
+                parameters_schema={"item_id": {"type": "integer", "description": "ID of the profile item to confirm"}},
+                required_parameters=["item_id"],
+                is_destructive=False,
+                handler=_handle_confirm_profile_item,
+            )
+        )
+
+        self.register(
+            ToolDefinition(
+                name="delete_profile_item",
+                description="Delete an item from the user's Learning Profile by item_id.",
+                parameters_schema={"item_id": {"type": "integer", "description": "ID of the profile item to delete"}},
+                required_parameters=["item_id"],
+                is_destructive=True,
+                handler=_handle_delete_profile_item,
+            )
+        )
+
+        self.register(
+            ToolDefinition(
+                name="update_profile_bio",
+                description="Update the user's Learning Profile background bio.",
+                parameters_schema={"bio": {"type": "string", "description": "Updated profile bio text"}},
+                required_parameters=["bio"],
+                is_destructive=False,
+                handler=_handle_update_profile_bio,
+            )
+        )
+
+        self.register(
+            ToolDefinition(
+                name="extract_profile_from_document",
+                description="Extract skills, technologies, languages, projects, and experience from an uploaded document into the user's profile.",
+                parameters_schema={"document_id": {"type": "integer", "description": "ID of the uploaded document"}},
+                required_parameters=["document_id"],
+                is_destructive=False,
+                handler=_handle_extract_profile_from_document,
             )
         )
