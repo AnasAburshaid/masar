@@ -180,7 +180,11 @@ class TestAssessmentGenerationService(unittest.TestCase):
         self.assertIn("hard", combined_prompt.lower())
 
     def test_generate_assessment_accepts_fenced_json_and_dry_run_without_persist(self) -> None:
-        fenced = "```json\n" + json.dumps(_valid_ai_payload(count=2, difficulty="easy")) + "\n```"
+        fenced = (
+            "Here is your custom topic quiz:\n```json\n"
+            + json.dumps(_valid_ai_payload(count=2, difficulty="easy"))
+            + "\n```\nGood luck!"
+        )
         self.mock_provider.enqueue_response(fenced)
 
         assessment = self.service.generate_assessment(

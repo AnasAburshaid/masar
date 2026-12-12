@@ -66,46 +66,72 @@ export function TopicAssessmentWorkspace({
   const loadTopicAndAssessments = useCallback(async () => {
     setIsInitialLoading(true);
     setLoadError(null);
-    try {
-      const [loadedTopic, loadedAssessments] = await Promise.all([
-        topicService.getTopic(topicId),
-        assessmentService.listTopicAssessments(topicId),
-      ]);
-      setTopic(loadedTopic);
-      setSavedAssessments(loadedAssessments);
-    } catch (err: unknown) {
+    setActionError(null);
+    const [topicResult, assessmentsResult] = await Promise.allSettled([
+      topicService.getTopic(topicId),
+      assessmentService.listTopicAssessments(topicId),
+    ]);
+
+    if (topicResult.status === 'rejected') {
+      const err = topicResult.reason;
       setLoadError(
         err instanceof ApiError
           ? err.userMessage
           : 'Unable to load topic details and assessments.'
       );
-    } finally {
       setIsInitialLoading(false);
+      return;
     }
+
+    setTopic(topicResult.value);
+    if (assessmentsResult.status === 'fulfilled') {
+      setSavedAssessments(assessmentsResult.value);
+    } else {
+      const err = assessmentsResult.reason;
+      setSavedAssessments([]);
+      setActionError(
+        err instanceof ApiError
+          ? `Could not load saved assessments (${err.userMessage}). You can still generate a new assessment.`
+          : 'Could not load saved assessments. You can still generate a new assessment.'
+      );
+    }
+    setIsInitialLoading(false);
   }, [topicId]);
 
   useEffect(() => {
     let active = true;
     async function init() {
-      try {
-        const [loadedTopic, loadedAssessments] = await Promise.all([
-          topicService.getTopic(topicId),
-          assessmentService.listTopicAssessments(topicId),
-        ]);
-        if (!active) return;
-        setTopic(loadedTopic);
-        setSavedAssessments(loadedAssessments);
-        setLoadError(null);
-      } catch (err: unknown) {
-        if (!active) return;
+      const [topicResult, assessmentsResult] = await Promise.allSettled([
+        topicService.getTopic(topicId),
+        assessmentService.listTopicAssessments(topicId),
+      ]);
+      if (!active) return;
+
+      if (topicResult.status === 'rejected') {
+        const err = topicResult.reason;
         setLoadError(
           err instanceof ApiError
             ? err.userMessage
             : 'Unable to load topic details and assessments.'
         );
-      } finally {
-        if (active) setIsInitialLoading(false);
+        setIsInitialLoading(false);
+        return;
       }
+
+      setTopic(topicResult.value);
+      setLoadError(null);
+      if (assessmentsResult.status === 'fulfilled') {
+        setSavedAssessments(assessmentsResult.value);
+      } else {
+        const err = assessmentsResult.reason;
+        setSavedAssessments([]);
+        setActionError(
+          err instanceof ApiError
+            ? `Could not load saved assessments (${err.userMessage}). You can still generate a new assessment.`
+            : 'Could not load saved assessments. You can still generate a new assessment.'
+        );
+      }
+      setIsInitialLoading(false);
     }
     void init();
     return () => {
