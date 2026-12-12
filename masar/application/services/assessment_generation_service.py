@@ -26,6 +26,28 @@ from masar.domain.exceptions.assessment import (
 from masar.domain.exceptions.base import InvalidIdError
 from masar.domain.models.ai import ChatMessage
 from masar.domain.models.assessment import Assessment, AssessmentQuestion
+
+_MAX_TITLE_LEN = Assessment.MAX_TITLE_LENGTH
+_MAX_PROMPT_LEN = AssessmentQuestion.MAX_PROMPT_LENGTH
+_MAX_EXPLANATION_LEN = AssessmentQuestion.MAX_EXPLANATION_LENGTH
+_MAX_CONCEPT_LEN = AssessmentQuestion.MAX_CONCEPT_LENGTH
+
+
+def _fit_text(raw: Any, max_len: int) -> Any:
+    """Trim oversized AI text cleanly at sentence/word boundaries within schema bounds."""
+    if not isinstance(raw, str):
+        return raw
+    text = raw.strip()
+    if len(text) <= max_len:
+        return text
+    cutoff = max(1, max_len - 1)
+    truncated = text[:cutoff].rstrip()
+    last_period = truncated.rfind(". ")
+    if last_period > max_len // 2:
+        return truncated[: last_period + 1].rstrip()
+    if " " in truncated and len(truncated) > max_len // 2:
+        truncated = truncated.rsplit(" ", 1)[0].rstrip()
+    return f"{truncated}…"
 from masar.domain.models.journey import Journey
 from masar.domain.models.note import Note
 from masar.domain.models.section import Section
@@ -213,7 +235,7 @@ class AssessmentGenerationService:
             "- Generate the exact requested number of questions.\n"
             "- Every question MUST have exactly 4 distinct answer options.\n"
             "- correct_option_index MUST be an integer from 0 to 3.\n"
-            "- Every question MUST include non-empty explanation, tested_concept, and difficulty "
+            "- Every question MUST include non-empty explanation (concise, under 1200 chars), tested_concept (under 150 chars), and difficulty "
             "('easy', 'medium', or 'hard').\n"
             "- Focus specifically on the selected Topic Title and incorporate Topic Study Notes when present."
         )
@@ -308,8 +330,32 @@ class AssessmentGenerationService:
                 message = f"{message.rstrip('.')} — {_DEFAULT_INSUFFICIENT_CONTEXT_GUIDANCE}"
             raise InsufficientTopicContextError(message)
 
+        normalized_payload = dict(payload)
+        if "title" in normalized_payload:
+            normalized_payload["title"] = _fit_text(normalized_payload["title"], _MAX_TITLE_LEN)
+        raw_questions = normalized_payload.get("questions")
+        if isinstance(raw_questions, list):
+            fitted_questions: list[Any] = []
+            for q in raw_questions:
+                if isinstance(q, dict):
+                    q_copy = dict(q)
+                    if "prompt" in q_copy:
+                        q_copy["prompt"] = _fit_text(q_copy["prompt"], _MAX_PROMPT_LEN)
+                    if "explanation" in q_copy:
+                        q_copy["explanation"] = _fit_text(
+                            q_copy["explanation"], _MAX_EXPLANATION_LEN
+                        )
+                    if "tested_concept" in q_copy:
+                        q_copy["tested_concept"] = _fit_text(
+                            q_copy["tested_concept"], _MAX_CONCEPT_LEN
+                        )
+                    fitted_questions.append(q_copy)
+                else:
+                    fitted_questions.append(q)
+            normalized_payload["questions"] = fitted_questions
+
         try:
-            validated = GeneratedAssessmentSchema.model_validate(payload)
+            validated = GeneratedAssessmentSchema.model_validate(normalized_payload)
         except ValidationError as exc:
             raise InvalidAssessmentDataError(
                 f"AI generated malformed or incomplete MCQ assessment data: {exc}"

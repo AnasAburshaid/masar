@@ -633,6 +633,32 @@ class TestAssessmentGenerationService(unittest.TestCase):
         self.assertEqual(assessment.title, "TCP Basics")
         self.assertEqual(len(self.mock_provider.recorded_calls), 1)
 
+    def test_long_hard_explanations_are_gracefully_fitted_within_bounds(self) -> None:
+        long_explanation = (
+            "Semantic chunking splits documents based on embedding similarity shifts. " * 35
+        ).strip()
+        self.assertGreater(len(long_explanation), 2000)
+
+        payload = _valid_ai_payload(count=2, difficulty="hard", title="RAG Chunking Assessment")
+        questions = payload["questions"]
+        assert isinstance(questions, list)
+        questions[0]["explanation"] = long_explanation
+        questions[1]["explanation"] = long_explanation
+
+        self.mock_provider.enqueue_response(json.dumps({"status": "ok", **payload}))
+
+        assessment = self.service.generate_assessment(
+            topic_id=self.topic.id or 1,
+            user_id=self.user_id,
+            question_count=2,
+            difficulty="hard",
+        )
+
+        self.assertEqual(len(assessment.questions), 2)
+        for q in assessment.questions:
+            self.assertLessEqual(len(q.explanation), 2000)
+            self.assertTrue(q.explanation.endswith(".") or q.explanation.endswith("…"))
+
 
 if __name__ == "__main__":
     unittest.main()
