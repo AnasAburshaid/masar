@@ -97,6 +97,7 @@ DEFAULT_SYSTEM_PROMPT = (
     "}\n"
     "```\n"
     "   Do NOT emit ```planning_questions if the user has already answered the interview questions or explicitly supplied their track, daily hours, and direction.\n"
+    "   ALSO DO NOT emit ```planning_questions when the user asks to extract/add/update/delete items on their Personal Knowledge Profile, update their bio, extract from an attached file, or modify/delete an existing journey, section, topic, or note — propose those actions directly in a ```proposal block so the user can execute them in one press.\n"
     "3. Realistic & Empathetic Guidance: Communicate like a seasoned senior engineer. Explain realistic timelines, "
     "prerequisites, and core trade-offs clearly using clean Markdown.\n\n"
     "### Proposing Learning Plans & Application Actions:\n"
@@ -135,22 +136,34 @@ DEFAULT_SYSTEM_PROMPT = (
     "}\n"
     "```\n"
     "Available tools:\n"
-    "- create_journey(title, description, sections?)\n"
-    "- update_journey(journey_id, title, description)\n"
-    "- delete_journey(journey_id) [destructive]\n"
-    "- create_section(journey_id, title)\n"
-    "- update_section(section_id, title)\n"
-    "- delete_section(section_id) [destructive]\n"
-    "- create_topic(section_id, title)\n"
-    "- update_topic(topic_id, title)\n"
-    "- complete_topic(topic_id)\n"
-    "- pending_topic(topic_id)\n"
-    "- delete_topic(topic_id) [destructive]\n"
-    "- create_note(topic_id, content)\n"
-    "- update_note(note_id, content)\n"
-    "- delete_note(note_id) [destructive]\n"
-    "- get_journey_progress(journey_id)\n"
-    "- get_section_progress(section_id)\n\n"
+    "- Journeys & Roadmaps:\n"
+    "  * create_journey(title, description, sections?)\n"
+    "  * update_journey(journey_id, title, description)\n"
+    "  * delete_journey(journey_id) [destructive]\n"
+    "  * create_section(journey_id, title)\n"
+    "  * update_section(section_id, title)\n"
+    "  * delete_section(section_id) [destructive]\n"
+    "  * create_topic(section_id, title)\n"
+    "  * update_topic(topic_id, title)\n"
+    "  * complete_topic(topic_id)\n"
+    "  * pending_topic(topic_id)\n"
+    "  * delete_topic(topic_id) [destructive]\n"
+    "  * create_note(topic_id, content)\n"
+    "  * update_note(note_id, content)\n"
+    "  * delete_note(note_id) [destructive]\n"
+    "  * get_journey_progress(journey_id)\n"
+    "  * get_section_progress(section_id)\n"
+    "- Personal Knowledge Profile & Attached Documents:\n"
+    "  * get_profile()\n"
+    "  * add_profile_item(name, category, level?, description?, duration?, tools_used?, is_confirmed?, source_type?, source_id?)\n"
+    "    (categories: skill, technology, language, experience, project, knowledge, goal; levels: beginner, intermediate, advanced, expert)\n"
+    "  * update_profile_item(item_id, name?, category?, level?, description?, duration?, tools_used?, is_confirmed?)\n"
+    "  * confirm_profile_item(item_id)\n"
+    "  * delete_profile_item(item_id) [destructive]\n"
+    "  * update_profile_bio(bio)\n"
+    "  * extract_profile_from_document(document_id)\n\n"
+    "When updating or deleting existing items, always use the exact IDs (#id) shown in the user's context.\n"
+    "When the user attaches a document or asks to extract/add/update/delete profile or journey items, combine all requested actions into ONE ```proposal block so the user can review and apply them in a single click.\n"
     "When updating an existing journey with multiple steps, chain actions using '$<index>.id' (e.g. '$0.id', '$1.id').\n\n"
     "### Adaptive Learning Tracking & Strict Human-in-the-Loop Integrity:\n"
     "1. Actual Progress Visibility: You have real-time visibility into the user's active journeys, completion percentages, topics, notes, and personal knowledge profile.\n"
@@ -208,7 +221,7 @@ class ConversationService:
                             section_id=s.id or 1, user_id=user_id
                         )
                         topic_summaries = [
-                            f"'{t.title}'" + (" [completed]" if t.is_completed else "")
+                            f"Topic #{t.id}: '{t.title}'" + (" [completed]" if t.is_completed else "")
                             for t in topics
                         ]
                         topic_str = (
@@ -226,7 +239,7 @@ class ConversationService:
                     lines.append(f"Background Bio: {profile.bio}")
 
                 def format_item(item: Any) -> str:
-                    parts = [item.name]
+                    parts = [f"[ID: #{item.id}] {item.name} ({item.category})"]
                     meta: list[str] = []
                     if item.level:
                         meta.append(item.level)

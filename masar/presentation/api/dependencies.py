@@ -127,6 +127,7 @@ def get_conversation_service(request: Request) -> ConversationService:
         topic_service=services_tuple[2],
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
+        profile_service=get_profile_service(request),
     )
     action_service = get_action_service(request)
     doc_service = get_document_service(request)
@@ -162,6 +163,7 @@ def get_action_service(request: Request) -> ActionService:
         topic_service=services_tuple[2],
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
+        profile_service=get_profile_service(request),
     )
     service = build_action_service(settings=settings, services_bundle=bundle)
     request.app.state.action_service = service
@@ -222,6 +224,7 @@ def get_recommendation_service(request: Request) -> RecommendationService:
         topic_service=services_tuple[2],
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
+        profile_service=get_profile_service(request),
     )
     ai_service = get_ai_service(request)
     profile_service = get_profile_service(request)
@@ -253,6 +256,7 @@ def get_assessment_service(request: Request) -> AssessmentService:
         topic_service=services_tuple[2],
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
+        profile_service=get_profile_service(request),
     )
     service = build_assessment_service(settings=settings, services_bundle=bundle)
     request.app.state.assessment_service = service
@@ -280,6 +284,7 @@ def get_assessment_generation_service(request: Request) -> AssessmentGenerationS
         topic_service=services_tuple[2],
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
+        profile_service=get_profile_service(request),
     )
     assessment_service = get_assessment_service(request)
     ai_service = get_ai_service(request)
