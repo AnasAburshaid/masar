@@ -64,6 +64,7 @@ def _sample_questions() -> list[AssessmentQuestion]:
             correct_option_index=0,
             explanation="ACID guarantees reliable transaction processing via Atomicity, Consistency, Isolation, and Durability.",
             tested_concept="Database Transactions",
+            difficulty="medium",
         ),
         AssessmentQuestion(
             order_index=1,
@@ -72,6 +73,7 @@ def _sample_questions() -> list[AssessmentQuestion]:
             correct_option_index=3,
             explanation="409 Conflict indicates a request conflicts with the current state of the target resource.",
             tested_concept="REST HTTP Semantics",
+            difficulty="hard",
         ),
     ]
 
@@ -96,6 +98,16 @@ class TestAssessmentDomainModels(unittest.TestCase):
                 correct_option_index=4,
                 explanation="Explanation text",
                 tested_concept="Core Concept",
+            )
+
+        with self.assertRaises(InvalidAssessmentDataError):
+            AssessmentQuestion(
+                prompt="Q1?",
+                options=["A", "B", "C", "D"],
+                correct_option_index=0,
+                explanation="Explanation text",
+                tested_concept="Core Concept",
+                difficulty="impossible",
             )
 
         with self.assertRaises(EmptyFieldError):
@@ -224,7 +236,9 @@ class TestAssessmentRepositories(unittest.TestCase):
         assert fetched is not None
         self.assertEqual(fetched.title, "Database Fundamentals Quiz")
         self.assertEqual(fetched.questions[0].tested_concept, "Database Transactions")
+        self.assertEqual(fetched.questions[0].difficulty, "medium")
         self.assertEqual(fetched.questions[1].correct_option_index, 3)
+        self.assertEqual(fetched.questions[1].difficulty, "hard")
 
         # Ownership scoping on lists
         user_a_topic_assessments = repo.list_assessments_by_topic(topic_a_id, user_a_id)
@@ -387,6 +401,16 @@ class TestAssessmentRepositories(unittest.TestCase):
                         "attempt_answers",
                     }.issubset(tables)
                 )
+                question_cols = {
+                    col["name"] for col in inspect(mig_engine).get_columns("assessment_questions")
+                }
+                self.assertIn("difficulty", question_cols)
+
+                command.downgrade(alembic_cfg, "004")
+                question_cols_after_005_downgrade = {
+                    col["name"] for col in inspect(mig_engine).get_columns("assessment_questions")
+                }
+                self.assertNotIn("difficulty", question_cols_after_005_downgrade)
 
                 command.downgrade(alembic_cfg, "003")
                 tables_after = set(inspect(mig_engine).get_table_names())

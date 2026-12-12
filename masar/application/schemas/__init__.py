@@ -14,6 +14,11 @@ from masar.application.schemas.ai import (
     ChatRequestSchema,
     CompletionRequestSchema,
 )
+from masar.application.schemas.assessment import (
+    AssessmentGenerationRequestSchema,
+    GeneratedAssessmentSchema,
+    GeneratedQuestionSchema,
+)
 from masar.application.schemas.conversation import (
     ConversationCreateSchema,
     ConversationDetailResponseSchema,
@@ -98,6 +103,10 @@ __all__ = [
     "ChatMessageSchema",
     "ChatRequestSchema",
     "CompletionRequestSchema",
+    # Assessment
+    "AssessmentGenerationRequestSchema",
+    "GeneratedAssessmentSchema",
+    "GeneratedQuestionSchema",
     # Conversation
     "ConversationCreateSchema",
     "ConversationDetailResponseSchema",

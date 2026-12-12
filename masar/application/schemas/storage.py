@@ -138,6 +138,7 @@ class StorageAssessmentQuestionRecord(StorageRecordBase):
     correct_option_index: int = Field(..., ge=0, le=3)
     explanation: str = Field(..., min_length=1, max_length=2000)
     tested_concept: str = Field(..., min_length=1, max_length=200)
+    difficulty: str = Field(default="medium", min_length=1, max_length=20)
 
 
 class StorageAssessmentRecord(StorageRecordBase):

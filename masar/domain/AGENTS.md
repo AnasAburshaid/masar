@@ -18,7 +18,7 @@ masar/domain/
 │   ├── progress.py             # Progress value object (calculation results, percentages, completion status)
 │   ├── user.py                 # User entity (account identity, email, password hash)
 │   ├── ai.py                   # AI value objects (ChatMessage, AIUsage, AIResponse)
-│   ├── assessment.py           # Assessment, AssessmentQuestion, AssessmentAttempt, AttemptAnswer entities
+│   ├── assessment.py           # Assessment, AssessmentQuestion (with difficulty validation), AssessmentAttempt, AttemptAnswer entities
 │   ├── conversation.py         # Conversation and ConversationMessage entities
 │   ├── action.py               # ProposedAction, ActionResult, ActionProposal entities
 │   ├── document.py             # Document entity (uploaded learning materials, PDF/MD/TXT)
