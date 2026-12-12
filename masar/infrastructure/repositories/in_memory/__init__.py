@@ -3,6 +3,9 @@
 from masar.infrastructure.repositories.in_memory.action_proposal_repository import (
     InMemoryActionProposalRepository,
 )
+from masar.infrastructure.repositories.in_memory.assessment_repository import (
+    InMemoryAssessmentRepository,
+)
 from masar.infrastructure.repositories.in_memory.conversation_repository import (
     InMemoryConversationRepository,
 )
@@ -30,6 +33,7 @@ from masar.infrastructure.repositories.in_memory.user_repository import (
 
 __all__ = [
     "InMemoryActionProposalRepository",
+    "InMemoryAssessmentRepository",
     "InMemoryConversationRepository",
     "InMemoryDocumentRepository",
     "InMemoryJourneyRepository",

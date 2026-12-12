@@ -21,6 +21,7 @@ masar/application/
 │   │   ├── action_proposal_repository.py
 │   │   ├── document_repository.py
 │   │   ├── profile_repository.py
+│   │   ├── assessment_repository.py
 │   │   └── __init__.py
 │   ├── security/               # Security and cryptography abstractions
 │   │   ├── password_hasher.py  # ABC for password hashing and verification

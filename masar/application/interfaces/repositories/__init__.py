@@ -3,6 +3,9 @@
 from masar.application.interfaces.repositories.action_proposal_repository import (
     ActionProposalRepository,
 )
+from masar.application.interfaces.repositories.assessment_repository import (
+    AssessmentRepository,
+)
 from masar.application.interfaces.repositories.conversation_repository import (
     ConversationRepository,
 )
@@ -24,6 +27,7 @@ from masar.application.interfaces.repositories.user_repository import UserReposi
 
 __all__ = [
     "ActionProposalRepository",
+    "AssessmentRepository",
     "ConversationRepository",
     "DocumentRepository",
     "JourneyRepository",

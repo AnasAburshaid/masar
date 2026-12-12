@@ -2,6 +2,12 @@
 
 from masar.domain.models.action import ActionProposal, ActionResult, ProposedAction
 from masar.domain.models.ai import AIResponse, AIUsage, ChatMessage
+from masar.domain.models.assessment import (
+    Assessment,
+    AssessmentAttempt,
+    AssessmentQuestion,
+    AttemptAnswer,
+)
 from masar.domain.models.conversation import Conversation, ConversationMessage
 from masar.domain.models.document import Document
 from masar.domain.models.journey import Journey
@@ -23,6 +29,10 @@ __all__ = [
     "ActionProposal",
     "ActionResult",
     "AdaptiveLearningSummary",
+    "Assessment",
+    "AssessmentAttempt",
+    "AssessmentQuestion",
+    "AttemptAnswer",
     "ChatMessage",
     "Conversation",
     "ConversationMessage",

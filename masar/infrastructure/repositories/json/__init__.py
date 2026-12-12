@@ -3,6 +3,9 @@
 from masar.infrastructure.repositories.json.action_proposal_repository import (
     JsonActionProposalRepository,
 )
+from masar.infrastructure.repositories.json.assessment_repository import (
+    JsonAssessmentRepository,
+)
 from masar.infrastructure.repositories.json.conversation_repository import (
     JsonConversationRepository,
 )
@@ -24,6 +27,7 @@ from masar.infrastructure.repositories.json.user_repository import JsonUserRepos
 
 __all__ = [
     "JsonActionProposalRepository",
+    "JsonAssessmentRepository",
     "JsonConversationRepository",
     "JsonDocumentRepository",
     "JsonJourneyRepository",

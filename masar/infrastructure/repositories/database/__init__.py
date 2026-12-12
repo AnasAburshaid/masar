@@ -3,6 +3,9 @@
 from masar.infrastructure.repositories.database.action_proposal_repository import (
     SqlActionProposalRepository,
 )
+from masar.infrastructure.repositories.database.assessment_repository import (
+    SqlAssessmentRepository,
+)
 from masar.infrastructure.repositories.database.conversation_repository import (
     SqlConversationRepository,
 )
@@ -20,6 +23,7 @@ from masar.infrastructure.repositories.database.user_repository import SqlUserRe
 
 __all__ = [
     "SqlActionProposalRepository",
+    "SqlAssessmentRepository",
     "SqlConversationRepository",
     "SqlDocumentRepository",
     "SqlJourneyRepository",

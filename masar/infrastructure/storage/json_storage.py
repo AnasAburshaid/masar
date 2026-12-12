@@ -26,6 +26,10 @@ DEFAULT_SCHEMA: dict[str, list[dict[str, Any]]] = {
     "conversations": [],
     "conversation_messages": [],
     "action_proposals": [],
+    "assessments": [],
+    "assessment_questions": [],
+    "assessment_attempts": [],
+    "attempt_answers": [],
 }
 
 
