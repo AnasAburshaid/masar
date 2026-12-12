@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ApiError } from '@/services/api/errors';
 import { assessmentService } from '@/services/api/assessments';
 import { topicService } from '@/services/api/topics';
@@ -16,6 +17,7 @@ import type { Topic } from '@/types/journey';
 interface TopicAssessmentWorkspaceProps {
   topicId: number;
   journeyId?: number | null;
+  initialAttemptId?: number | null;
 }
 
 type WorkspaceStage = 'setup' | 'taking' | 'completed';
@@ -37,9 +39,14 @@ const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 export function TopicAssessmentWorkspace({
   topicId,
   journeyId = null,
+  initialAttemptId = null,
 }: TopicAssessmentWorkspaceProps) {
+  const router = useRouter();
   const [topic, setTopic] = useState<Topic | null>(null);
   const [savedAssessments, setSavedAssessments] = useState<Assessment[]>([]);
+  const [attemptsByAssessment, setAttemptsByAssessment] = useState<
+    Record<number, AssessmentAttemptSummary[]>
+  >({});
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -85,10 +92,27 @@ export function TopicAssessmentWorkspace({
 
     setTopic(topicResult.value);
     if (assessmentsResult.status === 'fulfilled') {
-      setSavedAssessments(assessmentsResult.value);
+      const assessmentsList = assessmentsResult.value;
+      setSavedAssessments(assessmentsList);
+      if (assessmentsList.length > 0) {
+        const attemptEntries = await Promise.all(
+          assessmentsList.map(async (item) => {
+            const list = await assessmentService.listAttempts(item.id).catch(() => []);
+            return [item.id, list] as const;
+          })
+        );
+        const mapped: Record<number, AssessmentAttemptSummary[]> = {};
+        for (const [id, list] of attemptEntries) {
+          mapped[id] = list;
+        }
+        setAttemptsByAssessment(mapped);
+      } else {
+        setAttemptsByAssessment({});
+      }
     } else {
       const err = assessmentsResult.reason;
       setSavedAssessments([]);
+      setAttemptsByAssessment({});
       setActionError(
         err instanceof ApiError
           ? `Could not load saved assessments (${err.userMessage}). You can still generate a new assessment.`
@@ -120,24 +144,74 @@ export function TopicAssessmentWorkspace({
 
       setTopic(topicResult.value);
       setLoadError(null);
+      let loadedList: Assessment[] = [];
       if (assessmentsResult.status === 'fulfilled') {
-        setSavedAssessments(assessmentsResult.value);
+        loadedList = assessmentsResult.value;
+        setSavedAssessments(loadedList);
+        if (loadedList.length > 0) {
+          const attemptEntries = await Promise.all(
+            loadedList.map(async (item) => {
+              const list = await assessmentService.listAttempts(item.id).catch(() => []);
+              return [item.id, list] as const;
+            })
+          );
+          if (!active) return;
+          const mapped: Record<number, AssessmentAttemptSummary[]> = {};
+          for (const [id, list] of attemptEntries) {
+            mapped[id] = list;
+          }
+          setAttemptsByAssessment(mapped);
+        } else {
+          setAttemptsByAssessment({});
+        }
       } else {
         const err = assessmentsResult.reason;
         setSavedAssessments([]);
+        setAttemptsByAssessment({});
         setActionError(
           err instanceof ApiError
             ? `Could not load saved assessments (${err.userMessage}). You can still generate a new assessment.`
             : 'Could not load saved assessments. You can still generate a new assessment.'
         );
       }
-      setIsInitialLoading(false);
+
+      if (initialAttemptId && initialAttemptId > 0) {
+        try {
+          const attemptData = await assessmentService.getAttemptResult(initialAttemptId);
+          if (!active) return;
+          if (attemptData.status === 'completed') {
+            const query = new URLSearchParams({ topicId: String(topicId) });
+            if (journeyId) query.set('journeyId', String(journeyId));
+            router.replace(`/assessments/attempts/${attemptData.id}?${query.toString()}`);
+            return;
+          }
+          const matchedAssessment =
+            loadedList.find((a) => a.id === attemptData.assessment_id) ??
+            (await assessmentService.getAssessment(attemptData.assessment_id));
+          if (!active) return;
+          setActiveAssessment(matchedAssessment);
+          setActiveAttempt(attemptData);
+          setSelectedAnswers({});
+          setCurrentQuestionIndex(0);
+          setCompletedResult(null);
+          setStage('taking');
+        } catch (err: unknown) {
+          if (!active) return;
+          setActionError(
+            err instanceof ApiError
+              ? err.userMessage
+              : 'Could not resume the requested assessment attempt.'
+          );
+        }
+      }
+
+      if (active) setIsInitialLoading(false);
     }
     void init();
     return () => {
       active = false;
     };
-  }, [topicId]);
+  }, [topicId, initialAttemptId, journeyId, router]);
 
   const sortedQuestions = useMemo(() => {
     if (!activeAssessment) return [];
@@ -239,7 +313,13 @@ export function TopicAssessmentWorkspace({
       }));
       const result = await assessmentService.submitAttempt(activeAttempt.id, { answers });
       setCompletedResult(result);
-      setStage('completed');
+      setAttemptsByAssessment((prev) => ({
+        ...prev,
+        [activeAssessment.id]: [result, ...(prev[activeAssessment.id] ?? []).filter((a) => a.id !== result.id)],
+      }));
+      const query = new URLSearchParams({ topicId: String(topicId) });
+      if (journeyId) query.set('journeyId', String(journeyId));
+      router.push(`/assessments/attempts/${result.id}?${query.toString()}`);
     } catch (err: unknown) {
       setActionError(
         err instanceof ApiError
@@ -487,31 +567,67 @@ export function TopicAssessmentWorkspace({
                 </p>
               </div>
             ) : (
-              <ul className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+              <ul className="space-y-3 max-h-[440px] overflow-y-auto pr-1">
                 {savedAssessments.map((item) => {
                   const isStarting = startingAssessmentId === item.id;
+                  const completedAttempts = (attemptsByAssessment[item.id] ?? []).filter(
+                    (att) => att.status === 'completed'
+                  );
                   return (
                     <li
                       key={item.id}
-                      className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] flex items-center justify-between gap-3"
+                      className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-2.5"
                     >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="text-xs sm:text-sm font-medium text-[var(--text-main)] break-words">
-                          {item.title}
-                        </p>
-                        <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                          {item.total_questions}{' '}
-                          {item.total_questions === 1 ? 'question' : 'questions'}
-                        </p>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-xs sm:text-sm font-medium text-[var(--text-main)] break-words">
+                            {item.title}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                            {item.total_questions}{' '}
+                            {item.total_questions === 1 ? 'question' : 'questions'}
+                            {completedAttempts.length > 0 &&
+                              ` | ${completedAttempts.length} ${completedAttempts.length === 1 ? 'attempt' : 'attempts'}`}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isStarting || isGenerating}
+                          onClick={() => void beginAttempt(item)}
+                          className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] disabled:opacity-60 text-xs font-semibold text-[var(--text-main)] shrink-0 transition-colors cursor-pointer"
+                        >
+                          {isStarting
+                            ? 'Starting...'
+                            : completedAttempts.length > 0
+                              ? 'Retake'
+                              : 'Start'}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        disabled={isStarting || isGenerating}
-                        onClick={() => void beginAttempt(item)}
-                        className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] disabled:opacity-60 text-xs font-semibold text-[var(--text-main)] shrink-0 transition-colors cursor-pointer"
-                      >
-                        {isStarting ? 'Starting...' : 'Start'}
-                      </button>
+
+                      {completedAttempts.length > 0 && (
+                        <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap gap-1.5">
+                          {completedAttempts.map((att, attIdx) => {
+                            const attemptNumber = completedAttempts.length - attIdx;
+                            const resultHref = `/assessments/attempts/${att.id}?topicId=${topicId}${journeyId ? `&journeyId=${journeyId}` : ''}`;
+                            return (
+                              <Link
+                                key={att.id}
+                                href={resultHref}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium tabular-nums transition-colors ${
+                                  att.passed
+                                    ? 'border-emerald-500/30 bg-emerald-500/8 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15'
+                                    : 'border-amber-500/30 bg-amber-500/8 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15'
+                                }`}
+                              >
+                                <span>Attempt #{attemptNumber}</span>
+                                <span>
+                                  {att.score}/{att.total_questions} ({Math.round(att.percentage)}%)
+                                </span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
                     </li>
                   );
                 })}
