@@ -10,8 +10,13 @@ import { assessmentService } from '@/services/api/assessments';
 import { journeyService } from '@/services/api/journeys';
 import { sectionService } from '@/services/api/sections';
 import { topicService } from '@/services/api/topics';
-import type { Assessment } from '@/types/assessment';
+import type { Assessment, AssessmentAttemptSummary } from '@/types/assessment';
 import type { Journey, Section, Topic } from '@/types/journey';
+
+interface RecentAttemptEntry {
+  attempt: AssessmentAttemptSummary;
+  assessment: Assessment;
+}
 
 function AssessmentsHubContent() {
   const router = useRouter();
@@ -19,6 +24,7 @@ function AssessmentsHubContent() {
   const [sections, setSections] = useState<Section[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [savedAssessments, setSavedAssessments] = useState<Assessment[]>([]);
+  const [recentAttempts, setRecentAttempts] = useState<RecentAttemptEntry[]>([]);
 
   const [selectedJourneyId, setSelectedJourneyId] = useState<number | ''>('');
   const [selectedSectionId, setSelectedSectionId] = useState<number | ''>('');
@@ -42,6 +48,27 @@ function AssessmentsHubContent() {
         setSavedAssessments(assessmentList);
         if (journeyList.length > 0) {
           setSelectedJourneyId(journeyList[0].id);
+        }
+
+        if (assessmentList.length > 0) {
+          const attemptsLists = await Promise.all(
+            assessmentList.map(async (assessment) => {
+              const attempts = await assessmentService.listAttempts(assessment.id).catch(() => []);
+              return attempts.map((attempt) => ({ attempt, assessment }));
+            })
+          );
+          if (!active) return;
+          const flattened = attemptsLists
+            .flat()
+            .filter((entry) => entry.attempt.status === 'completed')
+            .sort((a, b) => {
+              const timeA = a.attempt.submitted_at ? new Date(a.attempt.submitted_at).getTime() : 0;
+              const timeB = b.attempt.submitted_at ? new Date(b.attempt.submitted_at).getTime() : 0;
+              return timeB - timeA;
+            });
+          setRecentAttempts(flattened);
+        } else {
+          setRecentAttempts([]);
         }
       } catch (err: unknown) {
         if (!active) return;
@@ -336,6 +363,59 @@ function AssessmentsHubContent() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Completed Assessment Attempts History */}
+      {!isLoading && recentAttempts.length > 0 && (
+        <section className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-[var(--text-main)]">
+              Recent completed attempts
+            </h2>
+            <span className="text-xs font-medium tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+              {recentAttempts.length}
+            </span>
+          </div>
+
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {recentAttempts.map(({ attempt, assessment }) => (
+              <li
+                key={attempt.id}
+                className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-medium text-[var(--text-main)] break-words">
+                    {assessment.title}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                    <span
+                      className={`font-semibold ${
+                        attempt.passed
+                          ? 'text-emerald-700 dark:text-emerald-300'
+                          : 'text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {attempt.score}/{attempt.total_questions} ({Math.round(attempt.percentage)}%)
+                    </span>
+                    {attempt.submitted_at && (
+                      <span className="text-[var(--text-muted)]">
+                        {new Date(attempt.submitted_at).toLocaleDateString(undefined, {
+                          dateStyle: 'medium',
+                        })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <Link
+                  href={`/assessments/attempts/${attempt.id}?topicId=${assessment.topic_id}`}
+                  className="px-3.5 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-main)] shrink-0 transition-colors"
+                >
+                  Review
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

@@ -20,6 +20,11 @@ function TopicAssessmentPageInner({ params }: TopicAssessmentPageProps) {
   const parsedJourneyId = journeyIdRaw ? Number.parseInt(journeyIdRaw, 10) : NaN;
   const journeyId = Number.isFinite(parsedJourneyId) && parsedJourneyId > 0 ? parsedJourneyId : null;
 
+  const attemptIdRaw = searchParams.get('attemptId');
+  const parsedAttemptId = attemptIdRaw ? Number.parseInt(attemptIdRaw, 10) : NaN;
+  const initialAttemptId =
+    Number.isFinite(parsedAttemptId) && parsedAttemptId > 0 ? parsedAttemptId : null;
+
   return (
     <ProtectedRoute>
       <AppLayout>
@@ -41,7 +46,11 @@ function TopicAssessmentPageInner({ params }: TopicAssessmentPageProps) {
             </div>
           </div>
         ) : (
-          <TopicAssessmentWorkspace topicId={topicId} journeyId={journeyId} />
+          <TopicAssessmentWorkspace
+            topicId={topicId}
+            journeyId={journeyId}
+            initialAttemptId={initialAttemptId}
+          />
         )}
       </AppLayout>
     </ProtectedRoute>
