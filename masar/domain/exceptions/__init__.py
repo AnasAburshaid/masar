@@ -17,6 +17,13 @@ from masar.domain.exceptions.ai import (
     AIRateLimitError,
     AITimeoutError,
 )
+from masar.domain.exceptions.assessment import (
+    AssessmentAccessDeniedError,
+    AssessmentAttemptNotFoundError,
+    AssessmentError,
+    AssessmentNotFoundError,
+    InvalidAssessmentDataError,
+)
 from masar.domain.exceptions.base import (
     AccessDeniedError,
     DomainError,
@@ -78,6 +85,10 @@ __all__ = [
     "ActionProposalAccessDeniedError",
     "ActionProposalAlreadyResolvedError",
     "ActionProposalNotFoundError",
+    "AssessmentAccessDeniedError",
+    "AssessmentAttemptNotFoundError",
+    "AssessmentError",
+    "AssessmentNotFoundError",
     "AuthenticationError",
     "ConversationAccessDeniedError",
     "ConversationNotFoundError",
@@ -95,6 +106,7 @@ __all__ = [
     "FieldLengthError",
     "FileTooLargeError",
     "InvalidActionParametersError",
+    "InvalidAssessmentDataError",
     "InvalidCredentialsError",
     "InvalidIdError",
     "InvalidMessageRoleError",

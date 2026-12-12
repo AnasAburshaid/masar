@@ -127,6 +127,55 @@ class StorageActionProposalRecord(StorageRecordBase):
     resolved_at: str | None = Field(default=None)
 
 
+class StorageAssessmentQuestionRecord(StorageRecordBase):
+    """Schema validating a persisted AssessmentQuestion record."""
+
+    id: int = Field(..., gt=0)
+    assessment_id: int = Field(..., gt=0)
+    order_index: int = Field(default=0, ge=0)
+    prompt: str = Field(..., min_length=1, max_length=1000)
+    options: list[str] = Field(..., min_length=4, max_length=4)
+    correct_option_index: int = Field(..., ge=0, le=3)
+    explanation: str = Field(..., min_length=1, max_length=2000)
+    tested_concept: str = Field(..., min_length=1, max_length=200)
+
+
+class StorageAssessmentRecord(StorageRecordBase):
+    """Schema validating a persisted Assessment record."""
+
+    id: int = Field(..., gt=0)
+    topic_id: int = Field(..., gt=0)
+    user_id: int = Field(..., gt=0)
+    title: str = Field(..., min_length=1, max_length=200)
+    created_at: str | None = Field(default=None)
+    updated_at: str | None = Field(default=None)
+
+
+class StorageAttemptAnswerRecord(StorageRecordBase):
+    """Schema validating a persisted AttemptAnswer record."""
+
+    id: int = Field(..., gt=0)
+    attempt_id: int = Field(..., gt=0)
+    question_id: int = Field(..., gt=0)
+    selected_option_index: int = Field(..., ge=0, le=3)
+    is_correct: bool = Field(...)
+
+
+class StorageAssessmentAttemptRecord(StorageRecordBase):
+    """Schema validating a persisted AssessmentAttempt record."""
+
+    id: int = Field(..., gt=0)
+    assessment_id: int = Field(..., gt=0)
+    user_id: int = Field(..., gt=0)
+    score: int = Field(default=0, ge=0)
+    total_questions: int = Field(default=0, ge=0)
+    percentage: float = Field(default=0.0, ge=0.0, le=100.0)
+    passed: bool = Field(default=False)
+    status: str = Field(default="completed")
+    created_at: str | None = Field(default=None)
+    submitted_at: str | None = Field(default=None)
+
+
 class StorageDataSchema(BaseModel):
     """Schema validating the full top-level JSON storage structure."""
 
@@ -142,6 +191,10 @@ class StorageDataSchema(BaseModel):
     conversations: list[StorageConversationRecord] = Field(default_factory=list)
     conversation_messages: list[StorageConversationMessageRecord] = Field(default_factory=list)
     action_proposals: list[StorageActionProposalRecord] = Field(default_factory=list)
+    assessments: list[StorageAssessmentRecord] = Field(default_factory=list)
+    assessment_questions: list[StorageAssessmentQuestionRecord] = Field(default_factory=list)
+    assessment_attempts: list[StorageAssessmentAttemptRecord] = Field(default_factory=list)
+    attempt_answers: list[StorageAttemptAnswerRecord] = Field(default_factory=list)
 
 
 

@@ -18,6 +18,7 @@ masar/domain/
 │   ├── progress.py             # Progress value object (calculation results, percentages, completion status)
 │   ├── user.py                 # User entity (account identity, email, password hash)
 │   ├── ai.py                   # AI value objects (ChatMessage, AIUsage, AIResponse)
+│   ├── assessment.py           # Assessment, AssessmentQuestion, AssessmentAttempt, AttemptAnswer entities
 │   ├── conversation.py         # Conversation and ConversationMessage entities
 │   ├── action.py               # ProposedAction, ActionResult, ActionProposal entities
 │   ├── document.py             # Document entity (uploaded learning materials, PDF/MD/TXT)
@@ -32,6 +33,7 @@ masar/domain/
 │   ├── note.py                 # NoteNotFound, NoteContentRequired, etc.
 │   ├── user.py                 # UserNotFound, UserAlreadyExists, InvalidCredentials, etc.
 │   ├── ai.py                   # AIError, AIAuthenticationError, AIRateLimitError, AITimeoutError, etc.
+│   ├── assessment.py           # AssessmentError, AssessmentNotFoundError, AssessmentAttemptNotFoundError, AssessmentAccessDeniedError, InvalidAssessmentDataError
 │   ├── conversation.py         # ConversationNotFound, ConversationAccessDenied, etc.
 │   ├── action.py               # UnknownToolError, ActionProposalNotFoundError, ActionExecutionError, etc.
 │   ├── document.py             # DocumentError, UnsupportedFileType, FileTooLarge, etc.

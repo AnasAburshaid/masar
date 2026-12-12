@@ -8,6 +8,7 @@ from masar.infrastructure.repositories.in_memory import (
 )
 from masar.infrastructure.repositories.json import (
     JsonActionProposalRepository,
+    JsonAssessmentRepository,
     JsonConversationRepository,
     JsonJourneyRepository,
     JsonNoteRepository,
@@ -21,6 +22,7 @@ __all__ = [
     "InMemorySectionRepository",
     "InMemoryTopicRepository",
     "JsonActionProposalRepository",
+    "JsonAssessmentRepository",
     "JsonConversationRepository",
     "JsonJourneyRepository",
     "JsonNoteRepository",

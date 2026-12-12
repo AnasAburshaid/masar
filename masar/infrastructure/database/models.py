@@ -1,7 +1,7 @@
 """SQLAlchemy ORM models representing database persistence entities."""
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from masar.infrastructure.database.session import Base
@@ -288,6 +288,144 @@ class ProfileItemModel(Base):
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
+    )
+
+
+class AssessmentModel(Base):
+    """Database model for topic-based MCQ assessments."""
+
+    __tablename__ = "assessments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    topic_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("topics.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    questions: Mapped[list["AssessmentQuestionModel"]] = relationship(
+        "AssessmentQuestionModel",
+        back_populates="assessment",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    attempts: Mapped[list["AssessmentAttemptModel"]] = relationship(
+        "AssessmentAttemptModel",
+        back_populates="assessment",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class AssessmentQuestionModel(Base):
+    """Database model for 4-option MCQ questions belonging to an assessment."""
+
+    __tablename__ = "assessment_questions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    assessment_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("assessments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    order_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    prompt: Mapped[str] = mapped_column(String(1000), nullable=False)
+    options_json: Mapped[str] = mapped_column(Text, nullable=False)
+    correct_option_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    explanation: Mapped[str] = mapped_column(String(2000), nullable=False)
+    tested_concept: Mapped[str] = mapped_column(String(200), nullable=False)
+
+    assessment: Mapped[AssessmentModel] = relationship(
+        "AssessmentModel", back_populates="questions"
+    )
+
+
+class AssessmentAttemptModel(Base):
+    """Database model for user assessment attempts and resulting scores."""
+
+    __tablename__ = "assessment_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    assessment_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("assessments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_questions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    percentage: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="completed", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    assessment: Mapped[AssessmentModel] = relationship(
+        "AssessmentModel", back_populates="attempts"
+    )
+    answers: Mapped[list["AttemptAnswerModel"]] = relationship(
+        "AttemptAnswerModel",
+        back_populates="attempt",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class AttemptAnswerModel(Base):
+    """Database model for individual answers submitted during an assessment attempt."""
+
+    __tablename__ = "attempt_answers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    attempt_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("assessment_attempts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    question_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("assessment_questions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    selected_option_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+    attempt: Mapped[AssessmentAttemptModel] = relationship(
+        "AssessmentAttemptModel", back_populates="answers"
     )
 
 

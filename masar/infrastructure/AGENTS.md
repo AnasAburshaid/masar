@@ -25,10 +25,11 @@ masar/infrastructure/
 │   │   ├── action_proposal_repository.py
 │   │   ├── document_repository.py
 │   │   ├── profile_repository.py
+│   │   ├── assessment_repository.py
 │   │   └── __init__.py
 │   ├── in_memory/              # In-memory dictionaries for testing and rapid verification
 │   │   └── ...
-│   ├── json/                   # JSON file-based repository adapters (journeys, sections, topics, notes, users, documents, profile_items, conversations, action_proposals)
+│   ├── json/                   # JSON file-based repository adapters (journeys, sections, topics, notes, users, documents, profile_items, conversations, action_proposals, assessments)
 │   │   └── ...
 │   └── __init__.py
 ├── security/                   # Concrete cryptographic implementations

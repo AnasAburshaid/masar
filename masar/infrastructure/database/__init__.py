@@ -1,6 +1,10 @@
 """Database infrastructure layer with SQLAlchemy models and session handling."""
 
 from masar.infrastructure.database.models import (
+    AssessmentAttemptModel,
+    AssessmentModel,
+    AssessmentQuestionModel,
+    AttemptAnswerModel,
     JourneyModel,
     NoteModel,
     SectionModel,
@@ -19,6 +23,10 @@ __all__ = [
     "get_engine",
     "get_session_factory",
     "get_db",
+    "AssessmentAttemptModel",
+    "AssessmentModel",
+    "AssessmentQuestionModel",
+    "AttemptAnswerModel",
     "JourneyModel",
     "SectionModel",
     "TopicModel",
