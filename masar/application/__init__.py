@@ -8,6 +8,7 @@ from masar.application.interfaces.repositories import (
 )
 from masar.application.services import (
     AssessmentGenerationService,
+    AssessmentService,
     JourneyService,
     NoteService,
     ProgressService,
@@ -17,6 +18,7 @@ from masar.application.services import (
 
 __all__ = [
     "AssessmentGenerationService",
+    "AssessmentService",
     "JourneyRepository",
     "JourneyService",
     "NoteRepository",

@@ -7,6 +7,7 @@ from typing import Any
 from masar.application.interfaces.repositories.assessment_repository import (
     AssessmentRepository,
 )
+from masar.domain.exceptions.assessment import AssessmentAttemptNotFoundError
 from masar.domain.models.assessment import (
     Assessment,
     AssessmentAttempt,
@@ -284,6 +285,38 @@ class JsonAssessmentRepository(AssessmentRepository):
             if item.get("id") == attempt_id:
                 return self._to_attempt_entity(item, answers)
         return None
+
+    def update_attempt(self, attempt: AssessmentAttempt) -> AssessmentAttempt:
+        if attempt.id is None:
+            raise AssessmentAttemptNotFoundError("Assessment attempt ID is required for update.")
+        data = self._storage.load()
+        attempts = data.get("assessment_attempts", [])
+        answers = data.get("attempt_answers", [])
+
+        idx_found: int | None = None
+        for idx, item in enumerate(attempts):
+            if item.get("id") == attempt.id:
+                idx_found = idx
+                break
+        if idx_found is None:
+            raise AssessmentAttemptNotFoundError(
+                f"Assessment attempt with ID {attempt.id} was not found."
+            )
+
+        remaining_answers = [ans for ans in answers if ans.get("attempt_id") != attempt.id]
+        next_ans_id = max((int(ans["id"]) for ans in answers), default=0) + 1
+        for ans in attempt.answers:
+            ans.attempt_id = attempt.id
+            if ans.id is None:
+                ans.id = next_ans_id
+                next_ans_id += 1
+            remaining_answers.append(self._to_answer_dict(ans))
+
+        attempts[idx_found] = self._to_attempt_dict(attempt)
+        data["assessment_attempts"] = attempts
+        data["attempt_answers"] = remaining_answers
+        self._storage.save(data)
+        return attempt
 
     def list_attempts_by_assessment(
         self, assessment_id: int, user_id: int

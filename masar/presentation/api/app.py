@@ -13,6 +13,7 @@ from masar.domain.exceptions import (
     AIProviderError,
     AIRateLimitError,
     AITimeoutError,
+    AssessmentError,
     AuthenticationError,
     DocumentAccessDeniedError,
     DocumentError,
@@ -31,6 +32,7 @@ from masar.domain.exceptions import (
     UserAlreadyExistsError,
     ValidationError,
 )
+from masar.presentation.api.routes.assessments import router as assessments_router
 from masar.presentation.api.routes.auth import router as auth_router
 from masar.presentation.api.routes.conversations import router as conversations_router
 from masar.presentation.api.routes.documents import router as documents_router
@@ -235,11 +237,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": str(exc)},
         )
 
+    @app.exception_handler(AssessmentError)
+    async def assessment_error_handler(request: Request, exc: AssessmentError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"detail": str(exc)},
+        )
+
     # Attach settings and application services to app state
     from masar.application.services.tool_registry import ServicesBundle
     from masar.container import (
         build_action_service,
         build_ai_service,
+        build_assessment_generation_service,
+        build_assessment_repository,
+        build_assessment_service,
         build_container,
         build_conversation_service,
         build_document_service,
@@ -295,9 +307,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         profile_service=profile_service,
     )
 
+    assessment_repo = build_assessment_repository(settings=active_settings)
+    app.state.assessment_service = build_assessment_service(
+        settings=active_settings,
+        services_bundle=bundle,
+        assessment_repository=assessment_repo,
+    )
+    app.state.assessment_generation_service = build_assessment_generation_service(
+        settings=active_settings,
+        ai_service=ai_service,
+        services_bundle=bundle,
+        assessment_repository=assessment_repo,
+    )
+
     # Include routers
     app.include_router(root_router)
     app.include_router(auth_router)
+    app.include_router(assessments_router)
     app.include_router(conversations_router)
     app.include_router(documents_router)
     app.include_router(profile_router)

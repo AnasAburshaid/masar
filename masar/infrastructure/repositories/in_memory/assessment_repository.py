@@ -3,6 +3,7 @@
 from masar.application.interfaces.repositories.assessment_repository import (
     AssessmentRepository,
 )
+from masar.domain.exceptions.assessment import AssessmentAttemptNotFoundError
 from masar.domain.models.assessment import (
     Assessment,
     AssessmentAttempt,
@@ -143,6 +144,21 @@ class InMemoryAssessmentRepository(AssessmentRepository):
     def get_attempt_by_id(self, attempt_id: int) -> AssessmentAttempt | None:
         item = self._attempts.get(attempt_id)
         return self._clone_attempt(item) if item else None
+
+    def update_attempt(self, attempt: AssessmentAttempt) -> AssessmentAttempt:
+        if attempt.id is None or attempt.id not in self._attempts:
+            raise AssessmentAttemptNotFoundError(
+                f"Assessment attempt with ID {attempt.id} was not found."
+            )
+        stored = self._clone_attempt(attempt)
+        assert stored.id is not None
+        for ans in stored.answers:
+            ans.attempt_id = stored.id
+            if ans.id is None:
+                ans.id = self._next_answer_id
+                self._next_answer_id += 1
+        self._attempts[stored.id] = stored
+        return self._clone_attempt(stored)
 
     def list_attempts_by_assessment(
         self, assessment_id: int, user_id: int

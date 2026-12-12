@@ -287,9 +287,44 @@ class TestAssessmentRepositories(unittest.TestCase):
         self.assertEqual(len(fetched_attempt.answers), 2)
         self.assertEqual(fetched_attempt.answers[1].selected_option_index, 1)
 
+        # In-progress attempt lifecycle transition + update_attempt persistence
+        in_progress = repo.add_attempt(
+            AssessmentAttempt(
+                assessment_id=assessment_a.id or 1,
+                user_id=user_a_id,
+                total_questions=2,
+                status="in_progress",
+            )
+        )
+        self.assertEqual(in_progress.status, "in_progress")
+        self.assertIsNone(in_progress.submitted_at)
+        in_progress.submit(
+            answers=[
+                AttemptAnswer(question_id=q1_id, selected_option_index=0, is_correct=True),
+                AttemptAnswer(question_id=q2_id, selected_option_index=3, is_correct=True),
+            ],
+            total_questions=2,
+        )
+        updated_attempt = repo.update_attempt(in_progress)
+        self.assertEqual(updated_attempt.status, "completed")
+        self.assertEqual(updated_attempt.score, 2)
+        self.assertEqual(updated_attempt.percentage, 100.0)
+        self.assertTrue(updated_attempt.passed)
+        self.assertIsNotNone(updated_attempt.submitted_at)
+        self.assertEqual(len(updated_attempt.answers), 2)
+        reloaded_updated = repo.get_attempt_by_id(in_progress.id or 1)
+        self.assertIsNotNone(reloaded_updated)
+        assert reloaded_updated is not None
+        self.assertEqual(reloaded_updated.status, "completed")
+        self.assertEqual(reloaded_updated.score, 2)
+        self.assertEqual(len(reloaded_updated.answers), 2)
+
         attempts = repo.list_attempts_by_assessment(assessment_a.id or 1, user_a_id)
-        self.assertEqual(len(attempts), 2)
-        self.assertEqual({a.id for a in attempts}, {attempt_1.id, attempt_2.id})
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(
+            {a.id for a in attempts},
+            {attempt_1.id, attempt_2.id, in_progress.id},
+        )
         self.assertEqual(repo.list_attempts_by_assessment(assessment_a.id or 1, user_b_id), [])
 
         # Deleting assessment cascades cleanly
