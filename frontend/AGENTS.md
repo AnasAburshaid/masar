@@ -20,13 +20,18 @@ frontend/
 │   │   ├── dashboard/page.tsx  # Progress dashboard, KPI grid, roadmap distribution meter
 │   │   ├── profile/page.tsx    # Knowledge profile (scrollable modals with pinned headers/X close, duplicate & unknown skill reporting)
 │   │   ├── journeys/
-│   │   │   ├── page.tsx        # Journeys list, creation modal, edit/delete dialogs
-│   │   │   └── [id]/page.tsx   # Journey Canvas (sections, topics, notes drawer, live progress)
+│   │   │   ├── page.tsx        # Journeys grid with inline progress bars, wrapped titles, skeleton states, and pinned modals
+│   │   │   └── [id]/page.tsx   # Interactive Journey Canvas (collapsible sections, full wrapped/clickable topics, inline collapsible notes, topic assessment links)
+│   │   ├── assessments/
+│   │   │   └── page.tsx        # Assessments hub (topic picker launcher + saved user assessments)
+│   │   ├── topics/[topicId]/assessment/
+│   │   │   └── page.tsx        # Dedicated topic MCQ generation and interactive quiz workspace
 │   │   └── chat/page.tsx       # AI Mentor Hub inside fullBleed AppLayout with pinned header/composer & independent scroll
 │   ├── components/             # Reusable UI components
 │   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle
 │   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
+│   │   ├── assessments/        # TopicAssessmentWorkspace (MCQ generation, navigation, answer selection, submission)
 │   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget
 │   ├── context/                # Global React context providers
 │   │   ├── AuthContext.tsx     # Session state, JWT token storage, login/logout actions
@@ -44,10 +49,12 @@ frontend/
 │   │   ├── profile.ts          # /profile (getProfile, updateBio, addItem, confirmItem, deleteItem, extract)
 │   │   ├── recommendations.ts  # /recommendations (getRecommendations, improveJourney)
 │   │   ├── actions.ts          # /conversations/{id}/proposals (list, get, approve, reject)
+│   │   ├── assessments.ts      # /topics/{id}/assessments & /assessments/{id}/attempts lifecycle
 │   │   ├── progress.ts         # /journeys/{id}/progress & dashboard metrics aggregator
 │   │   └── health.ts           # /health and root status
 │   ├── types/                  # TypeScript interfaces (matching backend Pydantic schemas)
 │   │   ├── action.ts
+│   │   ├── assessment.ts
 │   │   ├── auth.ts
 │   │   ├── conversation.ts
 │   │   ├── document.ts

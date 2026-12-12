@@ -28,7 +28,7 @@ from masar.domain.models.section import Section
 from masar.domain.models.topic import Topic
 
 _JSON_CODE_BLOCK_RE = re.compile(
-    r"^\s*```(?:json)?\s*(.*?)\s*```\s*$",
+    r"```(?:json)?\s*(.*?)\s*```",
     re.DOTALL | re.IGNORECASE,
 )
 
@@ -191,22 +191,46 @@ class AssessmentGenerationService:
             raise InvalidAssessmentDataError("AI returned an empty response instead of MCQ JSON.")
 
         cleaned = raw_content.strip()
-        match = _JSON_CODE_BLOCK_RE.match(cleaned)
-        if match:
-            cleaned = match.group(1).strip()
-
         try:
-            data = json.loads(cleaned)
-        except json.JSONDecodeError as exc:
-            raise InvalidAssessmentDataError(
-                f"AI response did not contain valid JSON: {exc.msg}"
-            ) from exc
+            direct = json.loads(cleaned)
+        except json.JSONDecodeError:
+            direct = None
 
-        if not isinstance(data, dict):
+        if direct is not None:
+            if not isinstance(direct, dict):
+                raise InvalidAssessmentDataError(
+                    "AI assessment response must be a JSON object."
+                )
+            return direct
+
+        candidates: list[str] = []
+        fence_match = _JSON_CODE_BLOCK_RE.search(cleaned)
+        if fence_match:
+            candidates.append(fence_match.group(1).strip())
+
+        first_brace = cleaned.find("{")
+        last_brace = cleaned.rfind("}")
+        if first_brace != -1 and last_brace > first_brace:
+            candidates.append(cleaned[first_brace : last_brace + 1].strip())
+
+        last_exc: json.JSONDecodeError | None = None
+        for candidate in candidates:
+            try:
+                data = json.loads(candidate)
+            except json.JSONDecodeError as exc:
+                last_exc = exc
+                continue
+            if not isinstance(data, dict):
+                raise InvalidAssessmentDataError(
+                    "AI assessment response must be a JSON object."
+                )
+            return data
+
+        if last_exc is not None:
             raise InvalidAssessmentDataError(
-                "AI assessment response must be a JSON object."
-            )
-        return data
+                f"AI response did not contain valid JSON: {last_exc.msg}"
+            ) from last_exc
+        raise InvalidAssessmentDataError("AI response did not contain a valid JSON object.")
 
     @staticmethod
     def _validate_generated_payload(
