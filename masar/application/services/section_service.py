@@ -4,6 +4,9 @@ from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
 from masar.application.interfaces.repositories.note_repository import NoteRepository
+from masar.application.interfaces.repositories.revision_repository import (
+    RevisionRepository,
+)
 from masar.application.interfaces.repositories.section_repository import (
     SectionRepository,
 )
@@ -25,11 +28,13 @@ class SectionService:
         journey_repository: JourneyRepository | None = None,
         topic_repository: TopicRepository | None = None,
         note_repository: NoteRepository | None = None,
+        revision_repository: RevisionRepository | None = None,
     ) -> None:
         self._section_repository = section_repository
         self._journey_repository = journey_repository
         self._topic_repository = topic_repository
         self._note_repository = note_repository
+        self._revision_repository = revision_repository
 
     def _verify_journey_ownership(self, journey_id: int, user_id: int | None) -> None:
         if self._journey_repository:
@@ -88,15 +93,29 @@ class SectionService:
         user_id: int | None = None,
     ) -> None:
         """Delete a section and cascade delete its topics and notes."""
-        self.get_section(section_id, user_id=user_id)
+        section = self.get_section(section_id, user_id=user_id)
+        owner_id = user_id
+        if owner_id is None and self._journey_repository:
+            journey = self._journey_repository.get_by_id(section.journey_id)
+            owner_id = journey.user_id if journey else None
 
+        topic_ids: list[int] = []
         if self._topic_repository:
+            topics = self._topic_repository.get_by_section_id(section_id)
+            topic_ids = [t.id for t in topics if t.id is not None]
             if self._note_repository:
-                topics = self._topic_repository.get_by_section_id(section_id)
-                for topic in topics:
-                    if topic.id is not None:
-                        self._note_repository.delete_by_topic_id(topic.id)
+                for tid in topic_ids:
+                    self._note_repository.delete_by_topic_id(tid)
             self._topic_repository.delete_by_section_id(section_id)
+
+        if self._revision_repository and owner_id is not None:
+            for tid in topic_ids:
+                t_sched = self._revision_repository.get_schedule_for_target(owner_id, "topic", tid)
+                if t_sched is not None and t_sched.id is not None:
+                    self._revision_repository.delete_schedule(t_sched.id)
+            s_sched = self._revision_repository.get_schedule_for_target(owner_id, "section", section_id)
+            if s_sched is not None and s_sched.id is not None:
+                self._revision_repository.delete_schedule(s_sched.id)
 
         deleted = self._section_repository.delete(section_id)
         if not deleted:

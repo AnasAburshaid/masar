@@ -43,6 +43,9 @@ masar/domain/
 │   ├── recommendation.py       # RecommendationError base exception
 │   ├── storage.py              # Domain-level persistence failure exceptions
 │   └── __init__.py             # Clean re-exports of all domain exceptions
+├── services/                   # Pure stdlib domain services and scheduling algorithms
+│   ├── spaced_repetition.py    # Deterministic FSRS-4.5 adaptive scheduler (no I/O, no AI dependencies)
+│   └── __init__.py
 ├── types.py                    # Domain enums and type aliases (e.g., TopicStatus)
 ├── __init__.py                 # Top-level domain re-exports
 └── AGENTS.md                   # This specification file

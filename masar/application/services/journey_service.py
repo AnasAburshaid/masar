@@ -4,6 +4,9 @@ from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
 from masar.application.interfaces.repositories.note_repository import NoteRepository
+from masar.application.interfaces.repositories.revision_repository import (
+    RevisionRepository,
+)
 from masar.application.interfaces.repositories.section_repository import (
     SectionRepository,
 )
@@ -21,11 +24,13 @@ class JourneyService:
         section_repository: SectionRepository | None = None,
         topic_repository: TopicRepository | None = None,
         note_repository: NoteRepository | None = None,
+        revision_repository: RevisionRepository | None = None,
     ) -> None:
         self._repository = repository
         self._section_repository = section_repository
         self._topic_repository = topic_repository
         self._note_repository = note_repository
+        self._revision_repository = revision_repository
 
     def create_journey(
         self,
@@ -66,7 +71,14 @@ class JourneyService:
 
     def delete_journey(self, journey_id: int, user_id: int | None = None) -> None:
         """Delete a journey by ID and cascade delete associated sections/topics/notes."""
-        self.get_journey(journey_id, user_id=user_id)
+        journey = self.get_journey(journey_id, user_id=user_id)
+        owner_id = user_id if user_id is not None else journey.user_id
+
+        # Cascade delete revision schedules if repository is attached
+        if self._revision_repository and owner_id is not None:
+            for sched in self._revision_repository.list_schedules_by_journey(journey_id, owner_id):
+                if sched.id is not None:
+                    self._revision_repository.delete_schedule(sched.id)
 
         # Cascade delete sections, topics, and notes if repositories are attached
         if self._section_repository:

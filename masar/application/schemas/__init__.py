@@ -65,6 +65,11 @@ from masar.application.schemas.recommendation import (
     KnowledgeGapSchema,
     RecommendationSchema,
 )
+from masar.application.schemas.revision import (
+    ReviewRecordResponseSchema,
+    ReviewSubmissionSchema,
+    RevisionDueItemSchema,
+)
 from masar.application.schemas.progress import (
     JourneyProgressSchema,
     SectionProgressSchema,
@@ -164,6 +169,10 @@ __all__ = [
     # Recommendation
     "KnowledgeGapSchema",
     "RecommendationSchema",
+    # Revision
+    "ReviewRecordResponseSchema",
+    "ReviewSubmissionSchema",
+    "RevisionDueItemSchema",
     # Storage
     "StorageDataSchema",
     "StorageJourneyRecord",
