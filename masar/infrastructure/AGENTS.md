@@ -26,10 +26,11 @@ masar/infrastructure/
 │   │   ├── document_repository.py
 │   │   ├── profile_repository.py
 │   │   ├── assessment_repository.py
+│   │   ├── revision_repository.py  # revision_schedules, review_records, flashcards adapters (in_memory/json/database)
 │   │   └── __init__.py
 │   ├── in_memory/              # In-memory dictionaries for testing and rapid verification
 │   │   └── ...
-│   ├── json/                   # JSON file-based repository adapters (journeys, sections, topics, notes, users, documents, profile_items, conversations, action_proposals, assessments)
+│   ├── json/                   # JSON file-based repository adapters (journeys, sections, topics, notes, users, documents, profile_items, conversations, action_proposals, assessments, revision_schedules, review_records, flashcards)
 │   │   └── ...
 │   └── __init__.py
 ├── security/                   # Concrete cryptographic implementations
@@ -85,7 +86,7 @@ masar/infrastructure/
 
 - **Python 3.12+:** Core language runtime.
 - **SQLAlchemy 2.0:** High-performance ORM and Core SQL query builder (`Mapped`, `mapped_column`, `relationship`, `select`, `Session`).
-- **Alembic:** Database schema migrations (`alembic.ini`, `alembic/versions/` through `005_assessment_question_difficulty.py`).
+- **Alembic:** Database schema migrations (`alembic.ini`, `alembic/versions/` through `006_revision_tables.py`; revision schedules are unique per user and target, with one nullable FK column per target type).
 - **SQLite / PostgreSQL:** Relational database backends supported via standard connection strings.
 - **PyJWT:** JSON Web Token encoding, decoding, and signature verification.
 - **`hashlib` & `secrets`:** Salted PBKDF2 cryptography.

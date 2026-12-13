@@ -22,6 +22,7 @@ masar/application/
 │   │   ├── document_repository.py
 │   │   ├── profile_repository.py
 │   │   ├── assessment_repository.py
+│   │   ├── revision_repository.py  # Schedules, append-only review records, flashcards; all queries user-scoped
 │   │   └── __init__.py
 │   ├── security/               # Security and cryptography abstractions
 │   │   ├── password_hasher.py  # ABC for password hashing and verification

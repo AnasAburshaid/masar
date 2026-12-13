@@ -51,6 +51,13 @@ from masar.domain.exceptions.document import (
 )
 from masar.domain.exceptions.journey import JourneyNotFoundError
 from masar.domain.exceptions.note import NoteNotFoundError
+from masar.domain.exceptions.revision import (
+    DuplicateRevisionScheduleError,
+    InvalidRevisionDataError,
+    RevisionAccessDeniedError,
+    RevisionError,
+    RevisionScheduleNotFoundError,
+)
 from masar.domain.exceptions.profile import (
     DuplicateProfileItemError,
     ProfileAccessDeniedError,
@@ -100,6 +107,11 @@ __all__ = [
     "DocumentNotFoundError",
     "DomainError",
     "DuplicateProfileItemError",
+    "DuplicateRevisionScheduleError",
+    "InvalidRevisionDataError",
+    "RevisionAccessDeniedError",
+    "RevisionError",
+    "RevisionScheduleNotFoundError",
     "EmptyDocumentError",
     "EmptyFieldError",
     "EmptyMessageError",

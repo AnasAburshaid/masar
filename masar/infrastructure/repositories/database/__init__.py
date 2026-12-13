@@ -17,6 +17,9 @@ from masar.infrastructure.repositories.database.note_repository import SqlNoteRe
 from masar.infrastructure.repositories.database.profile_repository import (
     SqlProfileRepository,
 )
+from masar.infrastructure.repositories.database.revision_repository import (
+    SqlRevisionRepository,
+)
 from masar.infrastructure.repositories.database.section_repository import SqlSectionRepository
 from masar.infrastructure.repositories.database.topic_repository import SqlTopicRepository
 from masar.infrastructure.repositories.database.user_repository import SqlUserRepository
@@ -29,6 +32,7 @@ __all__ = [
     "SqlJourneyRepository",
     "SqlNoteRepository",
     "SqlProfileRepository",
+    "SqlRevisionRepository",
     "SqlSectionRepository",
     "SqlTopicRepository",
     "SqlUserRepository",

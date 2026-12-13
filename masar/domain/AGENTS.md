@@ -22,6 +22,7 @@ masar/domain/
 │   ├── conversation.py         # Conversation and ConversationMessage entities
 │   ├── action.py               # ProposedAction, ActionResult, ActionProposal entities
 │   ├── document.py             # Document entity (uploaded learning materials, PDF/MD/TXT)
+│   ├── revision.py             # RevisionSchedule (topic/section target, scheduling state), ReviewRecord (append-only history), Flashcard entities
 │   ├── profile.py              # ProfileItem entity (with optional description, duration, tools_used) and LearningProfile aggregate
 │   ├── recommendation.py       # Recommendation, KnowledgeGap, and AdaptiveLearningSummary domain models
 │   └── __init__.py             # Re-exports of all domain models
@@ -37,6 +38,7 @@ masar/domain/
 │   ├── conversation.py         # ConversationNotFound, ConversationAccessDenied, etc.
 │   ├── action.py               # UnknownToolError, ActionProposalNotFoundError, ActionExecutionError, etc.
 │   ├── document.py             # DocumentError, UnsupportedFileType, FileTooLarge, etc.
+│   ├── revision.py             # RevisionError, RevisionScheduleNotFoundError, RevisionAccessDeniedError, InvalidRevisionDataError, DuplicateRevisionScheduleError
 │   ├── profile.py              # ProfileError, DuplicateProfileItemError, ProfileItemNotFoundError, ProfileAccessDeniedError
 │   ├── recommendation.py       # RecommendationError base exception
 │   ├── storage.py              # Domain-level persistence failure exceptions
