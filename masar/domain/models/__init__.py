@@ -13,6 +13,7 @@ from masar.domain.models.document import Document
 from masar.domain.models.journey import Journey
 from masar.domain.models.note import Note
 from masar.domain.models.profile import LearningProfile, ProfileItem
+from masar.domain.models.revision import Flashcard, ReviewRecord, RevisionSchedule
 from masar.domain.models.progress import Progress
 from masar.domain.models.recommendation import (
     AdaptiveLearningSummary,
@@ -39,7 +40,10 @@ __all__ = [
     "Document",
     "Journey",
     "KnowledgeGap",
+    "Flashcard",
     "LearningProfile",
+    "ReviewRecord",
+    "RevisionSchedule",
     "Note",
     "ProfileItem",
     "Progress",

@@ -1,7 +1,17 @@
 """SQLAlchemy ORM models representing database persistence entities."""
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from masar.infrastructure.database.session import Base
@@ -431,3 +441,127 @@ class AttemptAnswerModel(Base):
 
 
 
+
+class RevisionScheduleModel(Base):
+    """Database model for a user's spaced-repetition schedule for a topic or section."""
+
+    __tablename__ = "revision_schedules"
+    __table_args__ = (
+        UniqueConstraint("user_id", "topic_id", name="uq_revision_schedules_user_topic"),
+        UniqueConstraint("user_id", "section_id", name="uq_revision_schedules_user_section"),
+        CheckConstraint(
+            "(topic_id IS NOT NULL AND section_id IS NULL) "
+            "OR (topic_id IS NULL AND section_id IS NOT NULL)",
+            name="ck_revision_schedules_single_target",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    journey_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("journeys.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    topic_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("topics.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    section_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("sections.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    next_review_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    state: Mapped[str] = mapped_column(String(20), default="new", nullable=False)
+    interval_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    ease_factor: Mapped[float] = mapped_column(Float, default=2.5, nullable=False)
+    repetitions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    lapses: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+    review_records: Mapped[list["ReviewRecordModel"]] = relationship(
+        "ReviewRecordModel",
+        back_populates="schedule",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    flashcards: Mapped[list["FlashcardModel"]] = relationship(
+        "FlashcardModel",
+        back_populates="schedule",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class ReviewRecordModel(Base):
+    """Database model for one append-only completed review of a revision schedule."""
+
+    __tablename__ = "review_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    schedule_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("revision_schedules.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    outcome: Mapped[str] = mapped_column(String(20), nullable=False)
+    scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    previous_state: Mapped[str] = mapped_column(String(20), nullable=False)
+    new_state: Mapped[str] = mapped_column(String(20), nullable=False)
+    previous_interval_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    new_interval_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    score_percentage: Mapped[float | None] = mapped_column(Float, nullable=True)
+    assessment_attempt_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("assessment_attempts.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    reviewed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+    schedule: Mapped[RevisionScheduleModel] = relationship(
+        "RevisionScheduleModel", back_populates="review_records"
+    )
+
+
+class FlashcardModel(Base):
+    """Database model for a generated flashcard attached to a revision schedule."""
+
+    __tablename__ = "flashcards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    schedule_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("revision_schedules.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    topic_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("topics.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    front: Mapped[str] = mapped_column(String(1000), nullable=False)
+    back: Mapped[str] = mapped_column(String(2000), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+    schedule: Mapped[RevisionScheduleModel] = relationship(
+        "RevisionScheduleModel", back_populates="flashcards"
+    )

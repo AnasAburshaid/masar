@@ -30,6 +30,9 @@ DEFAULT_SCHEMA: dict[str, list[dict[str, Any]]] = {
     "assessment_questions": [],
     "assessment_attempts": [],
     "attempt_answers": [],
+    "revision_schedules": [],
+    "review_records": [],
+    "flashcards": [],
 }
 
 

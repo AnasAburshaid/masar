@@ -21,6 +21,9 @@ from masar.infrastructure.repositories.in_memory.note_repository import (
 from masar.infrastructure.repositories.in_memory.profile_repository import (
     InMemoryProfileRepository,
 )
+from masar.infrastructure.repositories.in_memory.revision_repository import (
+    InMemoryRevisionRepository,
+)
 from masar.infrastructure.repositories.in_memory.section_repository import (
     InMemorySectionRepository,
 )
@@ -39,6 +42,7 @@ __all__ = [
     "InMemoryJourneyRepository",
     "InMemoryNoteRepository",
     "InMemoryProfileRepository",
+    "InMemoryRevisionRepository",
     "InMemorySectionRepository",
     "InMemoryTopicRepository",
     "InMemoryUserRepository",

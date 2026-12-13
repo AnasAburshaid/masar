@@ -11,6 +11,7 @@ from masar.application.interfaces.repositories import (
     JourneyRepository,
     NoteRepository,
     ProfileRepository,
+    RevisionRepository,
     SectionRepository,
     TopicRepository,
     UserRepository,
@@ -719,6 +720,54 @@ def build_assessment_repository(
         )
 
         return InMemoryAssessmentRepository()
+
+    raise ValueError(f"Unknown storage type: {resolved_storage}")
+
+
+def build_revision_repository(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+) -> RevisionRepository:
+    """Instantiate the configured RevisionRepository adapter."""
+    active_settings = settings or get_settings()
+    resolved_storage = (
+        storage_type if storage_type is not None else active_settings.storage_type
+    )
+
+    if resolved_storage in ("database", "postgres"):
+        from masar.infrastructure.database.session import (
+            Base,
+            get_engine,
+            get_session_factory,
+        )
+        from masar.infrastructure.repositories.database.revision_repository import (
+            SqlRevisionRepository,
+        )
+
+        resolved_db_url = (
+            database_url if database_url is not None else active_settings.database_url
+        )
+        engine = get_engine(resolved_db_url)
+        Base.metadata.create_all(bind=engine)
+        session_factory = get_session_factory(resolved_db_url)
+        return SqlRevisionRepository(session_factory())
+    if resolved_storage == "json":
+        from masar.infrastructure.repositories.json.revision_repository import (
+            JsonRevisionRepository,
+        )
+
+        resolved_data_file = (
+            data_file if data_file is not None else active_settings.data_file
+        )
+        return JsonRevisionRepository(JsonStorage(resolved_data_file))
+    if resolved_storage == "in_memory":
+        from masar.infrastructure.repositories.in_memory.revision_repository import (
+            InMemoryRevisionRepository,
+        )
+
+        return InMemoryRevisionRepository()
 
     raise ValueError(f"Unknown storage type: {resolved_storage}")
 

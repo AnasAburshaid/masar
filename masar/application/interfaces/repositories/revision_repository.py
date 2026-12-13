@@ -1,0 +1,72 @@
+"""Revision repository abstraction."""
+
+from abc import ABC, abstractmethod
+from datetime import datetime
+
+from masar.domain.models.revision import Flashcard, ReviewRecord, RevisionSchedule
+
+
+class RevisionRepository(ABC):
+    """Abstract repository for revision schedules, review history, and flashcards.
+
+    Every list/lookup-by-target method is scoped by ``user_id`` so that two users
+    reviewing the same learning content never see or affect each other's data.
+    """
+
+    @abstractmethod
+    def add_schedule(self, schedule: RevisionSchedule) -> RevisionSchedule:
+        """Persist a new schedule; raise DuplicateRevisionScheduleError for a repeated target."""
+
+    @abstractmethod
+    def get_schedule_by_id(self, schedule_id: int) -> RevisionSchedule | None:
+        """Retrieve a schedule by unique identifier."""
+
+    @abstractmethod
+    def get_schedule_for_target(
+        self, user_id: int, target_type: str, target_id: int
+    ) -> RevisionSchedule | None:
+        """Retrieve the user's schedule for a topic or section target."""
+
+    @abstractmethod
+    def list_schedules_by_user(self, user_id: int) -> list[RevisionSchedule]:
+        """List all schedules owned by a user."""
+
+    @abstractmethod
+    def list_schedules_by_journey(
+        self, journey_id: int, user_id: int
+    ) -> list[RevisionSchedule]:
+        """List a user's schedules within one journey."""
+
+    @abstractmethod
+    def list_due_schedules(
+        self, user_id: int, as_of: datetime | None = None
+    ) -> list[RevisionSchedule]:
+        """List a user's schedules whose next review date is on or before ``as_of``."""
+
+    @abstractmethod
+    def update_schedule(self, schedule: RevisionSchedule) -> RevisionSchedule:
+        """Persist changes to scheduling state of an existing schedule."""
+
+    @abstractmethod
+    def delete_schedule(self, schedule_id: int) -> bool:
+        """Delete a schedule and cascade its review records and flashcards."""
+
+    @abstractmethod
+    def add_review_record(self, record: ReviewRecord) -> ReviewRecord:
+        """Append a review record. History is never overwritten."""
+
+    @abstractmethod
+    def list_review_records(self, schedule_id: int, user_id: int) -> list[ReviewRecord]:
+        """List a user's review history for a schedule, newest first."""
+
+    @abstractmethod
+    def add_flashcard(self, flashcard: Flashcard) -> Flashcard:
+        """Persist a generated flashcard attached to a schedule."""
+
+    @abstractmethod
+    def list_flashcards(self, schedule_id: int, user_id: int) -> list[Flashcard]:
+        """List a user's flashcards for a schedule, oldest first."""
+
+    @abstractmethod
+    def delete_flashcard(self, flashcard_id: int, user_id: int) -> bool:
+        """Delete one of the user's flashcards."""
