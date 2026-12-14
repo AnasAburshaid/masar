@@ -8,6 +8,7 @@ from masar.application.interfaces.repositories.section_repository import (
     SectionRepository,
 )
 from masar.application.interfaces.repositories.topic_repository import TopicRepository
+from masar.application.services.revision_service import RevisionService
 from masar.domain.exceptions import (
     AccessDeniedError,
     SectionNotFoundError,
@@ -25,11 +26,13 @@ class TopicService:
         section_repository: SectionRepository | None = None,
         note_repository: NoteRepository | None = None,
         journey_repository: JourneyRepository | None = None,
+        revision_service: RevisionService | None = None,
     ) -> None:
         self._topic_repository = topic_repository
         self._section_repository = section_repository
         self._note_repository = note_repository
         self._journey_repository = journey_repository
+        self._revision_service = revision_service
 
     def _verify_section_ownership(self, section_id: int, user_id: int | None) -> None:
         if self._section_repository:
@@ -50,7 +53,10 @@ class TopicService:
         """Add a new topic to a section."""
         self._verify_section_ownership(section_id, user_id)
         topic = Topic(section_id=section_id, title=title)
-        return self._topic_repository.add(topic)
+        saved = self._topic_repository.add(topic)
+        if self._revision_service is not None:
+            self._revision_service.sync_section_completion(section_id, user_id)
+        return saved
 
     def list_topics(
         self,
@@ -93,7 +99,12 @@ class TopicService:
         """Update completion status of a topic."""
         topic = self.get_topic(topic_id, user_id=user_id)
         topic.set_status(completed)
-        return self._topic_repository.update(topic)
+        updated = self._topic_repository.update(topic)
+        if self._revision_service is not None and updated.id is not None:
+            self._revision_service.sync_topic_completion(
+                updated.id, user_id, updated.is_completed
+            )
+        return updated
 
     def delete_topic(
         self,
@@ -101,7 +112,7 @@ class TopicService:
         user_id: int | None = None,
     ) -> None:
         """Delete a topic by ID and cascade delete attached notes."""
-        self.get_topic(topic_id, user_id=user_id)
+        topic = self.get_topic(topic_id, user_id=user_id)
 
         if self._note_repository:
             self._note_repository.delete_by_topic_id(topic_id)
@@ -109,3 +120,5 @@ class TopicService:
         deleted = self._topic_repository.delete(topic_id)
         if not deleted:
             raise TopicNotFoundError(f"Topic with ID {topic_id} was not found.")
+        if self._revision_service is not None:
+            self._revision_service.handle_topic_deleted(topic_id, topic.section_id, user_id)

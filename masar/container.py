@@ -28,6 +28,7 @@ from masar.application.services import (
     ProfileService,
     ProgressService,
     RecommendationService,
+    RevisionService,
     SectionService,
     ServicesBundle,
     ToolRegistry,
@@ -39,12 +40,14 @@ from masar.infrastructure.ai import MockAIProvider, OpenRouterProvider
 from masar.infrastructure.repositories.in_memory import (
     InMemoryJourneyRepository,
     InMemoryNoteRepository,
+    InMemoryRevisionRepository,
     InMemorySectionRepository,
     InMemoryTopicRepository,
 )
 from masar.infrastructure.repositories.json import (
     JsonJourneyRepository,
     JsonNoteRepository,
+    JsonRevisionRepository,
     JsonSectionRepository,
     JsonTopicRepository,
 )
@@ -57,6 +60,8 @@ def build_container(
     data_file: str | Path | None = None,
     database_url: str | None = None,
     settings: Settings | None = None,
+    revision_repository: RevisionRepository | None = None,
+    assessment_repository: AssessmentRepository | None = None,
 ) -> tuple[
     JourneyService, SectionService, TopicService, NoteService, ProgressService
 ]:
@@ -69,6 +74,7 @@ def build_container(
     section_repo: SectionRepository
     topic_repo: TopicRepository
     note_repo: NoteRepository
+    rev_repo: RevisionRepository
 
     if resolved_storage == "json":
         storage = JsonStorage(resolved_data_file)
@@ -76,16 +82,19 @@ def build_container(
         section_repo = JsonSectionRepository(storage)
         topic_repo = JsonTopicRepository(storage)
         note_repo = JsonNoteRepository(storage)
+        rev_repo = revision_repository or JsonRevisionRepository(storage)
     elif resolved_storage == "in_memory":
         journey_repo = InMemoryJourneyRepository()
         section_repo = InMemorySectionRepository()
         topic_repo = InMemoryTopicRepository()
         note_repo = InMemoryNoteRepository()
+        rev_repo = revision_repository or InMemoryRevisionRepository()
     elif resolved_storage in ("database", "postgres"):
         from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database import (
             SqlJourneyRepository,
             SqlNoteRepository,
+            SqlRevisionRepository,
             SqlSectionRepository,
             SqlTopicRepository,
         )
@@ -99,26 +108,38 @@ def build_container(
         section_repo = SqlSectionRepository(db_session)
         topic_repo = SqlTopicRepository(db_session)
         note_repo = SqlNoteRepository(db_session)
+        rev_repo = revision_repository or SqlRevisionRepository(db_session)
     else:
         raise ValueError(f"Unknown storage type: {resolved_storage}")
+
+    revision_service = RevisionService(
+        revision_repository=rev_repo,
+        topic_repository=topic_repo,
+        section_repository=section_repo,
+        journey_repository=journey_repo,
+        assessment_repository=assessment_repository,
+    )
 
     journey_service = JourneyService(
         repository=journey_repo,
         section_repository=section_repo,
         topic_repository=topic_repo,
         note_repository=note_repo,
+        revision_repository=rev_repo,
     )
     section_service = SectionService(
         section_repository=section_repo,
         journey_repository=journey_repo,
         topic_repository=topic_repo,
         note_repository=note_repo,
+        revision_repository=rev_repo,
     )
     topic_service = TopicService(
         topic_repository=topic_repo,
         section_repository=section_repo,
         note_repository=note_repo,
         journey_repository=journey_repo,
+        revision_service=revision_service,
     )
     note_service = NoteService(
         note_repository=note_repo,
@@ -770,6 +791,52 @@ def build_revision_repository(
         return InMemoryRevisionRepository()
 
     raise ValueError(f"Unknown storage type: {resolved_storage}")
+
+
+def build_revision_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    services_bundle: ServicesBundle | None = None,
+    revision_repository: RevisionRepository | None = None,
+    assessment_repository: AssessmentRepository | None = None,
+) -> RevisionService:
+    """Instantiate and wire up RevisionService."""
+    if (
+        services_bundle is not None
+        and services_bundle.topic_service._revision_service is not None
+        and revision_repository is None
+    ):
+        return services_bundle.topic_service._revision_service
+
+    active_settings = settings or get_settings()
+    rev_repo = revision_repository or build_revision_repository(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+    )
+    if services_bundle is not None:
+        topic_service = services_bundle.topic_service
+        return RevisionService(
+            revision_repository=rev_repo,
+            topic_repository=topic_service._topic_repository,
+            section_repository=services_bundle.section_service._section_repository,
+            journey_repository=services_bundle.journey_service._repository,
+            assessment_repository=assessment_repository,
+        )
+
+    services_tuple = build_container(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+        revision_repository=rev_repo,
+        assessment_repository=assessment_repository,
+    )
+    assert services_tuple[2]._revision_service is not None
+    return services_tuple[2]._revision_service
 
 
 def build_assessment_service(

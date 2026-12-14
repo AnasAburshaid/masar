@@ -20,6 +20,7 @@ from masar.domain.exceptions import (
     DocumentExtractionError,
     DocumentNotFoundError,
     DuplicateProfileItemError,
+    DuplicateRevisionScheduleError,
     EmptyDocumentError,
     EntityNotFoundError,
     FileTooLargeError,
@@ -28,6 +29,7 @@ from masar.domain.exceptions import (
     ProfileError,
     ProfileItemNotFoundError,
     RecommendationError,
+    RevisionError,
     StorageError,
     UnsupportedFileTypeError,
     UserAlreadyExistsError,
@@ -257,6 +259,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": str(exc)},
         )
 
+    @app.exception_handler(DuplicateRevisionScheduleError)
+    async def duplicate_revision_schedule_handler(
+        request: Request, exc: DuplicateRevisionScheduleError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(RevisionError)
+    async def revision_error_handler(request: Request, exc: RevisionError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"detail": str(exc)},
+        )
+
     # Attach settings and application services to app state
     from masar.application.services.tool_registry import ServicesBundle
     from masar.container import (
@@ -270,11 +288,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         build_document_service,
         build_profile_service,
         build_recommendation_service,
+        build_revision_repository,
+        build_revision_service,
         build_user_service,
     )
 
     app.state.settings = active_settings
-    services_tuple = build_container(settings=active_settings)
+    assessment_repo = build_assessment_repository(settings=active_settings)
+    revision_repo = build_revision_repository(settings=active_settings)
+    services_tuple = build_container(
+        settings=active_settings,
+        revision_repository=revision_repo,
+        assessment_repository=assessment_repo,
+    )
     app.state.services = services_tuple
     app.state.user_service = build_user_service(settings=active_settings)
     ai_service = build_ai_service(settings=active_settings)
@@ -321,7 +347,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         profile_service=profile_service,
     )
 
-    assessment_repo = build_assessment_repository(settings=active_settings)
     app.state.assessment_service = build_assessment_service(
         settings=active_settings,
         services_bundle=bundle,
@@ -330,6 +355,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.assessment_generation_service = build_assessment_generation_service(
         settings=active_settings,
         ai_service=ai_service,
+        services_bundle=bundle,
+        assessment_repository=assessment_repo,
+    )
+    app.state.revision_service = build_revision_service(
+        settings=active_settings,
         services_bundle=bundle,
         assessment_repository=assessment_repo,
     )

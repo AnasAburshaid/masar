@@ -49,11 +49,11 @@ masar/presentation/
      - `ValidationError` / `InsufficientTopicContextError` (returns `code: "insufficient_topic_context"`) / `InvalidActionParametersError` / `ActionProposalAlreadyResolvedError` / `ActionExecutionError` / `UnknownToolError` / `RecommendationError` ➔ `400 Bad Request` / `422 Unprocessable Entity`
      - `UnauthorizedError` / `AuthenticationError` / `AIAuthenticationError` ➔ `401 Unauthorized`
      - `ForbiddenError` / `AccessDeniedError` / `ActionProposalAccessDeniedError` ➔ `403 Forbidden`
-     - `ConflictError` / `UserAlreadyExistsError` ➔ `409 Conflict`
+     - `ConflictError` / `UserAlreadyExistsError` / `DuplicateRevisionScheduleError` ➔ `409 Conflict`
      - `AIRateLimitError` ➔ `429 Too Many Requests`
      - `AITimeoutError` ➔ `504 Gateway Timeout`
      - `AIProviderError` ➔ `502 Bad Gateway`
-     - `AIConfigurationError` / `AIError` / `ActionError` / `AssessmentError` / `StorageError` ➔ `500 Internal Server Error` (`AssessmentError` fallback ➔ `400 Bad Request`)
+     - `AIConfigurationError` / `AIError` / `ActionError` / `AssessmentError` / `RevisionError` / `StorageError` ➔ `500 Internal Server Error` (`AssessmentError` & `RevisionError` fallback ➔ `400 Bad Request`)
 4. **Security & Authentication Enforcement:**
    - Protected routes must depend on `Annotated[User, Depends(get_current_user)]`.
    - The `current_user.id` is explicitly passed to Application Services to guarantee data ownership isolation.
