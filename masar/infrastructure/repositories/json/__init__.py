@@ -16,6 +16,9 @@ from masar.infrastructure.repositories.json.journey_repository import (
     JsonJourneyRepository,
 )
 from masar.infrastructure.repositories.json.note_repository import JsonNoteRepository
+from masar.infrastructure.repositories.json.notification_repository import (
+    JsonNotificationRepository,
+)
 from masar.infrastructure.repositories.json.profile_repository import (
     JsonProfileRepository,
 )
@@ -35,6 +38,7 @@ __all__ = [
     "JsonDocumentRepository",
     "JsonJourneyRepository",
     "JsonNoteRepository",
+    "JsonNotificationRepository",
     "JsonProfileRepository",
     "JsonRevisionRepository",
     "JsonSectionRepository",

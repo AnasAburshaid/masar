@@ -57,6 +57,14 @@ from masar.domain.exceptions.revision import (
     RevisionAccessDeniedError,
     RevisionError,
     RevisionScheduleNotFoundError,
+    RevisionSessionNotFoundError,
+)
+from masar.domain.exceptions.notification import (
+    DuplicateNotificationError,
+    InvalidNotificationDataError,
+    NotificationAccessDeniedError,
+    NotificationError,
+    NotificationNotFoundError,
 )
 from masar.domain.exceptions.profile import (
     DuplicateProfileItemError,
@@ -107,11 +115,17 @@ __all__ = [
     "DocumentNotFoundError",
     "DomainError",
     "DuplicateProfileItemError",
+    "DuplicateNotificationError",
     "DuplicateRevisionScheduleError",
+    "InvalidNotificationDataError",
     "InvalidRevisionDataError",
+    "NotificationAccessDeniedError",
+    "NotificationError",
+    "NotificationNotFoundError",
     "RevisionAccessDeniedError",
     "RevisionError",
     "RevisionScheduleNotFoundError",
+    "RevisionSessionNotFoundError",
     "EmptyDocumentError",
     "EmptyFieldError",
     "EmptyMessageError",

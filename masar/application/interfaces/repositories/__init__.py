@@ -16,6 +16,9 @@ from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
 from masar.application.interfaces.repositories.note_repository import NoteRepository
+from masar.application.interfaces.repositories.notification_repository import (
+    NotificationRepository,
+)
 from masar.application.interfaces.repositories.revision_repository import (
     RevisionRepository,
 )
@@ -35,6 +38,7 @@ __all__ = [
     "DocumentRepository",
     "JourneyRepository",
     "NoteRepository",
+    "NotificationRepository",
     "ProfileRepository",
     "RevisionRepository",
     "SectionRepository",

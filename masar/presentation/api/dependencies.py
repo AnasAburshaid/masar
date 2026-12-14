@@ -13,11 +13,13 @@ from masar.application.services import (
     DocumentService,
     JourneyService,
     NoteService,
+    NotificationService,
     ProfileService,
     ProgressService,
     RecommendationService,
     RevisionGenerationService,
     RevisionService,
+    RevisionSessionService,
     SectionService,
     TopicService,
     UserService,
@@ -359,6 +361,74 @@ def get_revision_generation_service(request: Request) -> RevisionGenerationServi
         assessment_repository=assessment_service._assessment_repository,
     )
     request.app.state.revision_generation_service = service
+    return service
+
+
+def get_notification_service(request: Request) -> NotificationService:
+    """Dependency provider for NotificationService."""
+    if (
+        hasattr(request.app.state, "notification_service")
+        and request.app.state.notification_service is not None
+    ):
+        return cast(NotificationService, request.app.state.notification_service)
+    from masar.application.services.tool_registry import ServicesBundle
+    from masar.container import build_notification_service
+
+    settings = get_app_settings(request)
+    services_tuple = get_services(request)
+    bundle = ServicesBundle(
+        journey_service=services_tuple[0],
+        section_service=services_tuple[1],
+        topic_service=services_tuple[2],
+        note_service=services_tuple[3],
+        progress_service=services_tuple[4],
+        profile_service=get_profile_service(request),
+    )
+    revision_service = get_revision_service(request)
+    service = build_notification_service(
+        settings=settings,
+        services_bundle=bundle,
+        revision_repository=revision_service._revision_repo,
+    )
+    request.app.state.notification_service = service
+    return service
+
+
+def get_revision_session_service(request: Request) -> RevisionSessionService:
+    """Dependency provider for RevisionSessionService."""
+    if (
+        hasattr(request.app.state, "revision_session_service")
+        and request.app.state.revision_session_service is not None
+    ):
+        return cast(RevisionSessionService, request.app.state.revision_session_service)
+    from masar.application.services.tool_registry import ServicesBundle
+    from masar.container import build_revision_session_service
+
+    settings = get_app_settings(request)
+    services_tuple = get_services(request)
+    bundle = ServicesBundle(
+        journey_service=services_tuple[0],
+        section_service=services_tuple[1],
+        topic_service=services_tuple[2],
+        note_service=services_tuple[3],
+        progress_service=services_tuple[4],
+        profile_service=get_profile_service(request),
+    )
+    revision_service = get_revision_service(request)
+    assessment_service = get_assessment_service(request)
+    rev_gen_service = get_revision_generation_service(request)
+    notification_service = get_notification_service(request)
+    service = build_revision_session_service(
+        settings=settings,
+        services_bundle=bundle,
+        revision_repository=revision_service._revision_repo,
+        assessment_repository=assessment_service._assessment_repository,
+        revision_service=revision_service,
+        revision_generation_service=rev_gen_service,
+        assessment_service=assessment_service,
+        notification_service=notification_service,
+    )
+    request.app.state.revision_session_service = service
     return service
 
 

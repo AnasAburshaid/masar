@@ -22,7 +22,8 @@ masar/application/
 │   │   ├── document_repository.py
 │   │   ├── profile_repository.py
 │   │   ├── assessment_repository.py
-│   │   ├── revision_repository.py  # Schedules, append-only review records, flashcards; all queries user-scoped
+│   │   ├── revision_repository.py  # Schedules, append-only review records, flashcards, sessions; user-scoped queries + global due lookup
+│   ├── notification_repository.py # User-scoped in-app notifications with due-cycle deduplication
 │   │   └── __init__.py
 │   ├── security/               # Security and cryptography abstractions
 │   │   ├── password_hasher.py  # ABC for password hashing and verification
@@ -47,7 +48,8 @@ masar/application/
 │   ├── profile.py              # ProfileItemSchema, LearningProfileResponseSchema, ProfileExtractionResponseSchema, ProfileBioUpdateSchema
 │   ├── recommendation.py       # RecommendationSchema, KnowledgeGapSchema, AdaptiveLearningSummarySchema
 │   ├── assessment.py           # Assessment generation, public quiz (no answer leakage), attempt submit & result DTOs
-│   ├── revision.py             # User-facing revision & flashcard/quiz generation DTOs (no future review dates)
+│   ├── revision.py             # User-facing revision, session, flashcard/quiz generation DTOs (no future review dates)
+│   ├── notification.py         # User-facing NotificationResponseSchema, UnreadCountResponseSchema (no due_cycle_at)
 │   └── __init__.py
 ├── services/                   # Application Use Cases & Workflows
 │   ├── journey_service.py      # CRUD, filtering, and ownership verification for journeys
@@ -68,6 +70,8 @@ masar/application/
 │   ├── assessment_service.py   # Assessment retrieval, attempt start/submit lifecycle, server-side scoring, and history
 │   ├── revision_generation_service.py # AI-powered flashcard and short revision MCQ quiz generation, target-first validation, persistence & reuse
 │   ├── revision_service.py     # Adaptive spaced-repetition orchestration, lifecycle eligibility sync, review recording, and due queries
+│   ├── revision_session_service.py # Active revision session lifecycle combining flashcard ratings, MCQ quiz scores, and due summaries
+│   ├── notification_service.py # Background due-revision scanner, deduplicated in-app notifications, and read-state management
 │   └── __init__.py
 ├── __init__.py                 # Top-level application re-exports
 └── AGENTS.md                   # This specification file

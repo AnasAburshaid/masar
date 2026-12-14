@@ -568,3 +568,73 @@ class FlashcardModel(Base):
     schedule: Mapped[RevisionScheduleModel] = relationship(
         "RevisionScheduleModel", back_populates="flashcards"
     )
+
+
+class RevisionSessionModel(Base):
+    """Database model tracking an active or completed revision session."""
+
+    __tablename__ = "revision_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    schedule_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("revision_schedules.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(30), default="in_progress", nullable=False)
+    flashcard_ratings_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    assessment_attempt_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("assessment_attempts.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    final_outcome: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    score_percentage: Mapped[float | None] = mapped_column(Float, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class NotificationModel(Base):
+    """Database model for user-scoped in-app notifications with due-cycle deduplication."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "schedule_id",
+            "due_cycle_at",
+            name="uq_notifications_user_schedule_cycle",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    notification_type: Mapped[str] = mapped_column(
+        String(50), default="revision_due", nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(String(1000), nullable=False)
+    schedule_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("revision_schedules.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    target_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    target_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    due_cycle_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )

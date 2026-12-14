@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 
 from masar.domain.models.revision import Flashcard, ReviewRecord, RevisionSchedule
+from masar.domain.models.revision_session import RevisionSession
 
 
 class RevisionRepository(ABC):
@@ -44,6 +45,12 @@ class RevisionRepository(ABC):
         """List a user's schedules whose next review date is on or before ``as_of``."""
 
     @abstractmethod
+    def list_all_due_schedules(
+        self, as_of: datetime | None = None
+    ) -> list[RevisionSchedule]:
+        """List all due schedules across users for background notification detection."""
+
+    @abstractmethod
     def update_schedule(self, schedule: RevisionSchedule) -> RevisionSchedule:
         """Persist changes to scheduling state of an existing schedule."""
 
@@ -76,3 +83,27 @@ class RevisionRepository(ABC):
     @abstractmethod
     def delete_flashcard(self, flashcard_id: int, user_id: int) -> bool:
         """Delete one of the user's flashcards."""
+
+    @abstractmethod
+    def add_session(self, session: RevisionSession) -> RevisionSession:
+        """Persist a new revision session."""
+
+    @abstractmethod
+    def get_session_by_id(self, session_id: int) -> RevisionSession | None:
+        """Retrieve a revision session by unique identifier."""
+
+    @abstractmethod
+    def get_active_session_for_schedule(
+        self, schedule_id: int, user_id: int
+    ) -> RevisionSession | None:
+        """Retrieve an in-progress revision session for a schedule/user, if any."""
+
+    @abstractmethod
+    def update_session(self, session: RevisionSession) -> RevisionSession:
+        """Persist changes to an existing revision session."""
+
+    @abstractmethod
+    def list_sessions_by_schedule(
+        self, schedule_id: int, user_id: int
+    ) -> list[RevisionSession]:
+        """List revision sessions for a schedule/user, newest first."""

@@ -7,8 +7,10 @@ from masar.application.interfaces.repositories.revision_repository import Revisi
 from masar.domain.exceptions.revision import (
     DuplicateRevisionScheduleError,
     RevisionScheduleNotFoundError,
+    RevisionSessionNotFoundError,
 )
 from masar.domain.models.revision import Flashcard, ReviewRecord, RevisionSchedule
+from masar.domain.models.revision_session import RevisionSession
 
 
 class InMemoryRevisionRepository(RevisionRepository):
@@ -18,9 +20,11 @@ class InMemoryRevisionRepository(RevisionRepository):
         self._schedules: dict[int, RevisionSchedule] = {}
         self._records: dict[int, ReviewRecord] = {}
         self._flashcards: dict[int, Flashcard] = {}
+        self._sessions: dict[int, RevisionSession] = {}
         self._next_schedule_id = 1
         self._next_record_id = 1
         self._next_flashcard_id = 1
+        self._next_session_id = 1
 
     def _find_target(
         self, user_id: int, target_type: str, target_id: int
@@ -78,6 +82,14 @@ class InMemoryRevisionRepository(RevisionRepository):
         reference = as_of or datetime.now(timezone.utc)
         return [s for s in self.list_schedules_by_user(user_id) if s.is_due(reference)]
 
+    def list_all_due_schedules(
+        self, as_of: datetime | None = None
+    ) -> list[RevisionSchedule]:
+        reference = as_of or datetime.now(timezone.utc)
+        items = [replace(s) for s in self._schedules.values() if s.is_due(reference)]
+        items.sort(key=lambda s: (s.next_review_at, s.id or 0))
+        return items
+
     def update_schedule(self, schedule: RevisionSchedule) -> RevisionSchedule:
         if schedule.id is None or schedule.id not in self._schedules:
             raise RevisionScheduleNotFoundError(
@@ -95,6 +107,9 @@ class InMemoryRevisionRepository(RevisionRepository):
         self._records = {k: v for k, v in self._records.items() if v.schedule_id != schedule_id}
         self._flashcards = {
             k: v for k, v in self._flashcards.items() if v.schedule_id != schedule_id
+        }
+        self._sessions = {
+            k: v for k, v in self._sessions.items() if v.schedule_id != schedule_id
         }
         return True
 
@@ -165,3 +180,55 @@ class InMemoryRevisionRepository(RevisionRepository):
             return False
         del self._flashcards[flashcard_id]
         return True
+
+    @staticmethod
+    def _clone_session(s: RevisionSession) -> RevisionSession:
+        return replace(s, flashcard_ratings=dict(s.flashcard_ratings))
+
+    def add_session(self, session: RevisionSession) -> RevisionSession:
+        if session.schedule_id not in self._schedules:
+            raise RevisionScheduleNotFoundError(
+                f"Revision schedule with ID {session.schedule_id} was not found."
+            )
+        stored = self._clone_session(session)
+        stored.id = self._next_session_id
+        self._next_session_id += 1
+        self._sessions[stored.id] = stored
+        return self._clone_session(stored)
+
+    def get_session_by_id(self, session_id: int) -> RevisionSession | None:
+        item = self._sessions.get(session_id)
+        return self._clone_session(item) if item else None
+
+    def get_active_session_for_schedule(
+        self, schedule_id: int, user_id: int
+    ) -> RevisionSession | None:
+        matches = [
+            self._clone_session(s)
+            for s in self._sessions.values()
+            if s.schedule_id == schedule_id and s.user_id == user_id and s.status == "in_progress"
+        ]
+        if not matches:
+            return None
+        matches.sort(key=lambda s: (s.started_at, s.id or 0), reverse=True)
+        return matches[0]
+
+    def update_session(self, session: RevisionSession) -> RevisionSession:
+        if session.id is None or session.id not in self._sessions:
+            raise RevisionSessionNotFoundError(
+                f"Revision session with ID {session.id} was not found."
+            )
+        stored = self._clone_session(session)
+        self._sessions[session.id] = stored
+        return self._clone_session(stored)
+
+    def list_sessions_by_schedule(
+        self, schedule_id: int, user_id: int
+    ) -> list[RevisionSession]:
+        items = [
+            self._clone_session(s)
+            for s in self._sessions.values()
+            if s.schedule_id == schedule_id and s.user_id == user_id
+        ]
+        items.sort(key=lambda s: (s.started_at, s.id or 0), reverse=True)
+        return items

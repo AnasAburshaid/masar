@@ -23,6 +23,8 @@ masar/domain/
 │   ├── action.py               # ProposedAction, ActionResult, ActionProposal entities
 │   ├── document.py             # Document entity (uploaded learning materials, PDF/MD/TXT)
 │   ├── revision.py             # RevisionSchedule (topic/section target, scheduling state), ReviewRecord (append-only history), Flashcard entities
+│   ├── revision_session.py     # RevisionSession entity tracking in-progress flashcard ratings and quiz attempts
+│   ├── notification.py         # Notification entity with due-cycle deduplication key and ownership rules
 │   ├── profile.py              # ProfileItem entity (with optional description, duration, tools_used) and LearningProfile aggregate
 │   ├── recommendation.py       # Recommendation, KnowledgeGap, and AdaptiveLearningSummary domain models
 │   └── __init__.py             # Re-exports of all domain models
@@ -38,13 +40,14 @@ masar/domain/
 │   ├── conversation.py         # ConversationNotFound, ConversationAccessDenied, etc.
 │   ├── action.py               # UnknownToolError, ActionProposalNotFoundError, ActionExecutionError, etc.
 │   ├── document.py             # DocumentError, UnsupportedFileType, FileTooLarge, etc.
-│   ├── revision.py             # RevisionError, RevisionScheduleNotFoundError, RevisionAccessDeniedError, InvalidRevisionDataError, DuplicateRevisionScheduleError
+│   ├── revision.py             # RevisionError, RevisionScheduleNotFoundError, RevisionSessionNotFoundError, RevisionAccessDeniedError, InvalidRevisionDataError, DuplicateRevisionScheduleError
+│   ├── notification.py         # NotificationError, NotificationNotFoundError, NotificationAccessDeniedError, InvalidNotificationDataError, DuplicateNotificationError
 │   ├── profile.py              # ProfileError, DuplicateProfileItemError, ProfileItemNotFoundError, ProfileAccessDeniedError
 │   ├── recommendation.py       # RecommendationError base exception
 │   ├── storage.py              # Domain-level persistence failure exceptions
 │   └── __init__.py             # Clean re-exports of all domain exceptions
 ├── services/                   # Pure stdlib domain services and scheduling algorithms
-│   ├── spaced_repetition.py    # Deterministic FSRS-4.5 adaptive scheduler (no I/O, no AI dependencies)
+│   ├── spaced_repetition.py    # Deterministic FSRS-4.5 adaptive scheduler and deterministic review signal combiner (no I/O, no AI dependencies)
 │   └── __init__.py
 ├── types.py                    # Domain enums and type aliases (e.g., TopicStatus)
 ├── __init__.py                 # Top-level domain re-exports

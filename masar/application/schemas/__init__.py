@@ -52,6 +52,11 @@ from masar.application.schemas.note import (
     NoteResponseSchema,
     NoteUpdateSchema,
 )
+from masar.application.schemas.notification import (
+    MarkAllNotificationsReadResponseSchema,
+    NotificationResponseSchema,
+    UnreadCountResponseSchema,
+)
 from masar.application.schemas.profile import (
     LearningProfileResponseSchema,
     ProfileBioUpdateSchema,
@@ -66,7 +71,9 @@ from masar.application.schemas.recommendation import (
     RecommendationSchema,
 )
 from masar.application.schemas.revision import (
+    CompleteRevisionSessionRequestSchema,
     FlashcardGenerationRequestSchema,
+    FlashcardRatingItemSchema,
     FlashcardResponseSchema,
     GeneratedFlashcardItemSchema,
     GeneratedFlashcardsSchema,
@@ -74,6 +81,10 @@ from masar.application.schemas.revision import (
     ReviewSubmissionSchema,
     RevisionDueItemSchema,
     RevisionQuizGenerationRequestSchema,
+    RevisionSessionCompletionResponseSchema,
+    RevisionSessionQuizResultSchema,
+    RevisionSessionResponseSchema,
+    SubmitFlashcardRatingsRequestSchema,
 )
 from masar.application.schemas.progress import (
     JourneyProgressSchema,
@@ -174,8 +185,14 @@ __all__ = [
     # Recommendation
     "KnowledgeGapSchema",
     "RecommendationSchema",
+    # Notification
+    "MarkAllNotificationsReadResponseSchema",
+    "NotificationResponseSchema",
+    "UnreadCountResponseSchema",
     # Revision
+    "CompleteRevisionSessionRequestSchema",
     "FlashcardGenerationRequestSchema",
+    "FlashcardRatingItemSchema",
     "FlashcardResponseSchema",
     "GeneratedFlashcardItemSchema",
     "GeneratedFlashcardsSchema",
@@ -183,6 +200,10 @@ __all__ = [
     "ReviewSubmissionSchema",
     "RevisionDueItemSchema",
     "RevisionQuizGenerationRequestSchema",
+    "RevisionSessionCompletionResponseSchema",
+    "RevisionSessionQuizResultSchema",
+    "RevisionSessionResponseSchema",
+    "SubmitFlashcardRatingsRequestSchema",
     # Storage
     "StorageDataSchema",
     "StorageJourneyRecord",

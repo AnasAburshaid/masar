@@ -39,6 +39,12 @@ OUTCOME_TO_RATING: Final[dict[str, int]] = {
     "good": 3,
     "easy": 4,
 }
+RATING_TO_OUTCOME: Final[dict[int, str]] = {
+    1: "again",
+    2: "hard",
+    3: "good",
+    4: "easy",
+}
 
 
 def _clamp(value: float, low: float, high: float) -> float:
@@ -62,6 +68,65 @@ def outcome_from_score(score_percentage: float) -> str:
     if score_percentage < 90.0:
         return "good"
     return "easy"
+
+
+def combine_review_signals(
+    *,
+    flashcard_outcomes: Sequence[str] = (),
+    score_percentage: float | None = None,
+    explicit_outcome: str | None = None,
+) -> tuple[str, float | None]:
+    """Deterministically combine flashcard recall ratings, MCQ score, and explicit outcome.
+
+    Mapping rules:
+    - MCQ score_percentage -> FSRS rating (1..4) via :func:`outcome_from_score`:
+      ``<50% -> again (1)``, ``50..<70% -> hard (2)``, ``70..<90% -> good (3)``, ``>=90% -> easy (4)``.
+    - Flashcard recall outcomes -> averaged numeric rating (1..4).
+    - When both exist, MCQ carries 60% weight and flashcards 40% weight.
+    - When only flashcards exist, average rating maps cleanly to an outcome and derived score.
+    - When neither MCQ nor flashcards exist, an explicit self-rating outcome is required.
+    """
+    if score_percentage is not None and (
+        isinstance(score_percentage, bool) or not (0.0 <= score_percentage <= 100.0)
+    ):
+        raise InvalidRevisionDataError("score_percentage must be between 0.0 and 100.0.")
+
+    fc_ratings: list[int] = []
+    for raw in flashcard_outcomes:
+        clean = raw.strip().lower() if isinstance(raw, str) else ""
+        if clean not in OUTCOME_TO_RATING:
+            raise InvalidRevisionDataError(
+                f"Flashcard recall outcome must be one of {sorted(OUTCOME_TO_RATING)}."
+            )
+        fc_ratings.append(OUTCOME_TO_RATING[clean])
+
+    if score_percentage is not None and fc_ratings:
+        mcq_rating = OUTCOME_TO_RATING[outcome_from_score(score_percentage)]
+        avg_fc = sum(fc_ratings) / len(fc_ratings)
+        combined = 0.6 * mcq_rating + 0.4 * avg_fc
+        rounded = int(_clamp(round(combined), 1, 4))
+        return RATING_TO_OUTCOME[rounded], score_percentage
+
+    if score_percentage is not None:
+        return outcome_from_score(score_percentage), score_percentage
+
+    if fc_ratings:
+        avg_fc = sum(fc_ratings) / len(fc_ratings)
+        rounded = int(_clamp(round(avg_fc), 1, 4))
+        derived_score = round(((avg_fc - 1.0) / 3.0) * 100.0, 2)
+        return RATING_TO_OUTCOME[rounded], derived_score
+
+    if explicit_outcome is not None:
+        clean_explicit = explicit_outcome.strip().lower() if isinstance(explicit_outcome, str) else ""
+        if clean_explicit not in OUTCOME_TO_RATING:
+            raise InvalidRevisionDataError(
+                f"Review outcome must be one of {sorted(OUTCOME_TO_RATING)}."
+            )
+        return clean_explicit, None
+
+    raise InvalidRevisionDataError(
+        "Complete at least flashcard ratings, revision quiz answers, or an explicit recall outcome."
+    )
 
 
 @dataclass(frozen=True)

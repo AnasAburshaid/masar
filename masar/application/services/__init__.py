@@ -10,6 +10,7 @@ from masar.application.services.conversation_service import ConversationService
 from masar.application.services.document_service import DocumentService
 from masar.application.services.journey_service import JourneyService
 from masar.application.services.note_service import NoteService
+from masar.application.services.notification_service import NotificationService
 from masar.application.services.profile_service import ProfileService
 from masar.application.services.progress_service import ProgressService
 from masar.application.services.recommendation_service import RecommendationService
@@ -17,6 +18,10 @@ from masar.application.services.revision_generation_service import (
     RevisionGenerationService,
 )
 from masar.application.services.revision_service import RevisionService
+from masar.application.services.revision_session_service import (
+    DueRevisionSummary,
+    RevisionSessionService,
+)
 from masar.application.services.section_service import SectionService
 from masar.application.services.tool_registry import ServicesBundle, ToolDefinition, ToolRegistry
 from masar.application.services.topic_service import TopicService
@@ -29,13 +34,16 @@ __all__ = [
     "AssessmentService",
     "ConversationService",
     "DocumentService",
+    "DueRevisionSummary",
     "JourneyService",
     "NoteService",
+    "NotificationService",
     "ProfileService",
     "ProgressService",
     "RecommendationService",
     "RevisionGenerationService",
     "RevisionService",
+    "RevisionSessionService",
     "SectionService",
     "ServicesBundle",
     "ToolDefinition",

@@ -26,11 +26,12 @@ masar/infrastructure/
 │   │   ├── document_repository.py
 │   │   ├── profile_repository.py
 │   │   ├── assessment_repository.py
-│   │   ├── revision_repository.py  # revision_schedules, review_records, flashcards adapters (in_memory/json/database)
+│   │   ├── revision_repository.py  # revision_schedules, review_records, flashcards, revision_sessions adapters (in_memory/json/database)
+│   │   ├── notification_repository.py # In-app notifications adapters with due-cycle deduplication
 │   │   └── __init__.py
 │   ├── in_memory/              # In-memory dictionaries for testing and rapid verification
 │   │   └── ...
-│   ├── json/                   # JSON file-based repository adapters (journeys, sections, topics, notes, users, documents, profile_items, conversations, action_proposals, assessments, revision_schedules, review_records, flashcards)
+│   ├── json/                   # JSON file-based repository adapters (journeys, sections, topics, notes, users, documents, profile_items, conversations, action_proposals, assessments, revision_schedules, review_records, flashcards, revision_sessions, notifications)
 │   │   └── ...
 │   └── __init__.py
 ├── security/                   # Concrete cryptographic implementations
@@ -86,7 +87,7 @@ masar/infrastructure/
 
 - **Python 3.12+:** Core language runtime.
 - **SQLAlchemy 2.0:** High-performance ORM and Core SQL query builder (`Mapped`, `mapped_column`, `relationship`, `select`, `Session`).
-- **Alembic:** Database schema migrations (`alembic.ini`, `alembic/versions/` through `007_revision_schedule_assessment_id.py`; revision schedules are unique per user and target, with one nullable FK column per target type and optional revision_assessment_id link to assessments).
+- **Alembic:** Database schema migrations (`alembic.ini`, `alembic/versions/` through `008_notifications_and_revision_sessions.py`; revision schedules are unique per user and target with optional revision_assessment_id, revision_sessions track active review work, and notifications enforce unique (user_id, schedule_id, due_cycle_at)).
 - **SQLite / PostgreSQL:** Relational database backends supported via standard connection strings.
 - **PyJWT:** JSON Web Token encoding, decoding, and signature verification.
 - **`hashlib` & `secrets`:** Salted PBKDF2 cryptography.

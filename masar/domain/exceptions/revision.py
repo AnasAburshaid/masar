@@ -16,6 +16,10 @@ class RevisionScheduleNotFoundError(EntityNotFoundError, RevisionError):
     """Raised when a specific revision schedule cannot be found."""
 
 
+class RevisionSessionNotFoundError(EntityNotFoundError, RevisionError):
+    """Raised when a specific revision session cannot be found."""
+
+
 class RevisionAccessDeniedError(AccessDeniedError, RevisionError):
     """Raised when a user accesses or modifies another user's revision data."""
 

@@ -1,6 +1,7 @@
 """SQLAlchemy repository implementation for revision schedules, reviews, and flashcards."""
 
 from datetime import datetime, timezone
+import json
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -10,6 +11,7 @@ from masar.application.interfaces.repositories.revision_repository import Revisi
 from masar.domain.exceptions.revision import (
     DuplicateRevisionScheduleError,
     RevisionScheduleNotFoundError,
+    RevisionSessionNotFoundError,
 )
 from masar.domain.models.revision import (
     TARGET_TYPE_TOPIC,
@@ -17,10 +19,13 @@ from masar.domain.models.revision import (
     ReviewRecord,
     RevisionSchedule,
 )
+from masar.domain.models.revision_session import RevisionSession
 from masar.infrastructure.database.models import (
     FlashcardModel,
+    NotificationModel,
     ReviewRecordModel,
     RevisionScheduleModel,
+    RevisionSessionModel,
 )
 
 
@@ -169,6 +174,16 @@ class SqlRevisionRepository(RevisionRepository):
         # Compare in Python: SQLite drops tzinfo, so SQL-side comparison is unreliable.
         return [s for s in self.list_schedules_by_user(user_id) if s.is_due(reference)]
 
+    def list_all_due_schedules(
+        self, as_of: datetime | None = None
+    ) -> list[RevisionSchedule]:
+        reference = as_of or datetime.now(timezone.utc)
+        stmt = select(RevisionScheduleModel).order_by(
+            RevisionScheduleModel.next_review_at, RevisionScheduleModel.id
+        )
+        all_items = [self._to_schedule(m) for m in self._session.scalars(stmt).all()]
+        return [s for s in all_items if s.is_due(reference)]
+
     def update_schedule(self, schedule: RevisionSchedule) -> RevisionSchedule:
         model = (
             self._session.get(RevisionScheduleModel, schedule.id)
@@ -195,6 +210,12 @@ class SqlRevisionRepository(RevisionRepository):
         )
         self._session.execute(
             delete(FlashcardModel).where(FlashcardModel.schedule_id == schedule_id)
+        )
+        self._session.execute(
+            delete(RevisionSessionModel).where(RevisionSessionModel.schedule_id == schedule_id)
+        )
+        self._session.execute(
+            delete(NotificationModel).where(NotificationModel.schedule_id == schedule_id)
         )
         self._session.delete(model)
         self._session.commit()
@@ -294,3 +315,91 @@ class SqlRevisionRepository(RevisionRepository):
         self._session.delete(model)
         self._session.commit()
         return True
+
+    @staticmethod
+    def _to_session(model: RevisionSessionModel) -> RevisionSession:
+        raw_ratings = json.loads(model.flashcard_ratings_json) if model.flashcard_ratings_json else {}
+        return RevisionSession(
+            id=model.id,
+            schedule_id=model.schedule_id,
+            user_id=model.user_id,
+            status=model.status,
+            flashcard_ratings={int(k): str(v) for k, v in raw_ratings.items()},
+            assessment_attempt_id=model.assessment_attempt_id,
+            final_outcome=model.final_outcome,
+            score_percentage=model.score_percentage,
+            started_at=model.started_at,
+            completed_at=model.completed_at,
+        )
+
+    def add_session(self, session: RevisionSession) -> RevisionSession:
+        self._require_schedule(session.schedule_id)
+        model = RevisionSessionModel(
+            schedule_id=session.schedule_id,
+            user_id=session.user_id,
+            status=session.status,
+            flashcard_ratings_json=json.dumps({str(k): v for k, v in session.flashcard_ratings.items()}),
+            assessment_attempt_id=session.assessment_attempt_id,
+            final_outcome=session.final_outcome,
+            score_percentage=session.score_percentage,
+            started_at=session.started_at,
+            completed_at=session.completed_at,
+        )
+        self._session.add(model)
+        self._session.commit()
+        self._session.refresh(model)
+        return self._to_session(model)
+
+    def get_session_by_id(self, session_id: int) -> RevisionSession | None:
+        model = self._session.get(RevisionSessionModel, session_id)
+        return self._to_session(model) if model else None
+
+    def get_active_session_for_schedule(
+        self, schedule_id: int, user_id: int
+    ) -> RevisionSession | None:
+        stmt = (
+            select(RevisionSessionModel)
+            .where(
+                RevisionSessionModel.schedule_id == schedule_id,
+                RevisionSessionModel.user_id == user_id,
+                RevisionSessionModel.status == "in_progress",
+            )
+            .order_by(RevisionSessionModel.started_at.desc(), RevisionSessionModel.id.desc())
+        )
+        model = self._session.scalars(stmt).first()
+        return self._to_session(model) if model else None
+
+    def update_session(self, session: RevisionSession) -> RevisionSession:
+        model = (
+            self._session.get(RevisionSessionModel, session.id)
+            if session.id is not None
+            else None
+        )
+        if model is None:
+            raise RevisionSessionNotFoundError(
+                f"Revision session with ID {session.id} was not found."
+            )
+        model.status = session.status
+        model.flashcard_ratings_json = json.dumps(
+            {str(k): v for k, v in session.flashcard_ratings.items()}
+        )
+        model.assessment_attempt_id = session.assessment_attempt_id
+        model.final_outcome = session.final_outcome
+        model.score_percentage = session.score_percentage
+        model.completed_at = session.completed_at
+        self._session.commit()
+        self._session.refresh(model)
+        return self._to_session(model)
+
+    def list_sessions_by_schedule(
+        self, schedule_id: int, user_id: int
+    ) -> list[RevisionSession]:
+        stmt = (
+            select(RevisionSessionModel)
+            .where(
+                RevisionSessionModel.schedule_id == schedule_id,
+                RevisionSessionModel.user_id == user_id,
+            )
+            .order_by(RevisionSessionModel.started_at.desc(), RevisionSessionModel.id.desc())
+        )
+        return [self._to_session(m) for m in self._session.scalars(stmt).all()]

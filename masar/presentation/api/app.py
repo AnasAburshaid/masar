@@ -1,5 +1,10 @@
 """FastAPI application factory and configuration for Masar."""
 
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+import logging
+
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -19,12 +24,14 @@ from masar.domain.exceptions import (
     DocumentError,
     DocumentExtractionError,
     DocumentNotFoundError,
+    DuplicateNotificationError,
     DuplicateProfileItemError,
     DuplicateRevisionScheduleError,
     EmptyDocumentError,
     EntityNotFoundError,
     FileTooLargeError,
     InsufficientTopicContextError,
+    NotificationError,
     ProfileAccessDeniedError,
     ProfileError,
     ProfileItemNotFoundError,
@@ -41,17 +48,80 @@ from masar.presentation.api.routes.conversations import router as conversations_
 from masar.presentation.api.routes.documents import router as documents_router
 from masar.presentation.api.routes.journeys import router as journeys_router
 from masar.presentation.api.routes.notes import router as notes_router
+from masar.presentation.api.routes.notifications import router as notifications_router
 from masar.presentation.api.routes.profile import router as profile_router
 from masar.presentation.api.routes.progress import router as progress_router
 from masar.presentation.api.routes.recommendations import router as recommendations_router
+from masar.presentation.api.routes.revision import router as revision_router
 from masar.presentation.api.routes.root import router as root_router
 from masar.presentation.api.routes.sections import router as sections_router
 from masar.presentation.api.routes.topics import router as topics_router
+
+_logger = logging.getLogger(__name__)
+
+
+def _execute_due_revision_scan(fastapi_app: FastAPI, active_settings: Settings) -> None:
+    """Run one due-revision detection cycle using an isolated session when on SQL DB."""
+    if (
+        active_settings.storage_type in ("database", "postgres")
+        and ":memory:" not in active_settings.database_url
+    ):
+        from masar.container import build_notification_service
+
+        scoped_service = build_notification_service(settings=active_settings)
+        try:
+            scoped_service.scan_due_revisions_and_notify()
+        finally:
+            session = getattr(scoped_service._notification_repo, "_session", None)
+            if session is not None:
+                session.close()
+        return
+
+    fastapi_app.state.notification_service.scan_due_revisions_and_notify()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create, configure, and wire the FastAPI application instance."""
     active_settings = settings or get_settings()
+    worker_enabled = (
+        active_settings.enable_background_revision_worker
+        if active_settings.enable_background_revision_worker is not None
+        else active_settings.environment != "testing"
+    )
+
+    @asynccontextmanager
+    async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
+        if not worker_enabled:
+            yield
+            return
+
+        async def _worker_loop() -> None:
+            while True:
+                try:
+                    await asyncio.sleep(active_settings.revision_check_interval_seconds)
+                    if active_settings.storage_type in ("database", "postgres"):
+                        await asyncio.to_thread(
+                            _execute_due_revision_scan, fastapi_app, active_settings
+                        )
+                    else:
+                        _execute_due_revision_scan(fastapi_app, active_settings)
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    _logger.exception("Background due-revision scan failed.")
+
+        # Initial startup scan before periodic loop begins.
+        try:
+            _execute_due_revision_scan(fastapi_app, active_settings)
+        except Exception:
+            _logger.exception("Initial startup due-revision scan failed.")
+
+        worker_task = asyncio.create_task(_worker_loop())
+        try:
+            yield
+        finally:
+            worker_task.cancel()
+            await asyncio.gather(worker_task, return_exceptions=True)
 
     app = FastAPI(
         title=active_settings.app_name,
@@ -60,6 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
+        lifespan=lifespan,
     )
 
     app.add_middleware(
@@ -275,6 +346,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": str(exc)},
         )
 
+    @app.exception_handler(DuplicateNotificationError)
+    async def duplicate_notification_handler(
+        request: Request, exc: DuplicateNotificationError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(NotificationError)
+    async def notification_error_handler(
+        request: Request, exc: NotificationError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"detail": str(exc)},
+        )
+
     # Attach settings and application services to app state
     from masar.application.services.tool_registry import ServicesBundle
     from masar.container import (
@@ -286,11 +375,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         build_container,
         build_conversation_service,
         build_document_service,
+        build_notification_repository,
+        build_notification_service,
         build_profile_service,
         build_recommendation_service,
         build_revision_generation_service,
         build_revision_repository,
         build_revision_service,
+        build_revision_session_service,
         build_user_service,
     )
 
@@ -364,18 +456,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         services_bundle=bundle,
         assessment_repository=assessment_repo,
     )
-    app.state.revision_generation_service = build_revision_generation_service(
+    revision_generation_service = build_revision_generation_service(
         settings=active_settings,
         ai_service=ai_service,
         services_bundle=bundle,
         revision_repository=revision_repo,
         assessment_repository=assessment_repo,
     )
+    app.state.revision_generation_service = revision_generation_service
+
+    notification_repo = build_notification_repository(settings=active_settings)
+    notification_service = build_notification_service(
+        settings=active_settings,
+        services_bundle=bundle,
+        notification_repository=notification_repo,
+        revision_repository=revision_repo,
+    )
+    app.state.notification_service = notification_service
+
+    app.state.revision_session_service = build_revision_session_service(
+        settings=active_settings,
+        ai_service=ai_service,
+        services_bundle=bundle,
+        revision_repository=revision_repo,
+        assessment_repository=assessment_repo,
+        revision_service=app.state.revision_service,
+        revision_generation_service=revision_generation_service,
+        assessment_service=app.state.assessment_service,
+        notification_service=notification_service,
+    )
 
     # Include routers
     app.include_router(root_router)
     app.include_router(auth_router)
     app.include_router(assessments_router)
+    app.include_router(revision_router)
+    app.include_router(notifications_router)
     app.include_router(conversations_router)
     app.include_router(documents_router)
     app.include_router(profile_router)
