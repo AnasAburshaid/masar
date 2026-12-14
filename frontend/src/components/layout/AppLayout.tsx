@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { QuickAiWidget } from '@/components/chat/QuickAiWidget';
+import { revisionService } from '@/services/api/revision';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -14,9 +16,26 @@ interface AppLayoutProps {
 
 export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [dueRevisionCount, setDueRevisionCount] = useState<number>(0);
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+
+  useEffect(() => {
+    let active = true;
+    async function loadDueCount() {
+      try {
+        const items = await revisionService.listDue();
+        if (active) setDueRevisionCount(items.length);
+      } catch {
+        // Ignore silent sidebar count failures
+      }
+    }
+    void loadDueCount();
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   const handleLogout = () => {
     logout();
@@ -67,6 +86,21 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       ),
     },
     {
+      label: 'Revision Center',
+      href: '/revision',
+      badge: dueRevisionCount > 0 ? String(dueRevisionCount) : undefined,
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.9}
+            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+          />
+        </svg>
+      ),
+    },
+    {
       label: 'AI Mentor',
       href: '/chat',
       badge: 'AI',
@@ -103,7 +137,9 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
     ? 'Journeys'
     : pathname.startsWith('/assessments') || pathname.includes('/assessment')
       ? 'Assessments'
-      : pathname.startsWith('/chat')
+      : pathname.startsWith('/revision')
+        ? 'Revision Center'
+        : pathname.startsWith('/chat')
         ? 'AI Mentor'
         : pathname.startsWith('/profile')
           ? 'Knowledge Profile'
@@ -140,6 +176,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
             </Link>
 
             <div className="flex items-center gap-1.5">
+              <NotificationBell align="left" />
               <ThemeToggle />
               <button
                 onClick={() => setIsMobileSidebarOpen(false)}
@@ -244,20 +281,23 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
 
         <span className="text-sm font-semibold text-[var(--text-main)]">{mobileTitle}</span>
 
-        <Link
-          href="/chat"
-          aria-label="Open AI Mentor"
-          className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
-        >
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
-            />
-          </svg>
-        </Link>
+        <div className="flex items-center gap-1.5">
+          <NotificationBell align="right" />
+          <Link
+            href="/chat"
+            aria-label="Open AI Mentor"
+            className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+              />
+            </svg>
+          </Link>
+        </div>
       </div>
 
       {/* Main Content Area */}

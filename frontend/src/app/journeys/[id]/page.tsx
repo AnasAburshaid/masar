@@ -843,8 +843,17 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                                 </div>
                               </button>
 
-                              {/* Quick Assess + Notes Toggle + Topic Edit/Delete Controls */}
+                              {/* Quick Assess + Revise + Notes Toggle + Topic Edit/Delete Controls */}
                               <div className="flex items-center gap-1 shrink-0">
+                                {topic.is_completed && (
+                                  <Link
+                                    href={`/revision?targetType=topic&targetId=${topic.id}`}
+                                    title={`Revise topic ${topic.title}`}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-[11px] font-medium text-emerald-800 dark:text-emerald-300 transition-colors"
+                                  >
+                                    <span>Revise</span>
+                                  </Link>
+                                )}
                                 <Link
                                   href={`/topics/${topic.id}/assessment?journeyId=${journey.id}`}
                                   title={`Assess topic ${topic.title}`}

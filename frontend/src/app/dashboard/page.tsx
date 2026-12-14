@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { journeyService } from '@/services/api/journeys';
 import { progressService } from '@/services/api/progress';
 import { recommendationService } from '@/services/api/recommendations';
+import { revisionService } from '@/services/api/revision';
 import { Journey } from '@/types/journey';
 import { JourneyProgress, DashboardStats } from '@/types/progress';
 import { AdaptiveLearningSummary } from '@/types/recommendation';
@@ -29,6 +30,7 @@ function DashboardContent() {
     overallPercentage: 0,
   });
   const [adaptiveSummary, setAdaptiveSummary] = useState<AdaptiveLearningSummary | null>(null);
+  const [dueRevisionCount, setDueRevisionCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -75,8 +77,12 @@ function DashboardContent() {
       setStats(progressService.calculateDashboardStats(progressList));
 
       try {
-        const recSummary = await recommendationService.getRecommendations();
+        const [recSummary, dueList] = await Promise.all([
+          recommendationService.getRecommendations().catch(() => null),
+          revisionService.listDue().catch(() => []),
+        ]);
         setAdaptiveSummary(recSummary);
+        setDueRevisionCount(dueList.length);
       } catch {
         setAdaptiveSummary(null);
       }
@@ -146,6 +152,18 @@ function DashboardContent() {
             </svg>
             <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
           </button>
+
+          <Link
+            href="/revision"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-subtle)] transition-colors"
+          >
+            <span>Revision Center</span>
+            {dueRevisionCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 text-[10px] font-bold">
+                {dueRevisionCount}
+              </span>
+            )}
+          </Link>
 
           <Link
             href="/chat"

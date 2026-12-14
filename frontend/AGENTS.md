@@ -25,6 +25,8 @@ frontend/
 │   │   ├── assessments/
 │   │   │   ├── page.tsx        # Assessments hub (topic picker, saved assessments, recent attempts history)
 │   │   │   └── attempts/[attemptId]/page.tsx # Persistent post-submission score, feedback, explanations, concept breakdown & history
+│   │   ├── revision/
+│   │   │   └── page.tsx        # Revision Center (due queue, flashcards recall deck, short MCQ quiz runner, history; no future dates)
 │   │   ├── topics/[topicId]/assessment/
 │   │   │   └── page.tsx        # Dedicated topic MCQ generation, interactive quiz workspace, retake & attempt links
 │   │   └── chat/page.tsx       # AI Mentor Hub inside fullBleed AppLayout with pinned header/composer & independent scroll
@@ -33,6 +35,8 @@ frontend/
 │   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
+│   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
+│   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList
 │   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget
 │   ├── context/                # Global React context providers
 │   │   ├── AuthContext.tsx     # Session state, JWT token storage, login/logout actions
@@ -51,6 +55,8 @@ frontend/
 │   │   ├── recommendations.ts  # /recommendations (getRecommendations, improveJourney)
 │   │   ├── actions.ts          # /conversations/{id}/proposals (list, get, approve, reject)
 │   │   ├── assessments.ts      # /topics/{id}/assessments & /assessments/{id}/attempts lifecycle
+│   │   ├── notifications.ts    # /notifications, /unread-count, /{id}/read, /read-all
+│   │   ├── revision.ts         # /revision/due, flashcards, quiz, sessions (/start, /rate, /quiz/submit, /complete), & history
 │   │   ├── progress.ts         # /journeys/{id}/progress & dashboard metrics aggregator
 │   │   └── health.ts           # /health and root status
 │   ├── types/                  # TypeScript interfaces (matching backend Pydantic schemas)
@@ -61,9 +67,11 @@ frontend/
 │   │   ├── document.ts
 │   │   ├── health.ts
 │   │   ├── journey.ts
+│   │   ├── notification.ts
 │   │   ├── profile.ts
 │   │   ├── progress.ts
-│   │   └── recommendation.ts
+│   │   ├── recommendation.ts
+│   │   └── revision.ts
 │   └── config/env.ts           # Centralized environment variables (NEXT_PUBLIC_API_URL)
 ├── package.json                # Project dependencies and npm scripts
 ├── tsconfig.json               # TypeScript compiler configuration
