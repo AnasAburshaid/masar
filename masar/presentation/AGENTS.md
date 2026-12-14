@@ -18,6 +18,8 @@ masar/presentation/
 │   │   ├── topics.py           # /topics & status toggles (/complete, /pending)
 │   │   ├── notes.py            # /notes & /topics/{topic_id}/notes
 │   │   ├── assessments.py      # /topics/{topic_id}/assessments/generate, /assessments, & /assessments/{id}/attempts lifecycle
+│   │   ├── revision.py         # /revision/due, flashcards, quiz, sessions (/start, /flashcards/rate, /quiz/submit, /complete), and history
+│   │   ├── notifications.py    # /notifications, /unread-count, /{id}/read, /read-all
 │   │   ├── conversations.py    # /conversations (CRUD, multi-turn /messages, and action proposals /approve & /reject)
 │   │   ├── documents.py        # /documents (/upload, list, detail, delete, /summarize)
 │   │   ├── profile.py          # /profile (GET profile, PUT bio, CRUD /items, /confirm, /extract)
@@ -49,11 +51,11 @@ masar/presentation/
      - `ValidationError` / `InsufficientTopicContextError` (returns `code: "insufficient_topic_context"`) / `InvalidActionParametersError` / `ActionProposalAlreadyResolvedError` / `ActionExecutionError` / `UnknownToolError` / `RecommendationError` ➔ `400 Bad Request` / `422 Unprocessable Entity`
      - `UnauthorizedError` / `AuthenticationError` / `AIAuthenticationError` ➔ `401 Unauthorized`
      - `ForbiddenError` / `AccessDeniedError` / `ActionProposalAccessDeniedError` ➔ `403 Forbidden`
-     - `ConflictError` / `UserAlreadyExistsError` / `DuplicateRevisionScheduleError` ➔ `409 Conflict`
+     - `ConflictError` / `UserAlreadyExistsError` / `DuplicateRevisionScheduleError` / `DuplicateNotificationError` ➔ `409 Conflict`
      - `AIRateLimitError` ➔ `429 Too Many Requests`
      - `AITimeoutError` ➔ `504 Gateway Timeout`
      - `AIProviderError` ➔ `502 Bad Gateway`
-     - `AIConfigurationError` / `AIError` / `ActionError` / `AssessmentError` / `RevisionError` / `StorageError` ➔ `500 Internal Server Error` (`AssessmentError` & `RevisionError` fallback ➔ `400 Bad Request`)
+     - `AIConfigurationError` / `AIError` / `ActionError` / `AssessmentError` / `RevisionError` / `NotificationError` / `StorageError` ➔ `500 Internal Server Error` (`AssessmentError`, `RevisionError`, & `NotificationError` fallback ➔ `400 Bad Request`)
 4. **Security & Authentication Enforcement:**
    - Protected routes must depend on `Annotated[User, Depends(get_current_user)]`.
    - The `current_user.id` is explicitly passed to Application Services to guarantee data ownership isolation.
@@ -66,6 +68,8 @@ masar/presentation/
 
 - **FastAPI Dependency Injection (Inversion of Control):**
   - `dependencies.py` dynamically wires repositories and services for each incoming HTTP request, ensuring thread-safe database sessions and proper resource cleanup.
+- **Background Due-Revision Worker:**
+  - `app.py` configures FastAPI `lifespan` to run an automated due-revision scanner on startup and periodically every `revision_check_interval_seconds` (creating deduplicated in-app notifications without leaking future dates).
 - **RESTful Resource Modeling:**
   - Resource URLs follow clear REST conventions with hierarchical sub-resources (e.g., `GET /journeys/{journey_id}/sections`, `POST /topics/{id}/complete`).
 - **Standardized Response Envelopes:**

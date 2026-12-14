@@ -10,6 +10,7 @@ from masar.application.interfaces.repositories import (
     DocumentRepository,
     JourneyRepository,
     NoteRepository,
+    NotificationRepository,
     ProfileRepository,
     RevisionRepository,
     SectionRepository,
@@ -25,11 +26,13 @@ from masar.application.services import (
     DocumentService,
     JourneyService,
     NoteService,
+    NotificationService,
     ProfileService,
     ProgressService,
     RecommendationService,
     RevisionGenerationService,
     RevisionService,
+    RevisionSessionService,
     SectionService,
     ServicesBundle,
     ToolRegistry,
@@ -903,6 +906,192 @@ def build_revision_generation_service(
         section_service=bundle.section_service,
         topic_service=bundle.topic_service,
         note_service=bundle.note_service,
+    )
+
+
+def build_notification_repository(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+) -> NotificationRepository:
+    """Instantiate the configured NotificationRepository adapter."""
+    active_settings = settings or get_settings()
+    resolved_storage = (
+        storage_type if storage_type is not None else active_settings.storage_type
+    )
+
+    if resolved_storage in ("database", "postgres"):
+        from masar.infrastructure.database.session import (
+            Base,
+            get_engine,
+            get_session_factory,
+        )
+        from masar.infrastructure.repositories.database.notification_repository import (
+            SqlNotificationRepository,
+        )
+
+        resolved_db_url = (
+            database_url if database_url is not None else active_settings.database_url
+        )
+        engine = get_engine(resolved_db_url)
+        Base.metadata.create_all(bind=engine)
+        session_factory = get_session_factory(resolved_db_url)
+        return SqlNotificationRepository(session_factory())
+    if resolved_storage == "json":
+        from masar.infrastructure.repositories.json.notification_repository import (
+            JsonNotificationRepository,
+        )
+
+        resolved_data_file = (
+            data_file if data_file is not None else active_settings.data_file
+        )
+        return JsonNotificationRepository(JsonStorage(resolved_data_file))
+    if resolved_storage == "in_memory":
+        from masar.infrastructure.repositories.in_memory.notification_repository import (
+            InMemoryNotificationRepository,
+        )
+
+        return InMemoryNotificationRepository()
+
+    raise ValueError(f"Unknown storage type: {resolved_storage}")
+
+
+def build_notification_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    services_bundle: ServicesBundle | None = None,
+    notification_repository: NotificationRepository | None = None,
+    revision_repository: RevisionRepository | None = None,
+) -> NotificationService:
+    """Instantiate and wire up NotificationService."""
+    active_settings = settings or get_settings()
+    notif_repo = notification_repository or build_notification_repository(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+    )
+    rev_repo = revision_repository
+    if (
+        rev_repo is None
+        and services_bundle is not None
+        and services_bundle.topic_service._revision_service is not None
+    ):
+        rev_repo = services_bundle.topic_service._revision_service._revision_repo
+
+    bundle: ServicesBundle
+    if services_bundle is not None:
+        bundle = services_bundle
+    else:
+        services_tuple = build_container(
+            storage_type=storage_type,
+            data_file=data_file,
+            database_url=database_url,
+            settings=active_settings,
+            revision_repository=rev_repo,
+        )
+        bundle = ServicesBundle(
+            journey_service=services_tuple[0],
+            section_service=services_tuple[1],
+            topic_service=services_tuple[2],
+            note_service=services_tuple[3],
+            progress_service=services_tuple[4],
+        )
+    if rev_repo is None:
+        assert bundle.topic_service._revision_service is not None
+        rev_repo = bundle.topic_service._revision_service._revision_repo
+
+    return NotificationService(
+        notification_repository=notif_repo,
+        revision_repository=rev_repo,
+        topic_repository=bundle.topic_service._topic_repository,
+        section_repository=bundle.section_service._section_repository,
+        journey_repository=bundle.journey_service._repository,
+    )
+
+
+def build_revision_session_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    ai_service: AIService | None = None,
+    services_bundle: ServicesBundle | None = None,
+    revision_repository: RevisionRepository | None = None,
+    assessment_repository: AssessmentRepository | None = None,
+    revision_service: RevisionService | None = None,
+    revision_generation_service: RevisionGenerationService | None = None,
+    assessment_service: AssessmentService | None = None,
+    notification_service: NotificationService | None = None,
+) -> RevisionSessionService:
+    """Instantiate and wire up RevisionSessionService."""
+    active_settings = settings or get_settings()
+    rev_service = revision_service or build_revision_service(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+        services_bundle=services_bundle,
+        revision_repository=revision_repository,
+        assessment_repository=assessment_repository,
+    )
+    rev_repo = revision_repository or rev_service._revision_repo
+    assess_repo = assessment_repository or build_assessment_repository(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+    )
+
+    bundle: ServicesBundle
+    if services_bundle is not None:
+        bundle = services_bundle
+    else:
+        services_tuple = build_container(
+            storage_type=storage_type,
+            data_file=data_file,
+            database_url=database_url,
+            settings=active_settings,
+            revision_repository=rev_repo,
+            assessment_repository=assess_repo,
+        )
+        bundle = ServicesBundle(
+            journey_service=services_tuple[0],
+            section_service=services_tuple[1],
+            topic_service=services_tuple[2],
+            note_service=services_tuple[3],
+            progress_service=services_tuple[4],
+        )
+
+    rev_gen = revision_generation_service or build_revision_generation_service(
+        settings=active_settings,
+        ai_service=ai_service,
+        services_bundle=bundle,
+        revision_repository=rev_repo,
+        assessment_repository=assess_repo,
+    )
+    assess_svc = assessment_service or build_assessment_service(
+        settings=active_settings,
+        services_bundle=bundle,
+        assessment_repository=assess_repo,
+    )
+    notif_svc = notification_service or build_notification_service(
+        settings=active_settings,
+        services_bundle=bundle,
+        revision_repository=rev_repo,
+    )
+    return RevisionSessionService(
+        revision_repository=rev_repo,
+        revision_service=rev_service,
+        revision_generation_service=rev_gen,
+        assessment_service=assess_svc,
+        topic_repository=bundle.topic_service._topic_repository,
+        section_repository=bundle.section_service._section_repository,
+        journey_repository=bundle.journey_service._repository,
+        notification_service=notif_svc,
     )
 
 

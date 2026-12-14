@@ -90,6 +90,23 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("MASAR_AI_MAX_TOKENS", "AI_MAX_TOKENS"),
         description="Maximum tokens to generate",
     )
+    revision_check_interval_seconds: float = Field(
+        default=60.0,
+        ge=0.05,
+        validation_alias=AliasChoices(
+            "MASAR_REVISION_CHECK_INTERVAL_SECONDS",
+            "REVISION_CHECK_INTERVAL_SECONDS",
+        ),
+        description="Polling interval (seconds) for the background due-revision worker",
+    )
+    enable_background_revision_worker: Optional[bool] = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "MASAR_ENABLE_BACKGROUND_REVISION_WORKER",
+            "ENABLE_BACKGROUND_REVISION_WORKER",
+        ),
+        description="Explicitly enable/disable background due-revision worker (defaults True outside testing)",
+    )
 
     model_config = SettingsConfigDict(
         env_prefix="MASAR_",

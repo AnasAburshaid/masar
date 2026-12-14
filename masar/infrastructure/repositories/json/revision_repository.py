@@ -8,13 +8,16 @@ from masar.application.interfaces.repositories.revision_repository import Revisi
 from masar.domain.exceptions.revision import (
     DuplicateRevisionScheduleError,
     RevisionScheduleNotFoundError,
+    RevisionSessionNotFoundError,
 )
 from masar.domain.models.revision import Flashcard, ReviewRecord, RevisionSchedule
+from masar.domain.models.revision_session import RevisionSession
 from masar.infrastructure.storage.json_storage import JsonStorage
 
 SCHEDULES_KEY = "revision_schedules"
 RECORDS_KEY = "review_records"
 FLASHCARDS_KEY = "flashcards"
+SESSIONS_KEY = "revision_sessions"
 
 
 def _dt(raw: Any) -> datetime:
@@ -203,6 +206,18 @@ class JsonRevisionRepository(RevisionRepository):
         reference = as_of or datetime.now(timezone.utc)
         return [s for s in self.list_schedules_by_user(user_id) if s.is_due(reference)]
 
+    def list_all_due_schedules(
+        self, as_of: datetime | None = None
+    ) -> list[RevisionSchedule]:
+        reference = as_of or datetime.now(timezone.utc)
+        items = [
+            self._schedule_from_dict(i)
+            for i in self._storage.load().get(SCHEDULES_KEY, [])
+        ]
+        due = [s for s in items if s.is_due(reference)]
+        due.sort(key=lambda s: (s.next_review_at, s.id or 0))
+        return due
+
     def update_schedule(self, schedule: RevisionSchedule) -> RevisionSchedule:
         data = self._storage.load()
         items = data.get(SCHEDULES_KEY, [])
@@ -229,6 +244,9 @@ class JsonRevisionRepository(RevisionRepository):
         ]
         data[FLASHCARDS_KEY] = [
             f for f in data.get(FLASHCARDS_KEY, []) if f.get("schedule_id") != schedule_id
+        ]
+        data[SESSIONS_KEY] = [
+            s for s in data.get(SESSIONS_KEY, []) if s.get("schedule_id") != schedule_id
         ]
         self._storage.save(data)
         return True
@@ -312,3 +330,92 @@ class JsonRevisionRepository(RevisionRepository):
         data[FLASHCARDS_KEY] = remaining
         self._storage.save(data)
         return True
+
+    @staticmethod
+    def _session_to_dict(s: RevisionSession) -> dict[str, Any]:
+        return {
+            "id": s.id,
+            "schedule_id": s.schedule_id,
+            "user_id": s.user_id,
+            "status": s.status,
+            "flashcard_ratings": {str(k): v for k, v in s.flashcard_ratings.items()},
+            "assessment_attempt_id": s.assessment_attempt_id,
+            "final_outcome": s.final_outcome,
+            "score_percentage": s.score_percentage,
+            "started_at": s.started_at.isoformat(),
+            "completed_at": s.completed_at.isoformat() if s.completed_at else None,
+        }
+
+    @staticmethod
+    def _session_from_dict(item: dict[str, Any]) -> RevisionSession:
+        raw_ratings = item.get("flashcard_ratings", {}) or {}
+        ratings = {int(k): str(v) for k, v in raw_ratings.items()}
+        attempt_id = item.get("assessment_attempt_id")
+        score = item.get("score_percentage")
+        return RevisionSession(
+            id=int(item["id"]),
+            schedule_id=int(item["schedule_id"]),
+            user_id=int(item["user_id"]),
+            status=str(item.get("status", "in_progress")),
+            flashcard_ratings=ratings,
+            assessment_attempt_id=int(attempt_id) if attempt_id is not None else None,
+            final_outcome=str(item["final_outcome"]) if item.get("final_outcome") else None,
+            score_percentage=float(score) if score is not None else None,
+            started_at=_dt(item.get("started_at")),
+            completed_at=_dt_or_none(item.get("completed_at")),
+        )
+
+    def add_session(self, session: RevisionSession) -> RevisionSession:
+        data = self._storage.load()
+        self._require_schedule(data, session.schedule_id)
+        items = data.get(SESSIONS_KEY, [])
+        session.id = max((int(i["id"]) for i in items), default=0) + 1
+        items.append(self._session_to_dict(session))
+        data[SESSIONS_KEY] = items
+        self._storage.save(data)
+        return session
+
+    def get_session_by_id(self, session_id: int) -> RevisionSession | None:
+        for item in self._storage.load().get(SESSIONS_KEY, []):
+            if item.get("id") == session_id:
+                return self._session_from_dict(item)
+        return None
+
+    def get_active_session_for_schedule(
+        self, schedule_id: int, user_id: int
+    ) -> RevisionSession | None:
+        matches = [
+            self._session_from_dict(i)
+            for i in self._storage.load().get(SESSIONS_KEY, [])
+            if i.get("schedule_id") == schedule_id
+            and i.get("user_id") == user_id
+            and i.get("status") == "in_progress"
+        ]
+        if not matches:
+            return None
+        matches.sort(key=lambda s: (s.started_at, s.id or 0), reverse=True)
+        return matches[0]
+
+    def update_session(self, session: RevisionSession) -> RevisionSession:
+        data = self._storage.load()
+        items = data.get(SESSIONS_KEY, [])
+        for idx, item in enumerate(items):
+            if item.get("id") == session.id:
+                items[idx] = self._session_to_dict(session)
+                data[SESSIONS_KEY] = items
+                self._storage.save(data)
+                return session
+        raise RevisionSessionNotFoundError(
+            f"Revision session with ID {session.id} was not found."
+        )
+
+    def list_sessions_by_schedule(
+        self, schedule_id: int, user_id: int
+    ) -> list[RevisionSession]:
+        items = [
+            self._session_from_dict(i)
+            for i in self._storage.load().get(SESSIONS_KEY, [])
+            if i.get("schedule_id") == schedule_id and i.get("user_id") == user_id
+        ]
+        items.sort(key=lambda s: (s.started_at, s.id or 0), reverse=True)
+        return items

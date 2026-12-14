@@ -309,9 +309,22 @@ class TestRevisionRepositories(unittest.TestCase):
             engine = create_engine(f"sqlite:///{db_path}")
             try:
                 tables = set(inspect(engine).get_table_names())
-                self.assertTrue({"revision_schedules", "review_records", "flashcards"} <= tables)
+                self.assertTrue(
+                    {
+                        "revision_schedules",
+                        "review_records",
+                        "flashcards",
+                        "revision_sessions",
+                        "notifications",
+                    }
+                    <= tables
+                )
                 cols_007 = {col["name"] for col in inspect(engine).get_columns("revision_schedules")}
                 self.assertIn("revision_assessment_id", cols_007)
+                command.downgrade(cfg, "007")
+                tables_007 = set(inspect(engine).get_table_names())
+                self.assertNotIn("revision_sessions", tables_007)
+                self.assertNotIn("notifications", tables_007)
                 command.downgrade(cfg, "006")
                 cols_006 = {col["name"] for col in inspect(engine).get_columns("revision_schedules")}
                 self.assertNotIn("revision_assessment_id", cols_006)

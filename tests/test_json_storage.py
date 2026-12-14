@@ -42,6 +42,8 @@ class TestJsonStorage(unittest.TestCase):
                 "revision_schedules": [],
                 "review_records": [],
                 "flashcards": [],
+                "revision_sessions": [],
+                "notifications": [],
             },
         )
         self.assertFalse(self.file_path.exists())
@@ -65,6 +67,8 @@ class TestJsonStorage(unittest.TestCase):
             "revision_schedules": [],
             "review_records": [],
             "flashcards": [],
+            "revision_sessions": [],
+            "notifications": [],
         }
         self.storage.save(sample_data)
         self.assertTrue(self.file_path.exists())
