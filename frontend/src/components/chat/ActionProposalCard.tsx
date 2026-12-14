@@ -332,8 +332,10 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
       {/* Header Bar */}
       <div className="px-5 py-4 bg-gradient-to-r from-slate-50 to-slate-100/60 dark:from-slate-900/90 dark:to-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 truncate">
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm font-bold shadow-xs">
-            ⚡
+          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
           </div>
           <div className="truncate">
             <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
@@ -350,7 +352,9 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
       {/* Destructive Warning Callout */}
       {proposal.has_destructive_actions && (
         <div className="px-5 py-2.5 bg-amber-500/10 border-b border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2.5">
-          <span className="text-base">⚠️</span>
+          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
           <span>
             <strong>Warning:</strong> This proposal includes destructive operations (e.g. deletion of existing roadmaps or topics). Please review carefully before approving.
           </span>
@@ -383,17 +387,17 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
               {/* Metrics Pill Bar */}
               <div className="flex flex-wrap items-center gap-3 mt-3 pt-3 border-t border-emerald-200/40 dark:border-emerald-800/40 text-[11px] text-slate-600 dark:text-slate-300">
                 <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                  📑 {journeyPlan.sections.length} Section{journeyPlan.sections.length !== 1 ? 's' : ''}
+                  {journeyPlan.sections.length} Section{journeyPlan.sections.length !== 1 ? 's' : ''}
                 </span>
                 <span>•</span>
                 <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                  📌 {journeyPlan.totalTopics} Topic{journeyPlan.totalTopics !== 1 ? 's' : ''}
+                  {journeyPlan.totalTopics} Topic{journeyPlan.totalTopics !== 1 ? 's' : ''}
                 </span>
                 {journeyPlan.totalNotes > 0 && (
                   <>
                     <span>•</span>
                     <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                      📝 {journeyPlan.totalNotes} Exercise/Note{journeyPlan.totalNotes !== 1 ? 's' : ''}
+                      {journeyPlan.totalNotes} Exercise/Note{journeyPlan.totalNotes !== 1 ? 's' : ''}
                     </span>
                   </>
                 )}

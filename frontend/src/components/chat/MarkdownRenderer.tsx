@@ -39,9 +39,14 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
           title="Copy to clipboard"
         >
           {copied ? (
-            <span className="text-emerald-400 font-semibold">✓ Copied</span>
+            <span className="text-emerald-400 font-semibold">Copied</span>
           ) : (
-            <span>📋 Copy</span>
+            <span className="inline-flex items-center gap-1">
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              Copy
+            </span>
           )}
         </button>
       </div>
