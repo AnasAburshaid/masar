@@ -47,7 +47,7 @@ masar/application/
 │   ├── profile.py              # ProfileItemSchema, LearningProfileResponseSchema, ProfileExtractionResponseSchema, ProfileBioUpdateSchema
 │   ├── recommendation.py       # RecommendationSchema, KnowledgeGapSchema, AdaptiveLearningSummarySchema
 │   ├── assessment.py           # Assessment generation, public quiz (no answer leakage), attempt submit & result DTOs
-│   ├── revision.py             # User-facing revision DTOs (intentionally omit future review dates)
+│   ├── revision.py             # User-facing revision & flashcard/quiz generation DTOs (no future review dates)
 │   └── __init__.py
 ├── services/                   # Application Use Cases & Workflows
 │   ├── journey_service.py      # CRUD, filtering, and ownership verification for journeys
@@ -66,6 +66,7 @@ masar/application/
 │   ├── recommendation_service.py # Adaptive learning next-steps, knowledge gaps detection, journey improvement
 │   ├── assessment_generation_service.py # AI-powered topic MCQ generation prioritizing Topic Title/Notes, conflict/insufficient-context detection & strict JSON validation
 │   ├── assessment_service.py   # Assessment retrieval, attempt start/submit lifecycle, server-side scoring, and history
+│   ├── revision_generation_service.py # AI-powered flashcard and short revision MCQ quiz generation, target-first validation, persistence & reuse
 │   ├── revision_service.py     # Adaptive spaced-repetition orchestration, lifecycle eligibility sync, review recording, and due queries
 │   └── __init__.py
 ├── __init__.py                 # Top-level application re-exports

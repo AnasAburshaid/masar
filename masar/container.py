@@ -28,6 +28,7 @@ from masar.application.services import (
     ProfileService,
     ProgressService,
     RecommendationService,
+    RevisionGenerationService,
     RevisionService,
     SectionService,
     ServicesBundle,
@@ -837,6 +838,72 @@ def build_revision_service(
     )
     assert services_tuple[2]._revision_service is not None
     return services_tuple[2]._revision_service
+
+
+def build_revision_generation_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    ai_service: AIService | None = None,
+    services_bundle: ServicesBundle | None = None,
+    revision_repository: RevisionRepository | None = None,
+    assessment_repository: AssessmentRepository | None = None,
+) -> RevisionGenerationService:
+    """Instantiate and wire up RevisionGenerationService."""
+    active_settings = settings or get_settings()
+    resolved_ai = ai_service or build_ai_service(settings=active_settings)
+    rev_repo = revision_repository
+    if (
+        rev_repo is None
+        and services_bundle is not None
+        and services_bundle.topic_service._revision_service is not None
+    ):
+        rev_repo = services_bundle.topic_service._revision_service._revision_repo
+    if rev_repo is None:
+        rev_repo = build_revision_repository(
+            storage_type=storage_type,
+            data_file=data_file,
+            database_url=database_url,
+            settings=active_settings,
+        )
+
+    assess_repo = assessment_repository or build_assessment_repository(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+    )
+
+    bundle: ServicesBundle
+    if services_bundle is not None:
+        bundle = services_bundle
+    else:
+        services_tuple = build_container(
+            storage_type=storage_type,
+            data_file=data_file,
+            database_url=database_url,
+            settings=active_settings,
+            revision_repository=rev_repo,
+            assessment_repository=assess_repo,
+        )
+        bundle = ServicesBundle(
+            journey_service=services_tuple[0],
+            section_service=services_tuple[1],
+            topic_service=services_tuple[2],
+            note_service=services_tuple[3],
+            progress_service=services_tuple[4],
+        )
+
+    return RevisionGenerationService(
+        ai_service=resolved_ai,
+        revision_repository=rev_repo,
+        assessment_repository=assess_repo,
+        journey_service=bundle.journey_service,
+        section_service=bundle.section_service,
+        topic_service=bundle.topic_service,
+        note_service=bundle.note_service,
+    )
 
 
 def build_assessment_service(

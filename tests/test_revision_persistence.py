@@ -224,8 +224,23 @@ class TestRevisionRepositories(unittest.TestCase):
         cards = repo.list_flashcards(sched_a.id, user_a)
         self.assertEqual([c.topic_id for c in cards], [topic_id])
         self.assertEqual(repo.list_flashcards(sched_a.id, user_b), [])
-        self.assertFalse(repo.delete_flashcard(card.id, user_b))
-        self.assertTrue(repo.delete_flashcard(card.id, user_a))
+        replaced = repo.replace_flashcards(
+            sched_a.id,
+            user_a,
+            [
+                Flashcard(
+                    schedule_id=sched_a.id,
+                    user_id=user_a,
+                    topic_id=topic_id,
+                    front="Replaced front",
+                    back="Replaced back",
+                )
+            ],
+        )
+        self.assertEqual([c.front for c in replaced], ["Replaced front"])
+        self.assertEqual(len(repo.list_flashcards(sched_a.id, user_a)), 1)
+        self.assertFalse(repo.delete_flashcard(replaced[0].id or 0, user_b))
+        self.assertTrue(repo.delete_flashcard(replaced[0].id or 0, user_a))
         self.assertEqual(repo.list_flashcards(sched_a.id, user_a), [])
 
         # Deleting A's schedule cascades A's data only.
@@ -295,6 +310,11 @@ class TestRevisionRepositories(unittest.TestCase):
             try:
                 tables = set(inspect(engine).get_table_names())
                 self.assertTrue({"revision_schedules", "review_records", "flashcards"} <= tables)
+                cols_007 = {col["name"] for col in inspect(engine).get_columns("revision_schedules")}
+                self.assertIn("revision_assessment_id", cols_007)
+                command.downgrade(cfg, "006")
+                cols_006 = {col["name"] for col in inspect(engine).get_columns("revision_schedules")}
+                self.assertNotIn("revision_assessment_id", cols_006)
                 command.downgrade(cfg, "005")
                 tables_after = set(inspect(engine).get_table_names())
                 self.assertFalse(

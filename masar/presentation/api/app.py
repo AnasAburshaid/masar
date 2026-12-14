@@ -288,6 +288,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         build_document_service,
         build_profile_service,
         build_recommendation_service,
+        build_revision_generation_service,
         build_revision_repository,
         build_revision_service,
         build_user_service,
@@ -361,6 +362,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.revision_service = build_revision_service(
         settings=active_settings,
         services_bundle=bundle,
+        assessment_repository=assessment_repo,
+    )
+    app.state.revision_generation_service = build_revision_generation_service(
+        settings=active_settings,
+        ai_service=ai_service,
+        services_bundle=bundle,
+        revision_repository=revision_repo,
         assessment_repository=assessment_repo,
     )
 

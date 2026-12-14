@@ -129,6 +129,27 @@ class InMemoryRevisionRepository(RevisionRepository):
         self._flashcards[stored.id] = stored
         return replace(stored)
 
+    def replace_flashcards(
+        self, schedule_id: int, user_id: int, flashcards: list[Flashcard]
+    ) -> list[Flashcard]:
+        if schedule_id not in self._schedules:
+            raise RevisionScheduleNotFoundError(
+                f"Revision schedule with ID {schedule_id} was not found."
+            )
+        self._flashcards = {
+            k: v
+            for k, v in self._flashcards.items()
+            if not (v.schedule_id == schedule_id and v.user_id == user_id)
+        }
+        saved: list[Flashcard] = []
+        for card in flashcards:
+            stored = replace(card, schedule_id=schedule_id, user_id=user_id)
+            stored.id = self._next_flashcard_id
+            self._next_flashcard_id += 1
+            self._flashcards[stored.id] = stored
+            saved.append(replace(stored))
+        return saved
+
     def list_flashcards(self, schedule_id: int, user_id: int) -> list[Flashcard]:
         items = [
             replace(f)
