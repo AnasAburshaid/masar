@@ -56,6 +56,7 @@ class JsonRevisionRepository(RevisionRepository):
             "repetitions": s.repetitions,
             "lapses": s.lapses,
             "last_reviewed_at": s.last_reviewed_at.isoformat() if s.last_reviewed_at else None,
+            "revision_assessment_id": s.revision_assessment_id,
             "created_at": s.created_at.isoformat(),
             "updated_at": s.updated_at.isoformat(),
         }
@@ -75,6 +76,11 @@ class JsonRevisionRepository(RevisionRepository):
             repetitions=int(item.get("repetitions", 0)),
             lapses=int(item.get("lapses", 0)),
             last_reviewed_at=_dt_or_none(item.get("last_reviewed_at")),
+            revision_assessment_id=(
+                int(item["revision_assessment_id"])
+                if item.get("revision_assessment_id") is not None
+                else None
+            ),
             created_at=_dt(item.get("created_at")),
             updated_at=_dt(item.get("updated_at")),
         )
@@ -261,6 +267,30 @@ class JsonRevisionRepository(RevisionRepository):
         data[FLASHCARDS_KEY] = items
         self._storage.save(data)
         return flashcard
+
+    def replace_flashcards(
+        self, schedule_id: int, user_id: int, flashcards: list[Flashcard]
+    ) -> list[Flashcard]:
+        data = self._storage.load()
+        self._require_schedule(data, schedule_id)
+        items = data.get(FLASHCARDS_KEY, [])
+        next_id = max((int(i["id"]) for i in items), default=0) + 1
+        remaining = [
+            i
+            for i in items
+            if not (i.get("schedule_id") == schedule_id and i.get("user_id") == user_id)
+        ]
+        saved: list[Flashcard] = []
+        for card in flashcards:
+            card.schedule_id = schedule_id
+            card.user_id = user_id
+            card.id = next_id
+            next_id += 1
+            remaining.append(self._flashcard_to_dict(card))
+            saved.append(card)
+        data[FLASHCARDS_KEY] = remaining
+        self._storage.save(data)
+        return saved
 
     def list_flashcards(self, schedule_id: int, user_id: int) -> list[Flashcard]:
         items = [

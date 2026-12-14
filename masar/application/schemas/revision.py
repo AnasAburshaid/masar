@@ -10,7 +10,99 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from masar.domain.models.revision import ReviewRecord, RevisionSchedule
+from masar.domain.models.revision import Flashcard, ReviewRecord, RevisionSchedule
+
+
+class FlashcardGenerationRequestSchema(BaseModel):
+    """Validated parameters for generating revision flashcards."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    flashcard_count: int = Field(default=5, ge=1, le=15)
+    regenerate: bool = Field(default=False)
+
+    @field_validator("flashcard_count", mode="before")
+    @classmethod
+    def _reject_bool_flashcard_count(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("flashcard_count must be an integer, not a boolean.")
+        return value
+
+
+class GeneratedFlashcardItemSchema(BaseModel):
+    """Strict structured output schema for a single AI-generated flashcard."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    front: str = Field(..., min_length=1, max_length=Flashcard.MAX_FRONT_LENGTH)
+    back: str = Field(..., min_length=1, max_length=Flashcard.MAX_BACK_LENGTH)
+    topic_id: int | None = Field(default=None, gt=0)
+
+    @field_validator("topic_id", mode="before")
+    @classmethod
+    def _reject_bool_topic_id(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("topic_id must be an integer, not a boolean.")
+        return value
+
+
+class GeneratedFlashcardsSchema(BaseModel):
+    """Strict structured output schema for a generated flashcard set."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    status: Literal["ok"] = "ok"
+    flashcards: list[GeneratedFlashcardItemSchema] = Field(..., min_length=1, max_length=15)
+
+    @field_validator("flashcards")
+    @classmethod
+    def _validate_distinct_fronts(
+        cls, value: list[GeneratedFlashcardItemSchema]
+    ) -> list[GeneratedFlashcardItemSchema]:
+        seen: set[str] = set()
+        for card in value:
+            key = card.front.strip().lower()
+            if key in seen:
+                raise ValueError("Generated flashcards must have distinct prompts on the front.")
+            seen.add(key)
+        return value
+
+
+class FlashcardResponseSchema(BaseModel):
+    """User-facing flashcard response DTO (without exposing future review dates)."""
+
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+    id: int
+    schedule_id: int
+    topic_id: int | None = None
+    front: str
+    back: str
+    created_at: datetime
+
+
+class RevisionQuizGenerationRequestSchema(BaseModel):
+    """Validated parameters for generating a short MCQ revision quiz."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    question_count: int = Field(default=3, ge=1, le=10)
+    difficulty: Literal["easy", "medium", "hard"] = Field(default="medium")
+    regenerate: bool = Field(default=False)
+
+    @field_validator("question_count", mode="before")
+    @classmethod
+    def _reject_bool_question_count(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("question_count must be an integer, not a boolean.")
+        return value
+
+    @field_validator("difficulty", mode="before")
+    @classmethod
+    def _normalize_difficulty(cls, value: Any) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("difficulty must be one of 'easy', 'medium', or 'hard'.")
+        return value.strip().lower()
 
 
 class ReviewSubmissionSchema(BaseModel):

@@ -480,6 +480,9 @@ class RevisionScheduleModel(Base):
     last_reviewed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    revision_assessment_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("assessments.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )

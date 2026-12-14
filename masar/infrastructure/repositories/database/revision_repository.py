@@ -48,6 +48,7 @@ class SqlRevisionRepository(RevisionRepository):
             repetitions=model.repetitions,
             lapses=model.lapses,
             last_reviewed_at=model.last_reviewed_at,
+            revision_assessment_id=model.revision_assessment_id,
             created_at=model.created_at,
             updated_at=model.updated_at,
         )
@@ -66,6 +67,7 @@ class SqlRevisionRepository(RevisionRepository):
         model.repetitions = s.repetitions
         model.lapses = s.lapses
         model.last_reviewed_at = s.last_reviewed_at
+        model.revision_assessment_id = s.revision_assessment_id
 
     @staticmethod
     def _to_record(model: ReviewRecordModel) -> ReviewRecord:
@@ -249,6 +251,33 @@ class SqlRevisionRepository(RevisionRepository):
         self._session.commit()
         self._session.refresh(model)
         return self._to_flashcard(model)
+
+    def replace_flashcards(
+        self, schedule_id: int, user_id: int, flashcards: list[Flashcard]
+    ) -> list[Flashcard]:
+        self._require_schedule(schedule_id)
+        self._session.execute(
+            delete(FlashcardModel).where(
+                FlashcardModel.schedule_id == schedule_id,
+                FlashcardModel.user_id == user_id,
+            )
+        )
+        models: list[FlashcardModel] = []
+        for card in flashcards:
+            model = FlashcardModel(
+                schedule_id=schedule_id,
+                user_id=user_id,
+                topic_id=card.topic_id,
+                front=card.front,
+                back=card.back,
+                created_at=card.created_at,
+            )
+            self._session.add(model)
+            models.append(model)
+        self._session.commit()
+        for model in models:
+            self._session.refresh(model)
+        return [self._to_flashcard(m) for m in models]
 
     def list_flashcards(self, schedule_id: int, user_id: int) -> list[Flashcard]:
         stmt = (

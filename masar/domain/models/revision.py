@@ -42,6 +42,7 @@ class RevisionSchedule:
     repetitions: int = 0
     lapses: int = 0
     last_reviewed_at: datetime | None = None
+    revision_assessment_id: int | None = None
     id: int | None = None
     created_at: datetime = field(default_factory=_utcnow)
     updated_at: datetime = field(default_factory=_utcnow)
@@ -90,6 +91,8 @@ class RevisionSchedule:
             )
         if self.repetitions < 0 or self.lapses < 0:
             raise InvalidRevisionDataError("Revision repetitions and lapses cannot be negative.")
+        if self.revision_assessment_id is not None and self.revision_assessment_id <= 0:
+            raise InvalidIdError("Assessment ID must be a positive integer.")
 
         self.next_review_at = _ensure_aware(self.next_review_at)
         if self.last_reviewed_at is not None:

@@ -64,6 +64,12 @@ class RevisionRepository(ABC):
         """Persist a generated flashcard attached to a schedule."""
 
     @abstractmethod
+    def replace_flashcards(
+        self, schedule_id: int, user_id: int, flashcards: list[Flashcard]
+    ) -> list[Flashcard]:
+        """Replace all existing flashcards for a schedule/user atomically."""
+
+    @abstractmethod
     def list_flashcards(self, schedule_id: int, user_id: int) -> list[Flashcard]:
         """List a user's flashcards for a schedule, oldest first."""
 
