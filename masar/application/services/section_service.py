@@ -3,7 +3,13 @@
 from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
+from masar.application.interfaces.repositories.learning_objective_repository import (
+    LearningObjectiveRepository,
+)
 from masar.application.interfaces.repositories.note_repository import NoteRepository
+from masar.application.interfaces.repositories.project_requirement_repository import (
+    ProjectRequirementRepository,
+)
 from masar.application.interfaces.repositories.revision_repository import (
     RevisionRepository,
 )
@@ -29,12 +35,16 @@ class SectionService:
         topic_repository: TopicRepository | None = None,
         note_repository: NoteRepository | None = None,
         revision_repository: RevisionRepository | None = None,
+        learning_objective_repository: LearningObjectiveRepository | None = None,
+        project_requirement_repository: ProjectRequirementRepository | None = None,
     ) -> None:
         self._section_repository = section_repository
         self._journey_repository = journey_repository
         self._topic_repository = topic_repository
         self._note_repository = note_repository
         self._revision_repository = revision_repository
+        self._objective_repository = learning_objective_repository
+        self._requirement_repository = project_requirement_repository
 
     def _verify_journey_ownership(self, journey_id: int, user_id: int | None) -> None:
         if self._journey_repository:
@@ -141,9 +151,13 @@ class SectionService:
         if self._topic_repository:
             topics = self._topic_repository.get_by_section_id(section_id)
             topic_ids = [t.id for t in topics if t.id is not None]
-            if self._note_repository:
-                for tid in topic_ids:
+            for tid in topic_ids:
+                if self._note_repository:
                     self._note_repository.delete_by_topic_id(tid)
+                if self._objective_repository:
+                    self._objective_repository.delete_by_topic_id(tid)
+                if self._requirement_repository:
+                    self._requirement_repository.delete_by_topic_id(tid)
             self._topic_repository.delete_by_section_id(section_id)
 
         if self._revision_repository and owner_id is not None:

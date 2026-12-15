@@ -15,9 +15,15 @@ from masar.application.interfaces.repositories.document_repository import (
 from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
+from masar.application.interfaces.repositories.learning_objective_repository import (
+    LearningObjectiveRepository,
+)
 from masar.application.interfaces.repositories.note_repository import NoteRepository
 from masar.application.interfaces.repositories.notification_repository import (
     NotificationRepository,
+)
+from masar.application.interfaces.repositories.project_requirement_repository import (
+    ProjectRequirementRepository,
 )
 from masar.application.interfaces.repositories.revision_repository import (
     RevisionRepository,
@@ -37,9 +43,11 @@ __all__ = [
     "ConversationRepository",
     "DocumentRepository",
     "JourneyRepository",
+    "LearningObjectiveRepository",
     "NoteRepository",
     "NotificationRepository",
     "ProfileRepository",
+    "ProjectRequirementRepository",
     "RevisionRepository",
     "SectionRepository",
     "TopicRepository",

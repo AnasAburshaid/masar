@@ -15,6 +15,9 @@ from masar.infrastructure.repositories.in_memory.document_repository import (
 from masar.infrastructure.repositories.in_memory.journey_repository import (
     InMemoryJourneyRepository,
 )
+from masar.infrastructure.repositories.in_memory.learning_objective_repository import (
+    InMemoryLearningObjectiveRepository,
+)
 from masar.infrastructure.repositories.in_memory.note_repository import (
     InMemoryNoteRepository,
 )
@@ -23,6 +26,9 @@ from masar.infrastructure.repositories.in_memory.notification_repository import 
 )
 from masar.infrastructure.repositories.in_memory.profile_repository import (
     InMemoryProfileRepository,
+)
+from masar.infrastructure.repositories.in_memory.project_requirement_repository import (
+    InMemoryProjectRequirementRepository,
 )
 from masar.infrastructure.repositories.in_memory.revision_repository import (
     InMemoryRevisionRepository,
@@ -43,9 +49,11 @@ __all__ = [
     "InMemoryConversationRepository",
     "InMemoryDocumentRepository",
     "InMemoryJourneyRepository",
+    "InMemoryLearningObjectiveRepository",
     "InMemoryNoteRepository",
     "InMemoryNotificationRepository",
     "InMemoryProfileRepository",
+    "InMemoryProjectRequirementRepository",
     "InMemoryRevisionRepository",
     "InMemorySectionRepository",
     "InMemoryTopicRepository",

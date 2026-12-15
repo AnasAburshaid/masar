@@ -114,6 +114,69 @@ class TopicModel(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    learning_objectives: Mapped[list["LearningObjectiveModel"]] = relationship(
+        "LearningObjectiveModel",
+        back_populates="topic",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    project_requirements: Mapped[list["ProjectRequirementModel"]] = relationship(
+        "ProjectRequirementModel",
+        back_populates="topic",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class LearningObjectiveModel(Base):
+    """Database model for individual module/topic learning objectives."""
+
+    __tablename__ = "learning_objectives"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    topic_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("topics.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    description: Mapped[str] = mapped_column(String(1000), nullable=False)
+    is_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    order: Mapped[int] = mapped_column("order_index", Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    topic: Mapped[TopicModel] = relationship("TopicModel", back_populates="learning_objectives")
+
+
+class ProjectRequirementModel(Base):
+    """Database model for practical project requirements and deliverables."""
+
+    __tablename__ = "project_requirements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    topic_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("topics.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    description: Mapped[str] = mapped_column(String(1000), nullable=False)
+    requirement_type: Mapped[str] = mapped_column(
+        String(30), default="requirement", nullable=False
+    )
+    is_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    order: Mapped[int] = mapped_column("order_index", Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    topic: Mapped[TopicModel] = relationship("TopicModel", back_populates="project_requirements")
 
 
 class NoteModel(Base):

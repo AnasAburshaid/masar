@@ -12,10 +12,12 @@ from masar.application.services import (
     ConversationService,
     DocumentService,
     JourneyService,
+    LearningObjectiveService,
     NoteService,
     NotificationService,
     ProfileService,
     ProgressService,
+    ProjectRequirementService,
     RecommendationService,
     RevisionGenerationService,
     RevisionService,
@@ -433,6 +435,38 @@ def get_revision_session_service(request: Request) -> RevisionSessionService:
 
 
 
+
+
+def get_learning_objective_service(request: Request) -> LearningObjectiveService:
+    """Dependency provider for LearningObjectiveService."""
+    if (
+        hasattr(request.app.state, "learning_objective_service")
+        and request.app.state.learning_objective_service is not None
+    ):
+        return request.app.state.learning_objective_service  # type: ignore[no-any-return]
+    from masar.container import build_learning_objective_service
+
+    settings = get_app_settings(request)
+    services_tuple = get_services(request)
+    service = build_learning_objective_service(settings=settings, services_tuple=services_tuple)
+    request.app.state.learning_objective_service = service
+    return service
+
+
+def get_project_requirement_service(request: Request) -> ProjectRequirementService:
+    """Dependency provider for ProjectRequirementService."""
+    if (
+        hasattr(request.app.state, "project_requirement_service")
+        and request.app.state.project_requirement_service is not None
+    ):
+        return request.app.state.project_requirement_service  # type: ignore[no-any-return]
+    from masar.container import build_project_requirement_service
+
+    settings = get_app_settings(request)
+    services_tuple = get_services(request)
+    service = build_project_requirement_service(settings=settings, services_tuple=services_tuple)
+    request.app.state.project_requirement_service = service
+    return service
 
 
 def get_current_user(

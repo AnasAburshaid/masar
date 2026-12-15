@@ -13,12 +13,18 @@ from masar.infrastructure.repositories.database.document_repository import (
     SqlDocumentRepository,
 )
 from masar.infrastructure.repositories.database.journey_repository import SqlJourneyRepository
+from masar.infrastructure.repositories.database.learning_objective_repository import (
+    SqlLearningObjectiveRepository,
+)
 from masar.infrastructure.repositories.database.note_repository import SqlNoteRepository
 from masar.infrastructure.repositories.database.notification_repository import (
     SqlNotificationRepository,
 )
 from masar.infrastructure.repositories.database.profile_repository import (
     SqlProfileRepository,
+)
+from masar.infrastructure.repositories.database.project_requirement_repository import (
+    SqlProjectRequirementRepository,
 )
 from masar.infrastructure.repositories.database.revision_repository import (
     SqlRevisionRepository,
@@ -33,9 +39,11 @@ __all__ = [
     "SqlConversationRepository",
     "SqlDocumentRepository",
     "SqlJourneyRepository",
+    "SqlLearningObjectiveRepository",
     "SqlNoteRepository",
     "SqlNotificationRepository",
     "SqlProfileRepository",
+    "SqlProjectRequirementRepository",
     "SqlRevisionRepository",
     "SqlSectionRepository",
     "SqlTopicRepository",

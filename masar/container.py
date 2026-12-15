@@ -9,9 +9,11 @@ from masar.application.interfaces.repositories import (
     ConversationRepository,
     DocumentRepository,
     JourneyRepository,
+    LearningObjectiveRepository,
     NoteRepository,
     NotificationRepository,
     ProfileRepository,
+    ProjectRequirementRepository,
     RevisionRepository,
     SectionRepository,
     TopicRepository,
@@ -25,10 +27,12 @@ from masar.application.services import (
     ConversationService,
     DocumentService,
     JourneyService,
+    LearningObjectiveService,
     NoteService,
     NotificationService,
     ProfileService,
     ProgressService,
+    ProjectRequirementService,
     RecommendationService,
     RevisionGenerationService,
     RevisionService,
@@ -43,14 +47,18 @@ from masar.config.settings import Settings, get_settings
 from masar.infrastructure.ai import MockAIProvider, OpenRouterProvider
 from masar.infrastructure.repositories.in_memory import (
     InMemoryJourneyRepository,
+    InMemoryLearningObjectiveRepository,
     InMemoryNoteRepository,
+    InMemoryProjectRequirementRepository,
     InMemoryRevisionRepository,
     InMemorySectionRepository,
     InMemoryTopicRepository,
 )
 from masar.infrastructure.repositories.json import (
     JsonJourneyRepository,
+    JsonLearningObjectiveRepository,
     JsonNoteRepository,
+    JsonProjectRequirementRepository,
     JsonRevisionRepository,
     JsonSectionRepository,
     JsonTopicRepository,
@@ -66,6 +74,8 @@ def build_container(
     settings: Settings | None = None,
     revision_repository: RevisionRepository | None = None,
     assessment_repository: AssessmentRepository | None = None,
+    learning_objective_repository: LearningObjectiveRepository | None = None,
+    project_requirement_repository: ProjectRequirementRepository | None = None,
 ) -> tuple[
     JourneyService, SectionService, TopicService, NoteService, ProgressService
 ]:
@@ -79,6 +89,8 @@ def build_container(
     topic_repo: TopicRepository
     note_repo: NoteRepository
     rev_repo: RevisionRepository
+    objective_repo: LearningObjectiveRepository
+    requirement_repo: ProjectRequirementRepository
 
     if resolved_storage == "json":
         storage = JsonStorage(resolved_data_file)
@@ -87,17 +99,23 @@ def build_container(
         topic_repo = JsonTopicRepository(storage)
         note_repo = JsonNoteRepository(storage)
         rev_repo = revision_repository or JsonRevisionRepository(storage)
+        objective_repo = learning_objective_repository or JsonLearningObjectiveRepository(storage)
+        requirement_repo = project_requirement_repository or JsonProjectRequirementRepository(storage)
     elif resolved_storage == "in_memory":
         journey_repo = InMemoryJourneyRepository()
         section_repo = InMemorySectionRepository()
         topic_repo = InMemoryTopicRepository()
         note_repo = InMemoryNoteRepository()
         rev_repo = revision_repository or InMemoryRevisionRepository()
+        objective_repo = learning_objective_repository or InMemoryLearningObjectiveRepository()
+        requirement_repo = project_requirement_repository or InMemoryProjectRequirementRepository()
     elif resolved_storage in ("database", "postgres"):
         from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database import (
             SqlJourneyRepository,
+            SqlLearningObjectiveRepository,
             SqlNoteRepository,
+            SqlProjectRequirementRepository,
             SqlRevisionRepository,
             SqlSectionRepository,
             SqlTopicRepository,
@@ -113,6 +131,8 @@ def build_container(
         topic_repo = SqlTopicRepository(db_session)
         note_repo = SqlNoteRepository(db_session)
         rev_repo = revision_repository or SqlRevisionRepository(db_session)
+        objective_repo = learning_objective_repository or SqlLearningObjectiveRepository(db_session)
+        requirement_repo = project_requirement_repository or SqlProjectRequirementRepository(db_session)
     else:
         raise ValueError(f"Unknown storage type: {resolved_storage}")
 
@@ -130,6 +150,8 @@ def build_container(
         topic_repository=topic_repo,
         note_repository=note_repo,
         revision_repository=rev_repo,
+        learning_objective_repository=objective_repo,
+        project_requirement_repository=requirement_repo,
     )
     section_service = SectionService(
         section_repository=section_repo,
@@ -137,6 +159,8 @@ def build_container(
         topic_repository=topic_repo,
         note_repository=note_repo,
         revision_repository=rev_repo,
+        learning_objective_repository=objective_repo,
+        project_requirement_repository=requirement_repo,
     )
     topic_service = TopicService(
         topic_repository=topic_repo,
@@ -144,6 +168,8 @@ def build_container(
         note_repository=note_repo,
         journey_repository=journey_repo,
         revision_service=revision_service,
+        learning_objective_repository=objective_repo,
+        project_requirement_repository=requirement_repo,
     )
     note_service = NoteService(
         note_repository=note_repo,
@@ -155,6 +181,8 @@ def build_container(
         journey_repository=journey_repo,
         section_repository=section_repo,
         topic_repository=topic_repo,
+        learning_objective_repository=objective_repo,
+        project_requirement_repository=requirement_repo,
     )
     return (
         journey_service,
@@ -1172,6 +1200,62 @@ def build_assessment_generation_service(
         topic_service=bundle.topic_service,
         note_service=bundle.note_service,
         assessment_repository=repo,
+    )
+
+
+def build_learning_objective_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    services_tuple: tuple[
+        JourneyService, SectionService, TopicService, NoteService, ProgressService
+    ]
+    | None = None,
+) -> LearningObjectiveService:
+    """Instantiate LearningObjectiveService sharing repositories from the active container."""
+    active_tuple = services_tuple or build_container(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=settings,
+    )
+    topic_service = active_tuple[2]
+    assert topic_service._objective_repository is not None
+    return LearningObjectiveService(
+        objective_repository=topic_service._objective_repository,
+        topic_repository=topic_service._topic_repository,
+        section_repository=topic_service._section_repository,
+        journey_repository=topic_service._journey_repository,
+        revision_service=topic_service._revision_service,
+    )
+
+
+def build_project_requirement_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    services_tuple: tuple[
+        JourneyService, SectionService, TopicService, NoteService, ProgressService
+    ]
+    | None = None,
+) -> ProjectRequirementService:
+    """Instantiate ProjectRequirementService sharing repositories from the active container."""
+    active_tuple = services_tuple or build_container(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=settings,
+    )
+    topic_service = active_tuple[2]
+    assert topic_service._requirement_repository is not None
+    return ProjectRequirementService(
+        requirement_repository=topic_service._requirement_repository,
+        topic_repository=topic_service._topic_repository,
+        section_repository=topic_service._section_repository,
+        journey_repository=topic_service._journey_repository,
+        revision_service=topic_service._revision_service,
     )
 
 

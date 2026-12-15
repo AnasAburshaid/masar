@@ -3,7 +3,13 @@
 from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
+from masar.application.interfaces.repositories.learning_objective_repository import (
+    LearningObjectiveRepository,
+)
 from masar.application.interfaces.repositories.note_repository import NoteRepository
+from masar.application.interfaces.repositories.project_requirement_repository import (
+    ProjectRequirementRepository,
+)
 from masar.application.interfaces.repositories.section_repository import (
     SectionRepository,
 )
@@ -27,12 +33,16 @@ class TopicService:
         note_repository: NoteRepository | None = None,
         journey_repository: JourneyRepository | None = None,
         revision_service: RevisionService | None = None,
+        learning_objective_repository: LearningObjectiveRepository | None = None,
+        project_requirement_repository: ProjectRequirementRepository | None = None,
     ) -> None:
         self._topic_repository = topic_repository
         self._section_repository = section_repository
         self._note_repository = note_repository
         self._journey_repository = journey_repository
         self._revision_service = revision_service
+        self._objective_repository = learning_objective_repository
+        self._requirement_repository = project_requirement_repository
 
     def _verify_section_ownership(self, section_id: int, user_id: int | None) -> None:
         if self._section_repository:
@@ -150,6 +160,10 @@ class TopicService:
 
         if self._note_repository:
             self._note_repository.delete_by_topic_id(topic_id)
+        if self._objective_repository:
+            self._objective_repository.delete_by_topic_id(topic_id)
+        if self._requirement_repository:
+            self._requirement_repository.delete_by_topic_id(topic_id)
 
         deleted = self._topic_repository.delete(topic_id)
         if not deleted:

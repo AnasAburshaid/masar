@@ -50,7 +50,9 @@ from masar.domain.exceptions.document import (
     UnsupportedFileTypeError,
 )
 from masar.domain.exceptions.journey import JourneyNotFoundError
+from masar.domain.exceptions.learning_objective import LearningObjectiveNotFoundError
 from masar.domain.exceptions.note import NoteNotFoundError
+from masar.domain.exceptions.project_requirement import ProjectRequirementNotFoundError
 from masar.domain.exceptions.revision import (
     DuplicateRevisionScheduleError,
     InvalidRevisionDataError,
@@ -140,10 +142,12 @@ __all__ = [
     "InvalidMessageRoleError",
     "InvalidTokenError",
     "JourneyNotFoundError",
+    "LearningObjectiveNotFoundError",
     "NoteNotFoundError",
     "ProfileAccessDeniedError",
     "ProfileError",
     "ProfileItemNotFoundError",
+    "ProjectRequirementNotFoundError",
     "RecommendationError",
     "SectionNotFoundError",
     "StorageAccessError",
