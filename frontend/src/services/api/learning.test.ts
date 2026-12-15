@@ -4,6 +4,8 @@ import { journeyService } from './journeys';
 import { sectionService } from './sections';
 import { topicService } from './topics';
 import { noteService } from './notes';
+import { objectiveService } from './objectives';
+import { requirementService } from './requirements';
 
 test('journeyService CRUD requests format URLs and bodies correctly', async (t) => {
   const originalFetch = globalThis.fetch;
@@ -168,4 +170,38 @@ test('journeyService.getFullJourney and sectionService.getFullSection hit enrich
   assert.equal(fullSection.modules_count, 1);
   assert.ok(urls[0].includes('/journeys/7/full'));
   assert.ok(urls[1].includes('/sections/12/full'));
+});
+
+test('objectiveService and requirementService format topic & toggle endpoints properly', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push(`${init?.method || 'GET'} ${String(input)}`);
+    return new Response(
+      JSON.stringify({
+        id: 3,
+        topic_id: 9,
+        description: 'Checklist item',
+        requirement_type: 'requirement',
+        is_completed: true,
+        order: 1,
+        created_at: '2026-12-16T00:00:00Z',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }) as typeof fetch;
+
+  const obj = await objectiveService.toggle(3);
+  assert.equal(obj.is_completed, true);
+  const req = await requirementService.createForTopic(9, {
+    description: 'Docker image',
+    requirement_type: 'deliverable',
+  });
+  assert.equal(req.id, 3);
+  assert.ok(calls[0].includes('PATCH') && calls[0].includes('/objectives/3/toggle'));
+  assert.ok(calls[1].includes('POST') && calls[1].includes('/topics/9/requirements'));
 });

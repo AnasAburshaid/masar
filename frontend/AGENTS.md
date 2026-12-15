@@ -21,7 +21,8 @@ frontend/
 │   │   ├── profile/page.tsx    # Knowledge profile (scrollable modals with pinned headers/X close, duplicate & unknown skill reporting)
 │   │   ├── journeys/
 │   │   │   ├── page.tsx        # Journeys grid with inline progress bars, durations, target skills, skeleton states, and pinned modals
-│   │   │   └── [id]/page.tsx   # Learning Journey Overview dashboard (metadata hero, ordered phase path with status indicators & inline items)
+│   │   │   ├── [id]/page.tsx   # Learning Journey Overview dashboard (metadata hero, ordered phase path with status indicators & inline items)
+│   │   │   └── [id]/phases/[sectionId]/page.tsx # Dedicated Phase Workspace (outcomes, priorities, curriculum switcher, Module & Project detail workspaces)
 │   │   ├── assessments/
 │   │   │   ├── page.tsx        # Assessments hub (topic picker, saved assessments, recent attempts history)
 │   │   │   └── attempts/[attemptId]/page.tsx # Persistent post-submission score, feedback, explanations, concept breakdown & history
@@ -35,7 +36,7 @@ frontend/
 │   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
-│   │   ├── journeys/           # JourneyOverviewHero & JourneyPhaseCard (phase path, status indicators, inline items)
+│   │   ├── journeys/           # JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
 │   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList
 │   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget
@@ -49,6 +50,8 @@ frontend/
 │   │   ├── journeys.ts         # /journeys CRUD
 │   │   ├── sections.ts         # /sections CRUD
 │   │   ├── topics.ts           # /topics CRUD and status toggles (/complete, /pending)
+│   │   ├── objectives.ts       # /topics/{id}/objectives & /objectives/{id}/toggle CRUD
+│   │   ├── requirements.ts     # /topics/{id}/requirements & /requirements/{id}/toggle CRUD
 │   │   ├── notes.ts            # /notes CRUD
 │   │   ├── conversations.ts    # /conversations CRUD and message submission
 │   │   ├── documents.ts        # /documents CRUD, uploads, and AI summarization
