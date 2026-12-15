@@ -98,10 +98,15 @@ def ensure_sufficient_section_context(
         )
 
 
-def parse_structured_json_object(raw_content: str, *, empty_error: str = "AI returned an empty response.") -> dict[str, Any]:
+def parse_structured_json_object(
+    raw_content: str,
+    *,
+    empty_error: str = "AI returned an empty response.",
+    error_cls: type[Exception] = InvalidAssessmentDataError,
+) -> dict[str, Any]:
     """Extract and parse a JSON object from raw AI text or markdown code fences."""
     if not raw_content or not raw_content.strip():
-        raise InvalidAssessmentDataError(empty_error)
+        raise error_cls(empty_error)
 
     cleaned = raw_content.strip()
     try:
@@ -111,7 +116,7 @@ def parse_structured_json_object(raw_content: str, *, empty_error: str = "AI ret
 
     if direct is not None:
         if not isinstance(direct, dict):
-            raise InvalidAssessmentDataError("AI response must be a JSON object.")
+            raise error_cls("AI response must be a JSON object.")
         return direct
 
     candidates: list[str] = []
@@ -132,14 +137,14 @@ def parse_structured_json_object(raw_content: str, *, empty_error: str = "AI ret
             last_exc = exc
             continue
         if not isinstance(data, dict):
-            raise InvalidAssessmentDataError("AI response must be a JSON object.")
+            raise error_cls("AI response must be a JSON object.")
         return data
 
     if last_exc is not None:
-        raise InvalidAssessmentDataError(
+        raise error_cls(
             f"AI response did not contain valid JSON: {last_exc.msg}"
         ) from last_exc
-    raise InvalidAssessmentDataError("AI response did not contain a valid JSON object.")
+    raise error_cls("AI response did not contain a valid JSON object.")
 
 
 def raise_if_insufficient_context(payload: dict[str, Any]) -> None:

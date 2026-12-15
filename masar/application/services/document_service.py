@@ -5,10 +5,14 @@ from typing import Optional
 from masar.application.interfaces.repositories.document_repository import (
     DocumentRepository,
 )
+from masar.application.schemas.document_extraction import ExtractedRoadmapDocumentSchema
 from masar.application.services.ai_service import AIService
 from masar.application.services.document_extractor import (
     detect_file_type,
     extract_text_from_bytes,
+)
+from masar.application.services.document_structure_extractor import (
+    parse_structured_roadmap,
 )
 from masar.domain.exceptions.base import InvalidIdError
 from masar.domain.exceptions.document import (
@@ -79,6 +83,13 @@ class DocumentService:
         """Delete an uploaded document after verifying ownership."""
         self.get_document(document_id, user_id)
         return self._repo.delete(document_id)
+
+    def extract_structure(
+        self, document_id: int, user_id: int
+    ) -> ExtractedRoadmapDocumentSchema:
+        """Parse an uploaded document's extracted text into structured roadmap metadata."""
+        doc = self.get_document(document_id, user_id)
+        return parse_structured_roadmap(doc.extracted_text, filename=doc.filename)
 
     def summarize_document(self, document_id: int, user_id: int) -> str:
         """Generate or retrieve an AI analysis and executive technical summary of the document."""

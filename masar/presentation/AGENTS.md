@@ -23,7 +23,7 @@ masar/presentation/
 │   │   ├── revision.py         # /revision/due, flashcards, quiz, sessions (/start, /flashcards/rate, /quiz/submit, /complete), and history
 │   │   ├── notifications.py    # /notifications, /unread-count, /{id}/read, /read-all
 │   │   ├── conversations.py    # /conversations (CRUD, multi-turn /messages, and action proposals /approve & /reject)
-│   │   ├── documents.py        # /documents (/upload, list, detail, delete, /summarize)
+│   │   ├── documents.py        # /documents (/upload, list, detail, delete, /summarize, /structure)
 │   │   ├── profile.py          # /profile (GET profile, PUT bio, CRUD /items, /confirm, /extract)
 │   │   ├── recommendations.py  # /recommendations (adaptive suggestions & knowledge gaps, /improve/{journey_id})
 │   │   ├── progress.py         # /journeys/{id}/progress, /sections/{id}/progress, /topics/{id}/progress

@@ -8,6 +8,14 @@ from masar.application.services.assessment_generation_service import (
 from masar.application.services.assessment_service import AssessmentService
 from masar.application.services.conversation_service import ConversationService
 from masar.application.services.document_service import DocumentService
+from masar.application.services.journey_generation_service import (
+    GeneratedItemPlan,
+    GeneratedJourneyPlan,
+    GeneratedObjectiveSpec,
+    GeneratedPhasePlan,
+    GeneratedRequirementSpec,
+    JourneyGenerationService,
+)
 from masar.application.services.journey_service import JourneyService
 from masar.application.services.learning_objective_service import (
     LearningObjectiveService,
@@ -41,6 +49,12 @@ __all__ = [
     "ConversationService",
     "DocumentService",
     "DueRevisionSummary",
+    "GeneratedItemPlan",
+    "GeneratedJourneyPlan",
+    "GeneratedObjectiveSpec",
+    "GeneratedPhasePlan",
+    "GeneratedRequirementSpec",
+    "JourneyGenerationService",
     "JourneyService",
     "LearningObjectiveService",
     "NoteService",
