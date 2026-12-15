@@ -20,8 +20,8 @@ frontend/
 │   │   ├── dashboard/page.tsx  # Progress dashboard, KPI grid, roadmap distribution meter
 │   │   ├── profile/page.tsx    # Knowledge profile (scrollable modals with pinned headers/X close, duplicate & unknown skill reporting)
 │   │   ├── journeys/
-│   │   │   ├── page.tsx        # Journeys grid with inline progress bars, wrapped titles, skeleton states, and pinned modals
-│   │   │   └── [id]/page.tsx   # Interactive Journey Canvas (collapsible sections, full wrapped/clickable topics, inline collapsible notes, topic assessment links)
+│   │   │   ├── page.tsx        # Journeys grid with inline progress bars, durations, target skills, skeleton states, and pinned modals
+│   │   │   └── [id]/page.tsx   # Learning Journey Overview dashboard (metadata hero, ordered phase path with status indicators & inline items)
 │   │   ├── assessments/
 │   │   │   ├── page.tsx        # Assessments hub (topic picker, saved assessments, recent attempts history)
 │   │   │   └── attempts/[attemptId]/page.tsx # Persistent post-submission score, feedback, explanations, concept breakdown & history
@@ -35,6 +35,7 @@ frontend/
 │   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
+│   │   ├── journeys/           # JourneyOverviewHero & JourneyPhaseCard (phase path, status indicators, inline items)
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
 │   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList
 │   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget

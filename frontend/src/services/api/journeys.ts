@@ -1,5 +1,10 @@
 import { apiClient } from './client';
-import { Journey, JourneyCreatePayload, JourneyUpdatePayload } from '@/types/journey';
+import {
+  FullJourney,
+  Journey,
+  JourneyCreatePayload,
+  JourneyUpdatePayload,
+} from '@/types/journey';
 
 export const journeyService = {
   /**
@@ -14,6 +19,25 @@ export const journeyService = {
    */
   async getJourney(journeyId: number): Promise<Journey> {
     return apiClient.get<Journey>(`/journeys/${journeyId}`);
+  },
+
+  /**
+   * Retrieve complete enriched journey roadmap, phases, items, checklists, notes, and progress.
+   */
+  async getFullJourney(journeyId: number): Promise<FullJourney> {
+    return apiClient.get<FullJourney>(`/journeys/${journeyId}/full`);
+  },
+
+  /**
+   * Generate and persist a structured learning journey from an uploaded document.
+   */
+  async generateFromDocument(
+    documentId: number,
+    extraInstructions = ''
+  ): Promise<FullJourney> {
+    return apiClient.post<FullJourney>(`/journeys/from-document/${documentId}`, {
+      extra_instructions: extraInstructions,
+    });
   },
 
   /**

@@ -1,5 +1,10 @@
 import { apiClient } from './client';
-import { Section, SectionCreatePayload, SectionUpdatePayload } from '@/types/journey';
+import {
+  FullSection,
+  Section,
+  SectionCreatePayload,
+  SectionUpdatePayload,
+} from '@/types/journey';
 
 export const sectionService = {
   /**
@@ -14,6 +19,13 @@ export const sectionService = {
    */
   async getSection(sectionId: number): Promise<Section> {
     return apiClient.get<Section>(`/sections/${sectionId}`);
+  },
+
+  /**
+   * Get complete phase details including modules, projects, objectives, requirements, notes, and progress.
+   */
+  async getFullSection(sectionId: number): Promise<FullSection> {
+    return apiClient.get<FullSection>(`/sections/${sectionId}/full`);
   },
 
   /**

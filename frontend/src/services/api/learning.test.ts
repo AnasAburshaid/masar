@@ -100,3 +100,72 @@ test('noteService CRUD attaches notes to topics', async (t) => {
   assert.equal(notes[0].content, 'Coroutine note');
   assert.ok(capturedUrl.includes('/topics/25/notes'));
 });
+
+test('journeyService.getFullJourney and sectionService.getFullSection hit enriched endpoints', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  const urls: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    urls.push(url);
+    if (url.includes('/journeys/7/full')) {
+      return new Response(
+        JSON.stringify({
+          id: 7,
+          title: 'Backend Path',
+          description: 'Full overview',
+          goals: ['Master APIs'],
+          expected_outcomes: [],
+          estimated_duration: '6 weeks',
+          weekly_study_schedule: '8h/week',
+          target_skills: ['Python'],
+          progress: {
+            journey_id: 7,
+            title: 'Backend Path',
+            completed_topics: 0,
+            total_topics: 1,
+            percentage: 0,
+            detailed_percentage: 50,
+            is_complete: false,
+            sections: [],
+          },
+          sections: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        id: 12,
+        journey_id: 7,
+        title: 'Phase 1',
+        modules_count: 1,
+        projects_count: 0,
+        completed_modules_count: 0,
+        completed_projects_count: 0,
+        progress: {
+          section_id: 12,
+          title: 'Phase 1',
+          completed_topics: 0,
+          total_topics: 1,
+          percentage: 0,
+          is_complete: false,
+        },
+        items: [],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }) as typeof fetch;
+
+  const fullJourney = await journeyService.getFullJourney(7);
+  assert.equal(fullJourney.estimated_duration, '6 weeks');
+  assert.equal(fullJourney.progress.detailed_percentage, 50);
+
+  const fullSection = await sectionService.getFullSection(12);
+  assert.equal(fullSection.modules_count, 1);
+  assert.ok(urls[0].includes('/journeys/7/full'));
+  assert.ok(urls[1].includes('/sections/12/full'));
+});
