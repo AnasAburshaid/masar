@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { FullJourney } from '@/types/journey';
 import {
   getEffectivePercentage,
@@ -231,11 +232,11 @@ export function JourneyOverviewHero({
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {projectHighlights.slice(0, 3).map((proj) => (
-              <button
+              <Link
                 key={proj.topicId}
-                type="button"
+                href={`/journeys/${journey.id}/phases/${proj.sectionId}?itemId=${proj.topicId}`}
                 onClick={() => onJumpToPhase(proj.sectionId)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                   proj.isComplete
                     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-teal-500/50 text-[var(--text-main)]'
@@ -250,7 +251,7 @@ export function JourneyOverviewHero({
                 <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                   {proj.percentage}%
                 </span>
-              </button>
+              </Link>
             ))}
           </div>
         </div>

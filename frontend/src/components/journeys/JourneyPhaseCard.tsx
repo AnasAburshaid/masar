@@ -185,12 +185,19 @@ export function JourneyPhaseCard({
                 />
               </div>
 
+              <Link
+                href={`/journeys/${journeyId}/phases/${section.id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors"
+              >
+                <span>Open phase</span>
+              </Link>
+
               <button
                 type="button"
                 onClick={() => onToggleSectionExpand(section.id)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
               >
-                <span>{isExpanded ? 'Collapse phase' : 'Explore phase'}</span>
+                <span>{isExpanded ? 'Collapse' : 'Preview'}</span>
                 <svg
                   className={`w-3.5 h-3.5 transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`}
                   fill="none"
@@ -322,6 +329,12 @@ export function JourneyPhaseCard({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1 shrink-0 pl-7 sm:pl-0">
+                        <Link
+                          href={`/journeys/${journeyId}/phases/${section.id}?itemId=${item.id}`}
+                          className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-teal-500/35 bg-teal-500/10 hover:bg-teal-500/20 text-[11px] font-semibold text-teal-800 dark:text-teal-300 transition-colors"
+                        >
+                          {isProject ? 'Open project' : 'Open'}
+                        </Link>
                         {item.is_completed && (
                           <Link
                             href={`/revision?targetType=topic&targetId=${item.id}`}
