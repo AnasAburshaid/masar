@@ -3,7 +3,13 @@
 from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
+from masar.application.interfaces.repositories.learning_objective_repository import (
+    LearningObjectiveRepository,
+)
 from masar.application.interfaces.repositories.note_repository import NoteRepository
+from masar.application.interfaces.repositories.project_requirement_repository import (
+    ProjectRequirementRepository,
+)
 from masar.application.interfaces.repositories.revision_repository import (
     RevisionRepository,
 )
@@ -25,12 +31,16 @@ class JourneyService:
         topic_repository: TopicRepository | None = None,
         note_repository: NoteRepository | None = None,
         revision_repository: RevisionRepository | None = None,
+        learning_objective_repository: LearningObjectiveRepository | None = None,
+        project_requirement_repository: ProjectRequirementRepository | None = None,
     ) -> None:
         self._repository = repository
         self._section_repository = section_repository
         self._topic_repository = topic_repository
         self._note_repository = note_repository
         self._revision_repository = revision_repository
+        self._objective_repository = learning_objective_repository
+        self._requirement_repository = project_requirement_repository
 
     def create_journey(
         self,
@@ -114,11 +124,15 @@ class JourneyService:
             sections = self._section_repository.get_by_journey_id(journey_id)
             for section in sections:
                 if self._topic_repository and section.id is not None:
-                    if self._note_repository:
-                        topics = self._topic_repository.get_by_section_id(section.id)
-                        for topic in topics:
-                            if topic.id is not None:
+                    topics = self._topic_repository.get_by_section_id(section.id)
+                    for topic in topics:
+                        if topic.id is not None:
+                            if self._note_repository:
                                 self._note_repository.delete_by_topic_id(topic.id)
+                            if self._objective_repository:
+                                self._objective_repository.delete_by_topic_id(topic.id)
+                            if self._requirement_repository:
+                                self._requirement_repository.delete_by_topic_id(topic.id)
                     self._topic_repository.delete_by_section_id(section.id)
                 if section.id is not None:
                     self._section_repository.delete(section.id)

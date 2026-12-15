@@ -189,6 +189,29 @@ class StorageAssessmentAttemptRecord(StorageRecordBase):
     submitted_at: str | None = Field(default=None)
 
 
+class StorageLearningObjectiveRecord(StorageRecordBase):
+    """Schema validating a persisted LearningObjective record."""
+
+    id: int = Field(..., gt=0)
+    topic_id: int = Field(..., gt=0)
+    description: str = Field(..., min_length=1, max_length=1000)
+    is_completed: bool = Field(default=False)
+    order: int = Field(default=0, ge=0)
+    created_at: str | None = Field(default=None)
+
+
+class StorageProjectRequirementRecord(StorageRecordBase):
+    """Schema validating a persisted ProjectRequirement record."""
+
+    id: int = Field(..., gt=0)
+    topic_id: int = Field(..., gt=0)
+    description: str = Field(..., min_length=1, max_length=1000)
+    requirement_type: str = Field(default="requirement")
+    is_completed: bool = Field(default=False)
+    order: int = Field(default=0, ge=0)
+    created_at: str | None = Field(default=None)
+
+
 class StorageDataSchema(BaseModel):
     """Schema validating the full top-level JSON storage structure."""
 
@@ -208,6 +231,8 @@ class StorageDataSchema(BaseModel):
     assessment_questions: list[StorageAssessmentQuestionRecord] = Field(default_factory=list)
     assessment_attempts: list[StorageAssessmentAttemptRecord] = Field(default_factory=list)
     attempt_answers: list[StorageAttemptAnswerRecord] = Field(default_factory=list)
+    learning_objectives: list[StorageLearningObjectiveRecord] = Field(default_factory=list)
+    project_requirements: list[StorageProjectRequirementRecord] = Field(default_factory=list)
 
 
 

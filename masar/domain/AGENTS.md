@@ -15,8 +15,10 @@ masar/domain/
 │   ├── section.py              # Section/phase entity (order, duration/week range, rationale, objectives, priorities)
 │   ├── topic.py                # Learning item entity (topic, module, or project with ordering and descriptions)
 │   ├── project_details.py      # ProjectDetails value object (description, objectives, deliverables, technologies)
+│   ├── learning_objective.py   # LearningObjective entity (trackable checklist item within a module/topic)
+│   ├── project_requirement.py  # ProjectRequirement entity (requirement or deliverable within a project)
 │   ├── note.py                 # Note entity (developer observations/insights attached to a topic)
-│   ├── progress.py             # Progress value object (calculation results, percentages, completion status)
+│   ├── progress.py             # Progress and ItemProgress value objects (granular percentages and completion counts)
 │   ├── user.py                 # User entity (account identity, email, password hash)
 │   ├── ai.py                   # AI value objects (ChatMessage, AIUsage, AIResponse)
 │   ├── assessment.py           # Assessment, AssessmentQuestion (with difficulty validation), AssessmentAttempt, AttemptAnswer entities
@@ -34,6 +36,8 @@ masar/domain/
 │   ├── journey.py              # JourneyNotFound, JourneyTitleRequired, etc.
 │   ├── section.py              # SectionNotFound, SectionTitleRequired, etc.
 │   ├── topic.py                # TopicNotFound, InvalidTopicStatus, etc.
+│   ├── learning_objective.py   # LearningObjectiveNotFoundError
+│   ├── project_requirement.py  # ProjectRequirementNotFoundError
 │   ├── note.py                 # NoteNotFound, NoteContentRequired, etc.
 │   ├── user.py                 # UserNotFound, UserAlreadyExists, InvalidCredentials, etc.
 │   ├── ai.py                   # AIError, AIAuthenticationError, AIRateLimitError, AITimeoutError, etc.

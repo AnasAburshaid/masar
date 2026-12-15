@@ -16,6 +16,8 @@ masar/presentation/
 │   │   ├── journeys.py         # /journeys (CRUD for user-owned roadmaps)
 │   │   ├── sections.py         # /sections & /journeys/{journey_id}/sections
 │   │   ├── topics.py           # /topics & status toggles (/complete, /pending)
+│   │   ├── learning_objectives.py # /objectives & /topics/{topic_id}/objectives (CRUD, toggle, complete)
+│   │   ├── project_requirements.py # /requirements & /topics/{topic_id}/requirements (CRUD, toggle, complete)
 │   │   ├── notes.py            # /notes & /topics/{topic_id}/notes
 │   │   ├── assessments.py      # /topics/{topic_id}/assessments/generate, /assessments, & /assessments/{id}/attempts lifecycle
 │   │   ├── revision.py         # /revision/due, flashcards, quiz, sessions (/start, /flashcards/rate, /quiz/submit, /complete), and history
@@ -24,7 +26,7 @@ masar/presentation/
 │   │   ├── documents.py        # /documents (/upload, list, detail, delete, /summarize)
 │   │   ├── profile.py          # /profile (GET profile, PUT bio, CRUD /items, /confirm, /extract)
 │   │   ├── recommendations.py  # /recommendations (adaptive suggestions & knowledge gaps, /improve/{journey_id})
-│   │   ├── progress.py         # /journeys/{journey_id}/progress & /sections/{id}/progress
+│   │   ├── progress.py         # /journeys/{id}/progress, /sections/{id}/progress, /topics/{id}/progress
 │   │   ├── root.py             # / (API metadata) & /health (health check)
 │   │   └── __init__.py
 │   ├── app.py                  # FastAPI factory (CORS, router registration, exception handlers)

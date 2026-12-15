@@ -15,12 +15,18 @@ from masar.infrastructure.repositories.json.document_repository import (
 from masar.infrastructure.repositories.json.journey_repository import (
     JsonJourneyRepository,
 )
+from masar.infrastructure.repositories.json.learning_objective_repository import (
+    JsonLearningObjectiveRepository,
+)
 from masar.infrastructure.repositories.json.note_repository import JsonNoteRepository
 from masar.infrastructure.repositories.json.notification_repository import (
     JsonNotificationRepository,
 )
 from masar.infrastructure.repositories.json.profile_repository import (
     JsonProfileRepository,
+)
+from masar.infrastructure.repositories.json.project_requirement_repository import (
+    JsonProjectRequirementRepository,
 )
 from masar.infrastructure.repositories.json.revision_repository import (
     JsonRevisionRepository,
@@ -37,9 +43,11 @@ __all__ = [
     "JsonConversationRepository",
     "JsonDocumentRepository",
     "JsonJourneyRepository",
+    "JsonLearningObjectiveRepository",
     "JsonNoteRepository",
     "JsonNotificationRepository",
     "JsonProfileRepository",
+    "JsonProjectRequirementRepository",
     "JsonRevisionRepository",
     "JsonSectionRepository",
     "JsonTopicRepository",

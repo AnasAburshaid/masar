@@ -9,10 +9,16 @@ from masar.application.services.assessment_service import AssessmentService
 from masar.application.services.conversation_service import ConversationService
 from masar.application.services.document_service import DocumentService
 from masar.application.services.journey_service import JourneyService
+from masar.application.services.learning_objective_service import (
+    LearningObjectiveService,
+)
 from masar.application.services.note_service import NoteService
 from masar.application.services.notification_service import NotificationService
 from masar.application.services.profile_service import ProfileService
 from masar.application.services.progress_service import ProgressService
+from masar.application.services.project_requirement_service import (
+    ProjectRequirementService,
+)
 from masar.application.services.recommendation_service import RecommendationService
 from masar.application.services.revision_generation_service import (
     RevisionGenerationService,
@@ -36,10 +42,12 @@ __all__ = [
     "DocumentService",
     "DueRevisionSummary",
     "JourneyService",
+    "LearningObjectiveService",
     "NoteService",
     "NotificationService",
     "ProfileService",
     "ProgressService",
+    "ProjectRequirementService",
     "RecommendationService",
     "RevisionGenerationService",
     "RevisionService",

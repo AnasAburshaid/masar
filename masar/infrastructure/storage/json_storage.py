@@ -35,6 +35,8 @@ DEFAULT_SCHEMA: dict[str, list[dict[str, Any]]] = {
     "flashcards": [],
     "revision_sessions": [],
     "notifications": [],
+    "learning_objectives": [],
+    "project_requirements": [],
 }
 
 
