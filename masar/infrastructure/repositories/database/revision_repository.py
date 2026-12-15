@@ -35,6 +35,11 @@ class SqlRevisionRepository(RevisionRepository):
     def __init__(self, session: Session) -> None:
         self._session = session
 
+    def _refresh_snapshot(self) -> None:
+        if not (self._session.dirty or self._session.new or self._session.deleted):
+            self._session.rollback()
+            self._session.expire_all()
+
     @staticmethod
     def _to_schedule(model: RevisionScheduleModel) -> RevisionSchedule:
         is_topic = model.topic_id is not None
@@ -134,12 +139,14 @@ class SqlRevisionRepository(RevisionRepository):
         return self._to_schedule(model)
 
     def get_schedule_by_id(self, schedule_id: int) -> RevisionSchedule | None:
+        self._refresh_snapshot()
         model = self._session.get(RevisionScheduleModel, schedule_id)
         return self._to_schedule(model) if model else None
 
     def get_schedule_for_target(
         self, user_id: int, target_type: str, target_id: int
     ) -> RevisionSchedule | None:
+        self._refresh_snapshot()
         stmt = select(RevisionScheduleModel).where(
             *self._target_filter(user_id, target_type, target_id)  # type: ignore[arg-type]
         )
@@ -147,6 +154,7 @@ class SqlRevisionRepository(RevisionRepository):
         return self._to_schedule(model) if model else None
 
     def list_schedules_by_user(self, user_id: int) -> list[RevisionSchedule]:
+        self._refresh_snapshot()
         stmt = (
             select(RevisionScheduleModel)
             .where(RevisionScheduleModel.user_id == user_id)
@@ -157,6 +165,7 @@ class SqlRevisionRepository(RevisionRepository):
     def list_schedules_by_journey(
         self, journey_id: int, user_id: int
     ) -> list[RevisionSchedule]:
+        self._refresh_snapshot()
         stmt = (
             select(RevisionScheduleModel)
             .where(
@@ -177,6 +186,7 @@ class SqlRevisionRepository(RevisionRepository):
     def list_all_due_schedules(
         self, as_of: datetime | None = None
     ) -> list[RevisionSchedule]:
+        self._refresh_snapshot()
         reference = as_of or datetime.now(timezone.utc)
         stmt = select(RevisionScheduleModel).order_by(
             RevisionScheduleModel.next_review_at, RevisionScheduleModel.id

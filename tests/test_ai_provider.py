@@ -251,10 +251,140 @@ class TestOpenRouterProvider(unittest.TestCase):
             raise httpx.ConnectError("Failed to resolve host")
 
         client = self._create_mock_client(handler)
-        provider = OpenRouterProvider(api_key="test-key", http_client=client)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            http_client=client,
+            retry_delay_seconds=0.0,
+        )
 
         with self.assertRaises(AIProviderError):
             provider.complete("Test")
+
+    def test_transient_503_retries_and_succeeds(self) -> None:
+        call_count = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal call_count
+            call_count += 1
+            if call_count == 1:
+                return httpx.Response(status_code=503, text="Upstream temporarily unavailable")
+            return httpx.Response(
+                status_code=200,
+                json={
+                    "choices": [
+                        {
+                            "message": {"role": "assistant", "content": "Recovered reply."},
+                            "finish_reason": "stop",
+                        }
+                    ]
+                },
+            )
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            http_client=client,
+            max_retries=1,
+            retry_delay_seconds=0.0,
+        )
+        resp = provider.complete("Retry test")
+        self.assertEqual(call_count, 2)
+        self.assertEqual(resp.content, "Recovered reply.")
+
+    def test_transient_timeout_retries_and_succeeds(self) -> None:
+        call_count = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal call_count
+            call_count += 1
+            if call_count == 1:
+                raise httpx.ReadTimeout("Transient timeout")
+            return httpx.Response(
+                status_code=200,
+                json={
+                    "choices": [
+                        {
+                            "message": {"role": "assistant", "content": "Completed after retry."},
+                            "finish_reason": "stop",
+                        }
+                    ]
+                },
+            )
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            http_client=client,
+            max_retries=1,
+            retry_delay_seconds=0.0,
+        )
+        resp = provider.complete("Timeout retry test")
+        self.assertEqual(call_count, 2)
+        self.assertEqual(resp.content, "Completed after retry.")
+
+    def test_embedded_200_error_payload_raises_rate_limit_or_provider_error(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                status_code=200,
+                json={"error": {"code": 429, "message": "Provider overloaded"}},
+            )
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            http_client=client,
+            retry_delay_seconds=0.0,
+        )
+        with self.assertRaises(AIRateLimitError):
+            provider.complete("Test embedded error")
+
+    def test_empty_or_null_content_raises_provider_error(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                status_code=200,
+                json={
+                    "choices": [
+                        {
+                            "message": {"role": "assistant", "content": None},
+                            "finish_reason": "length",
+                        }
+                    ]
+                },
+            )
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            http_client=client,
+            retry_delay_seconds=0.0,
+        )
+        with self.assertRaises(AIProviderError):
+            provider.complete("Empty content check")
+
+    def test_structured_list_content_is_extracted(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                status_code=200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "content": [
+                                    {"type": "text", "text": "Part 1. "},
+                                    {"type": "text", "text": "Part 2."},
+                                ],
+                            },
+                            "finish_reason": "stop",
+                        }
+                    ]
+                },
+            )
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(api_key="test-key", http_client=client)
+        resp = provider.complete("Structured parts check")
+        self.assertEqual(resp.content, "Part 1. Part 2.")
 
 
 if __name__ == "__main__":

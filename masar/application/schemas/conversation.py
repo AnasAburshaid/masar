@@ -109,5 +109,6 @@ class SendMessageResponseSchema(BaseModel):
 
     user_message: MessageResponseSchema
     assistant_message: MessageResponseSchema
+    conversation_title: Optional[str] = None
     action_proposal: Optional[ActionProposalResponseSchema] = None
     planning_questions: Optional[PlanningQuestionnaireSchema] = None

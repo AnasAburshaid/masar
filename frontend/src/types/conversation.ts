@@ -52,6 +52,7 @@ export interface PlanningQuestionnaire {
 export interface SendMessageResponse {
   user_message: ConversationMessage;
   assistant_message: ConversationMessage;
+  conversation_title?: string | null;
   action_proposal?: ActionProposal | null;
   planning_questions?: PlanningQuestionnaire | null;
 }

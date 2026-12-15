@@ -359,7 +359,7 @@ export default function ProfilePage() {
                 onClick={handleOpenExtractModal}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] transition-colors cursor-pointer"
               >
-                <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <svg className="w-4 h-4 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                 </svg>
                 <span>Extract from Document</span>
@@ -376,7 +376,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => openAddModal('skill')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
               >
                 <span>+ Add Skill / Goal</span>
               </button>
@@ -443,7 +443,7 @@ export default function ProfilePage() {
           <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-zinc-950 dark:bg-zinc-100 flex items-center justify-center text-white dark:text-zinc-950 font-semibold text-sm">
+                <div className="w-10 h-10 rounded-full bg-teal-600/15 dark:bg-teal-500/20 flex items-center justify-center text-teal-700 dark:text-teal-300 font-semibold text-sm">
                   {user?.email?.charAt(0).toUpperCase() || 'U'}
                 </div>
                 <div>
@@ -460,7 +460,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setIsEditingBio(true)}
-                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
                 >
                   Edit bio
                 </button>
@@ -608,7 +608,7 @@ export default function ProfilePage() {
                         type="button"
                         onClick={() => handleConfirmItem(item)}
                         disabled={actionInProgressId === item.id}
-                        className="px-3 py-1 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 transition-colors cursor-pointer"
+                        className="px-3 py-1 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 transition-colors cursor-pointer"
                       >
                         Confirm
                       </button>
@@ -637,7 +637,7 @@ export default function ProfilePage() {
                   onClick={() => setSelectedCategory('all')}
                   className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                     selectedCategory === 'all'
-                      ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                      ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
                       : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
@@ -652,7 +652,7 @@ export default function ProfilePage() {
                       onClick={() => setSelectedCategory(cat.value)}
                       className={`px-3 py-1 text-xs font-medium rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
                         selectedCategory === cat.value
-                          ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                          ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
                           : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
@@ -681,7 +681,7 @@ export default function ProfilePage() {
                         : (selectedCategory as ProfileCategory)
                     )
                   }
-                  className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
                 >
                   + Add an item
                 </button>
@@ -699,7 +699,7 @@ export default function ProfilePage() {
                           {item.category}
                         </span>
                         {item.level && (
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 capitalize">
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 capitalize">
                             {item.level}
                           </span>
                         )}
@@ -926,11 +926,11 @@ export default function ProfilePage() {
                                   onClick={() => toggleToolSelection(skillName)}
                                   className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                                     selected
-                                      ? 'bg-emerald-600 border-emerald-600 text-white dark:bg-emerald-500 dark:border-emerald-500 dark:text-zinc-950'
+                                      ? 'bg-teal-600 border-teal-600 text-white dark:bg-teal-500 dark:border-teal-500 dark:text-slate-950'
                                       : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                                   }`}
                                 >
-                                  {selected ? `✓ ${skillName}` : `+ ${skillName}`}
+                                  {selected ? `${skillName} (Selected)` : `+ ${skillName}`}
                                 </button>
                               );
                             })}
@@ -999,7 +999,7 @@ export default function ProfilePage() {
                     <button
                       type="submit"
                       disabled={isSavingItem || !itemName.trim()}
-                      className="px-4 py-2 text-xs font-semibold rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 disabled:opacity-50 cursor-pointer"
+                      className="px-4 py-2 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 cursor-pointer"
                     >
                       {isSavingItem
                         ? 'Saving...'

@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { journeyService } from '@/services/api/journeys';
+import { progressService } from '@/services/api/progress';
 import { Journey } from '@/types/journey';
+import { JourneyProgress } from '@/types/progress';
 import { ApiError } from '@/services/api/errors';
 
 function JourneysContent() {
   const [journeys, setJourneys] = useState<Journey[]>([]);
+  const [progressByJourney, setProgressByJourney] = useState<Record<number, JourneyProgress>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -24,45 +27,63 @@ function JourneysContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const loadJourneys = async () => {
-    setIsLoading(true);
+  const loadJourneys = useCallback(async () => {
     setErrorMessage(null);
     try {
       const data = await journeyService.listJourneys();
       setJourneys(data);
-    } catch (err: unknown) {
-      if (err instanceof ApiError) {
-        setErrorMessage(err.userMessage);
-      } else {
-        setErrorMessage('Failed to load journeys.');
+
+      const entries = await Promise.all(
+        data.map(async (j) => {
+          const p = await progressService.getJourneyProgress(j.id).catch(() => null);
+          return [j.id, p] as const;
+        })
+      );
+      const map: Record<number, JourneyProgress> = {};
+      for (const [id, p] of entries) {
+        if (p) map[id] = p;
       }
+      setProgressByJourney(map);
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof ApiError ? err.userMessage : 'Failed to load journeys.');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     let isCancelled = false;
 
-    journeyService.listJourneys().then(
-      (data) => {
-        if (!isCancelled) {
-          setJourneys(data);
-          setIsLoading(false);
+    async function initLoad() {
+      try {
+        const data = await journeyService.listJourneys();
+        if (isCancelled) return;
+        setJourneys(data);
+
+        const entries = await Promise.all(
+          data.map(async (j) => {
+            const p = await progressService.getJourneyProgress(j.id).catch(() => null);
+            return [j.id, p] as const;
+          })
+        );
+        if (isCancelled) return;
+        const map: Record<number, JourneyProgress> = {};
+        for (const [id, p] of entries) {
+          if (p) map[id] = p;
         }
-      },
-      (err: unknown) => {
+        setProgressByJourney(map);
+      } catch (err: unknown) {
         if (!isCancelled) {
-          if (err instanceof ApiError) {
-            setErrorMessage(err.userMessage);
-          } else {
-            setErrorMessage('Failed to load journeys.');
-          }
+          setErrorMessage(err instanceof ApiError ? err.userMessage : 'Failed to load journeys.');
+        }
+      } finally {
+        if (!isCancelled) {
           setIsLoading(false);
         }
       }
-    );
+    }
 
+    initLoad();
     return () => {
       isCancelled = true;
     };
@@ -144,240 +165,328 @@ function JourneysContent() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-5xl mx-auto space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200/90 dark:border-slate-800/80">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-main)]">
             Learning Journeys
           </h1>
-          <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Organize technical curricula into structured sections, topics, and notes.
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Structured roadmaps organized into sections, topics, and study notes.
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm shadow-sm shadow-emerald-600/30 transition-all cursor-pointer"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-          </svg>
-          <span>Create Journey</span>
-        </button>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/chat"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-colors"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+            </svg>
+            <span>Plan with AI</span>
+          </Link>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M12 4v16m8-8H4" />
+            </svg>
+            <span>New Journey</span>
+          </button>
+        </div>
       </div>
 
-      {/* Global Error Banner */}
+      {/* Error Banner */}
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300">
-          {errorMessage}
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
+        >
+          <span>{errorMessage}</span>
+          <button
+            type="button"
+            onClick={() => setErrorMessage(null)}
+            className="font-semibold hover:underline cursor-pointer shrink-0"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* Content Area */}
+      {/* Content */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-24">
-          <div className="w-8 h-8 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
-        </div>
-      ) : journeys.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-950/40 p-12 text-center">
-          <div className="mx-auto w-12 h-12 rounded-xl bg-emerald-50 dark:bg-slate-900 border border-emerald-100 dark:border-slate-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-3 shadow-xs">
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-            </svg>
-          </div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">No learning journeys yet</h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-            Create your first learning journey to begin structuring your skills and track your progress.
-          </p>
-          <div className="mt-5">
-            <button
-              onClick={openCreateModal}
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-colors cursor-pointer"
-            >
-              + Create First Journey
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {journeys.map((journey) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Loading journeys">
+          {[1, 2, 3].map((item) => (
             <div
-              key={journey.id}
-              className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-slate-900/60 p-5 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md transition-all shadow-xs group"
+              key={item}
+              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4 animate-pulse"
             >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <Link
-                    href={`/journeys/${journey.id}`}
-                    className="text-base font-bold text-slate-900 dark:text-slate-100 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors line-clamp-1"
-                  >
-                    {journey.title}
-                  </Link>
-                  <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0 border border-slate-200 dark:border-slate-700/60">
-                    #{journey.id}
-                  </span>
-                </div>
-
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                  {journey.description || 'No description provided.'}
-                </p>
+              <div className="h-5 w-2/3 rounded-md bg-[var(--bg-subtle)]" />
+              <div className="space-y-2">
+                <div className="h-3.5 w-full rounded bg-[var(--bg-subtle)]" />
+                <div className="h-3.5 w-4/5 rounded bg-[var(--bg-subtle)]" />
               </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
-                <Link
-                  href={`/journeys/${journey.id}`}
-                  className="font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 flex items-center gap-1 transition-colors"
-                >
-                  <span>Explore Journey</span>
-                  <span>→</span>
-                </Link>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => openEditModal(journey)}
-                    className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                    title="Edit journey"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                  </button>
-                  <button
-                    onClick={() => setDeletingJourney(journey)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg transition-colors cursor-pointer"
-                    title="Delete journey"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </button>
-                </div>
+              <div className="pt-4 border-t border-[var(--border-subtle)] flex justify-between">
+                <div className="h-4 w-24 rounded bg-[var(--bg-subtle)]" />
+                <div className="h-4 w-14 rounded bg-[var(--bg-subtle)]" />
               </div>
             </div>
           ))}
         </div>
-      )}
-
-      {/* Create Modal */}
-      {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl transition-all">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Create Learning Journey</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Start a new technical learning roadmap.
-            </p>
-
-            {formError && (
-              <div className="mt-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300">
-                {formError}
-              </div>
-            )}
-
-            <form onSubmit={handleCreate} className="mt-5 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Journey Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="e.g. Distributed Systems in Go"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Description (Optional)
-                </label>
-                <textarea
-                  rows={3}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="Key goals, architecture patterns, and learning objectives..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all resize-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
-                >
-                  {isSubmitting ? 'Creating...' : 'Create Roadmap'}
-                </button>
-              </div>
-            </form>
+      ) : journeys.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-12 text-center space-y-4">
+          <div className="mx-auto w-11 h-11 rounded-xl bg-teal-50 dark:bg-teal-500/15 border border-teal-200/70 dark:border-teal-500/25 flex items-center justify-center text-teal-600 dark:text-teal-400">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            </svg>
           </div>
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-[var(--text-main)]">
+              Create your first learning journey
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
+              Break a technical goal into sections, topics, and study notes, or let AI Mentor build a roadmap for you.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
+            >
+              Create Journey
+            </button>
+            <Link
+              href="/chat"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/30 transition-colors"
+            >
+              Ask AI Mentor
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {journeys.map((journey) => {
+            const p = progressByJourney[journey.id];
+            const totalTopics = p?.total_topics ?? 0;
+            const completedTopics = p?.completed_topics ?? 0;
+            const percentage = p ? Math.round(p.percentage) : 0;
+            const isComplete = Boolean(p && totalTopics > 0 && p.is_complete);
+            const isInProgress = Boolean(p && completedTopics > 0 && !isComplete);
+
+            return (
+              <div
+                key={journey.id}
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-5 hover:border-teal-500/45 transition-colors duration-150"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <Link
+                      href={`/journeys/${journey.id}`}
+                      className="text-base font-semibold leading-snug text-[var(--text-main)] hover:text-teal-600 dark:hover:text-teal-400 transition-colors break-words"
+                    >
+                      {journey.title}
+                    </Link>
+                    <span
+                      className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                        isComplete
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : isInProgress
+                            ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                            : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {isComplete ? 'Done' : isInProgress ? 'Active' : 'New'}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed line-clamp-2">
+                    {journey.description || 'No description added yet.'}
+                  </p>
+                </div>
+
+                <div className="space-y-3.5">
+                  {/* Inline Progress Summary */}
+                  <div className="space-y-1.5">
+                    <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-300 ${
+                          isComplete
+                            ? 'bg-emerald-500'
+                            : isInProgress
+                              ? 'bg-sky-500'
+                              : 'bg-slate-300 dark:bg-slate-600'
+                        }`}
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-[var(--text-muted)] tabular-nums">
+                      <span>
+                        {totalTopics > 0
+                          ? `${completedTopics} / ${totalTopics} topics`
+                          : 'No topics yet'}
+                      </span>
+                      <span className="font-semibold text-[var(--text-main)]">
+                        {totalTopics > 0 ? `${percentage}%` : '0%'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
+                    <Link
+                      href={`/journeys/${journey.id}`}
+                      className="font-semibold text-teal-600 dark:text-teal-400 hover:underline inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <span>Open roadmap</span>
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </Link>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(journey)}
+                        className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] rounded-lg transition-colors cursor-pointer"
+                        title="Edit journey"
+                        aria-label={`Edit ${journey.title}`}
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingJourney(journey)}
+                        className="p-1.5 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
+                        title="Delete journey"
+                        aria-label={`Delete ${journey.title}`}
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* Edit Modal */}
-      {editingJourney && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl transition-all">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Edit Learning Journey</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Update journey title or description.
-            </p>
-
-            {formError && (
-              <div className="mt-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300">
-                {formError}
-              </div>
-            )}
-
-            <form onSubmit={handleUpdate} className="mt-5 space-y-4">
+      {/* Create / Edit Modal */}
+      {(isCreateOpen || editingJourney) && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setIsCreateOpen(false);
+              setEditingJourney(null);
+            }
+          }}
+        >
+          <div className="w-full max-w-md max-h-[85dvh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
+            <div className="shrink-0 px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Journey Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
-                />
+                <h3 className="text-base font-semibold text-[var(--text-main)]">
+                  {editingJourney ? 'Edit Learning Journey' : 'Create Learning Journey'}
+                </h3>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  {editingJourney
+                    ? 'Update the title or focus description.'
+                    : 'Set a clear target title and optional cadence.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCreateOpen(false);
+                  setEditingJourney(null);
+                }}
+                aria-label="Close modal"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form
+              onSubmit={editingJourney ? handleUpdate : handleCreate}
+              className="flex flex-col flex-1 min-h-0 overflow-hidden"
+            >
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+                {formError && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300"
+                  >
+                    {formError}
+                  </div>
+                )}
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-[var(--text-main)]">
+                      Journey Title *
+                    </label>
+                    <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                      {formTitle.length}/100
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    placeholder="e.g. Distributed Systems in Go"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                    Description (Optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    maxLength={1000}
+                    value={formDescription}
+                    onChange={(e) => setFormDescription(e.target.value)}
+                    placeholder="Key goals, architecture patterns, and learning objectives..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 resize-none"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Description
-                </label>
-                <textarea
-                  rows={3}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all resize-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="shrink-0 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)] flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditingJourney(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  onClick={() => {
+                    setIsCreateOpen(false);
+                    setEditingJourney(null);
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
+                  disabled={isSubmitting || !formTitle.trim()}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  {isSubmitting ? 'Saving...' : 'Save Changes'}
+                  {isSubmitting
+                    ? 'Saving...'
+                    : editingJourney
+                      ? 'Save Changes'
+                      : 'Create Roadmap'}
                 </button>
               </div>
             </form>
@@ -387,23 +496,44 @@ function JourneysContent() {
 
       {/* Delete Confirmation Modal */}
       {deletingJourney && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl transition-all">
-            <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-3">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">Delete Journey?</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Are you sure you want to delete <strong className="text-slate-800 dark:text-slate-200">&ldquo;{deletingJourney.title}&rdquo;</strong>? This will permanently delete all its sections, topics, and notes.
-            </p>
-
-            <div className="mt-6 flex items-center justify-end gap-2.5">
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDeletingJourney(null);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </div>
               <button
                 type="button"
                 onClick={() => setDeletingJourney(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label="Close modal"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[var(--text-main)]">Delete Journey?</h3>
+              <p className="mt-1 text-xs text-[var(--text-muted)] leading-relaxed break-words">
+                Are you sure you want to delete{' '}
+                <strong className="text-[var(--text-main)]">&ldquo;{deletingJourney.title}&rdquo;</strong>?
+                This permanently removes all its sections, topics, and study notes.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingJourney(null)}
+                className="px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -411,7 +541,7 @@ function JourneysContent() {
                 type="button"
                 onClick={handleDelete}
                 disabled={isSubmitting}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50 transition-[background-color,transform] duration-150 active:scale-[0.98] cursor-pointer"
               >
                 {isSubmitting ? 'Deleting...' : 'Delete Permanently'}
               </button>

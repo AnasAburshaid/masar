@@ -362,5 +362,82 @@ class TestRevisionAndNotificationsAPI(unittest.TestCase):
         )
 
 
+class TestRevisionEndToEndJsonStorage(unittest.TestCase):
+    """Verify full stack works end-to-end with the default JSON storage backend as well."""
+
+    def test_json_storage_revision_and_notification_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_path = Path(tmpdir) / "masar_e2e.json"
+            settings = Settings(
+                environment="testing",
+                strict_auth=True,
+                storage_type="json",
+                data_file=data_path,
+                ai_provider="mock",
+                enable_background_revision_worker=False,
+            )
+            app = create_app(settings=settings)
+            mock_provider = MockAIProvider()
+            app.state.ai_service._provider = mock_provider
+            client = TestClient(app)
+
+            client.post("/auth/register", json={"email": "json_u@example.com", "password": "Password123!"})
+            token = client.post(
+                "/auth/login", json={"email": "json_u@example.com", "password": "Password123!"}
+            ).json()["access_token"]
+            headers = {"Authorization": f"Bearer {token}"}
+
+            j = client.post("/journeys", json={"title": "Go", "description": "Concurrency"}, headers=headers).json()
+            s = client.post("/sections", json={"journey_id": j["id"], "title": "Channels"}, headers=headers).json()
+            t = client.post("/topics", json={"section_id": s["id"], "title": "Select Statement"}, headers=headers).json()
+            client.post("/notes", json={"topic_id": t["id"], "content": "Multiplexes channel ops."}, headers=headers)
+            client.patch(f"/topics/{t['id']}/complete", headers=headers)
+
+            mock_provider.enqueue_response(
+                json.dumps(
+                    {
+                        "status": "ok",
+                        "flashcards": [
+                            {"front": "What does select do?", "back": "Waits on multiple channel operations.", "topic_id": t["id"]}
+                        ],
+                    }
+                )
+            )
+            self.assertEqual(
+                client.post(
+                    f"/revision/targets/topic/{t['id']}/flashcards/generate",
+                    json={"flashcard_count": 1},
+                    headers=headers,
+                ).status_code,
+                200,
+            )
+
+            me = client.get("/auth/me", headers=headers).json()
+            rev_repo = app.state.revision_service._revision_repo
+            sched = rev_repo.get_schedule_for_target(me["id"], "topic", t["id"])
+            assert sched is not None
+            sched.next_review_at = datetime.now(timezone.utc) - timedelta(hours=1)
+            rev_repo.update_schedule(sched)
+
+            app.state.notification_service.scan_due_revisions_and_notify()
+            due = client.get("/revision/due", headers=headers).json()
+            self.assertEqual(len(due), 1)
+            self.assertEqual(len(client.get("/notifications?unread_only=true", headers=headers).json()), 1)
+
+            sess = client.post(f"/revision/targets/topic/{t['id']}/sessions", headers=headers).json()
+            cards = client.get(f"/revision/targets/topic/{t['id']}/flashcards", headers=headers).json()
+            client.post(
+                f"/revision/sessions/{sess['id']}/flashcards/rate",
+                json={"ratings": [{"flashcard_id": cards[0]["id"], "outcome": "good"}]},
+                headers=headers,
+            )
+            done = client.post(f"/revision/sessions/{sess['id']}/complete", json={}, headers=headers)
+            self.assertEqual(done.status_code, 200)
+            self.assertEqual(done.json()["schedule"]["state"], "review")
+            self.assertEqual(client.get("/revision/due", headers=headers).json(), [])
+            self.assertEqual(len(client.get(f"/revision/targets/topic/{t['id']}/history", headers=headers).json()), 1)
+            self.assertTrue(data_path.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

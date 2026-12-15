@@ -17,6 +17,7 @@ from masar.application.interfaces.repositories.profile_repository import (
 from masar.application.services.action_service import ActionService
 from masar.application.services.ai_service import AIService
 from masar.application.services.tool_registry import ServicesBundle
+from masar.domain.exceptions.ai import AIProviderError
 from masar.domain.exceptions.base import EmptyFieldError, InvalidIdError
 from masar.domain.exceptions.conversation import (
     ConversationAccessDeniedError,
@@ -350,6 +351,24 @@ class ConversationService:
         )
         return saved_user_msg, saved_assistant_msg, proposal
 
+    _DEFAULT_TITLES: tuple[str, ...] = ("new conversation", "new chat")
+    _MAX_CONTEXT_MESSAGES: int = 24
+
+    @staticmethod
+    def _build_auto_title(content: str) -> str:
+        """Generate a clean, concise conversation title from the first user message."""
+        first_line = content.splitlines()[0].strip() if content else ""
+        cleaned = re.sub(r"^[#>*`\-\s]+", "", first_line)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        if not cleaned:
+            return "Learning Chat"
+        if len(cleaned) <= 45:
+            return cleaned
+        trimmed = cleaned[:45].rsplit(" ", 1)[0].strip()
+        if len(trimmed) < 12:
+            trimmed = cleaned[:45].strip()
+        return f"{trimmed}..."
+
     def send_message_detailed(
         self,
         conversation_id: int,
@@ -369,25 +388,11 @@ class ConversationService:
             raise EmptyFieldError("Message content cannot be empty.")
         clean_content = content.strip()
 
-        # 1. Persist the user's incoming message
-        user_msg = ConversationMessage(
-            conversation_id=conversation_id,
-            role="user",
-            content=clean_content,
-        )
-        saved_user_msg = self._repo.add_message(user_msg)
+        # 1. Retrieve prior conversation history without prematurely persisting user_msg
+        prior_messages = self._repo.get_messages_by_conversation_id(conversation_id)
+        bounded_history = prior_messages[-self._MAX_CONTEXT_MESSAGES :]
 
-        # 2. Automatically generate title if still default
-        if conv.title == "New Conversation":
-            first_line = clean_content.split("\n")[0][:45].strip()
-            new_title = f"{first_line}..." if len(clean_content) > 45 else first_line
-            conv.update_title(new_title or "Learning Chat")
-            self._repo.update_conversation(conv)
-
-        # 3. Retrieve conversation history for multi-turn context
-        all_messages = self._repo.get_messages_by_conversation_id(conversation_id)
-
-        # 4. Construct ChatMessage dialogue with system instructions and user context
+        # 2. Construct ChatMessage dialogue with system instructions and user context
         user_context = self._build_user_context(user_id)
         effective_system_prompt = self._system_prompt
         if user_context:
@@ -410,17 +415,19 @@ class ConversationService:
         dialogue: list[ChatMessage] = [
             ChatMessage(role="system", content=effective_system_prompt)
         ]
-        for m in all_messages:
+        for m in bounded_history:
             dialogue.append(ChatMessage(role=m.role, content=m.content))
+        dialogue.append(ChatMessage(role="user", content=clean_content))
 
-        # 5. Call AI Service
+        # 3. Call AI Service before committing turn messages so failures leave no half-turns
         ai_response = self._ai.chat(messages=dialogue)
+        raw_reply = ai_response.content or ""
 
-        # 6. Extract any action proposals or planning questionnaires embedded in the AI response
-        cleaned_content, proposal_data = self._extract_action_proposal(ai_response.content)
+        # 4. Extract any action proposals or planning questionnaires embedded in the AI response
+        cleaned_content, proposal_data = self._extract_action_proposal(raw_reply)
         cleaned_content, planning_questions = self._extract_planning_questions(cleaned_content)
 
-        proposal: Optional[ActionProposal] = None
+        proposed_actions: list[ProposedAction] = []
         if proposal_data and self._action_service is not None:
             raw_actions = proposal_data.get("actions", [])
             proposed_actions = [
@@ -433,15 +440,32 @@ class ConversationService:
                 for a in raw_actions
                 if isinstance(a, dict) and "tool" in a
             ]
+
+        if not cleaned_content.strip():
             if proposed_actions:
-                proposal = self._action_service.create_proposal(
-                    conversation_id=conversation_id,
-                    user_id=user_id,
-                    title=proposal_data.get("title", "Proposed Actions"),
-                    actions=proposed_actions,
+                proposal_title = str(proposal_data.get("title") or "Roadmap Update").strip() if proposal_data else "Roadmap Update"
+                cleaned_content = (
+                    f"I prepared an action plan: {proposal_title}. "
+                    "Please review and approve or decline it below."
+                )
+            elif planning_questions:
+                cleaned_content = (
+                    "Please answer these quick planning questions so I can build a personalized roadmap for you."
+                )
+            else:
+                raise AIProviderError(
+                    "AI returned an empty response. Please try sending your message again."
                 )
 
-        # 7. Persist assistant reply
+        # 5. Persist user message now that the AI turn succeeded
+        user_msg = ConversationMessage(
+            conversation_id=conversation_id,
+            role="user",
+            content=clean_content,
+        )
+        saved_user_msg = self._repo.add_message(user_msg)
+
+        # 6. Persist assistant reply BEFORE creating proposal so proposal timestamp stays after reply
         assistant_msg = ConversationMessage(
             conversation_id=conversation_id,
             role="assistant",
@@ -449,8 +473,20 @@ class ConversationService:
         )
         saved_assistant_msg = self._repo.add_message(assistant_msg)
 
-        # 8. Bump conversation updated_at
-        conv.updated_at = datetime.now(timezone.utc)
+        proposal: Optional[ActionProposal] = None
+        if proposed_actions and self._action_service is not None and proposal_data is not None:
+            proposal = self._action_service.create_proposal(
+                conversation_id=conversation_id,
+                user_id=user_id,
+                title=proposal_data.get("title", "Proposed Actions"),
+                actions=proposed_actions,
+            )
+
+        # 7. Auto-generate title if still default ("New Conversation" or "New Chat")
+        if conv.title.strip().lower() in self._DEFAULT_TITLES:
+            conv.update_title(self._build_auto_title(clean_content))
+        else:
+            conv.updated_at = datetime.now(timezone.utc)
         self._repo.update_conversation(conv)
 
         return saved_user_msg, saved_assistant_msg, proposal, planning_questions

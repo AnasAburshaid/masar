@@ -50,7 +50,7 @@ export default function HomePage() {
           {isAuthenticated ? (
             <Link
               href="/dashboard"
-              className="px-6 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-semibold text-sm active:scale-[0.98] transition-all"
+              className="px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 font-semibold text-sm active:scale-[0.98] transition-all"
             >
               Open dashboard
             </Link>
@@ -58,7 +58,7 @@ export default function HomePage() {
             <>
               <Link
                 href="/register"
-                className="px-6 py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-semibold text-sm active:scale-[0.98] transition-all"
+                className="px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 font-semibold text-sm active:scale-[0.98] transition-all"
               >
                 Start learning free
               </Link>
@@ -93,7 +93,7 @@ export default function HomePage() {
                   onClick={() => setActiveTab(tab)}
                   className={`px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors cursor-pointer ${
                     activeTab === tab
-                      ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                      ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
@@ -110,14 +110,14 @@ export default function HomePage() {
                   <span className="text-sm font-semibold text-[var(--text-main)]">
                     Distributed Backend Systems
                   </span>
-                  <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  <span className="text-xs font-semibold tabular-nums text-teal-600 dark:text-teal-400">
                     {completionPct}% complete ({completedCount}/{topics.length})
                   </span>
                 </div>
 
                 <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-300"
+                    className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300"
                     style={{ width: `${completionPct}%` }}
                   />
                 </div>
@@ -133,7 +133,7 @@ export default function HomePage() {
                       <span
                         className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border transition-colors ${
                           topic.completed
-                            ? 'bg-emerald-600 border-emerald-600 dark:bg-emerald-500 dark:border-emerald-500 text-white dark:text-zinc-950'
+                            ? 'bg-teal-600 border-teal-600 dark:bg-teal-500 dark:border-teal-500 text-white dark:text-slate-950'
                             : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
                         }`}
                       >
@@ -182,7 +182,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setProposalStatus('approved')}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 transition-colors cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
                     >
                       Approve
                     </button>
@@ -229,7 +229,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setSkillStatus('confirmed')}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 transition-colors cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
                     >
                       Confirm
                     </button>

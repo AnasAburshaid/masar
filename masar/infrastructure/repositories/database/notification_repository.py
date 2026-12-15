@@ -44,9 +44,15 @@ class SqlNotificationRepository(NotificationRepository):
             created_at=model.created_at,
         )
 
+    def _refresh_snapshot(self) -> None:
+        if not (self._session.dirty or self._session.new or self._session.deleted):
+            self._session.rollback()
+            self._session.expire_all()
+
     def exists_for_due_cycle(
         self, user_id: int, schedule_id: int, due_cycle_at: datetime
     ) -> bool:
+        self._refresh_snapshot()
         target_cycle = _utc(due_cycle_at)
         stmt = select(NotificationModel.due_cycle_at).where(
             NotificationModel.user_id == user_id,
@@ -96,12 +102,14 @@ class SqlNotificationRepository(NotificationRepository):
         return self._to_entity(model)
 
     def get_by_id(self, notification_id: int) -> Notification | None:
+        self._refresh_snapshot()
         model = self._session.get(NotificationModel, notification_id)
         return self._to_entity(model) if model else None
 
     def list_by_user(
         self, user_id: int, *, unread_only: bool = False
     ) -> list[Notification]:
+        self._refresh_snapshot()
         stmt = select(NotificationModel).where(NotificationModel.user_id == user_id)
         if unread_only:
             stmt = stmt.where(NotificationModel.is_read.is_(False))
@@ -109,6 +117,7 @@ class SqlNotificationRepository(NotificationRepository):
         return [self._to_entity(m) for m in self._session.scalars(stmt).all()]
 
     def count_unread(self, user_id: int) -> int:
+        self._refresh_snapshot()
         stmt = select(func.count(NotificationModel.id)).where(
             NotificationModel.user_id == user_id,
             NotificationModel.is_read.is_(False),

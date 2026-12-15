@@ -226,6 +226,29 @@ class TestConversationAPI(unittest.TestCase):
         self.assertEqual(pq["questions"][0]["options"][-1], "Other")
         self.assertTrue(pq["questions"][0]["allows_other"])
 
+    def test_send_message_auto_titles_new_chat_in_response_and_persistence(self) -> None:
+        conv_res = self.client.post(
+            "/conversations",
+            json={"title": "New Chat"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(conv_res.status_code, 201)
+        conv_id = conv_res.json()["id"]
+
+        msg_res = self.client.post(
+            f"/conversations/{conv_id}/messages",
+            json={"content": "Design a distributed caching architecture"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(msg_res.status_code, 201)
+        payload = msg_res.json()
+        self.assertIsNotNone(payload.get("conversation_title"))
+        self.assertIn("Design a distributed caching", payload["conversation_title"])
+
+        detail_res = self.client.get(f"/conversations/{conv_id}", headers=self.headers_a)
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertEqual(detail_res.json()["title"], payload["conversation_title"])
+
 
 if __name__ == "__main__":
     unittest.main()

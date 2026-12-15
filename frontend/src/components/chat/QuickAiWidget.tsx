@@ -74,7 +74,7 @@ export function QuickAiWidget() {
           {/* Header */}
           <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="w-2 h-2 rounded-full bg-indigo-500" />
               <span className="text-xs font-semibold text-[var(--text-main)]">
                 Quick AI Mentor
               </span>
@@ -83,7 +83,7 @@ export function QuickAiWidget() {
             <div className="flex items-center gap-2.5">
               <Link
                 href="/chat"
-                className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
               >
                 Open full view
               </Link>
@@ -112,7 +112,7 @@ export function QuickAiWidget() {
                   key={idx}
                   className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
                     m.role === 'user'
-                      ? 'ml-8 bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                      ? 'ml-8 bg-indigo-600 text-white dark:bg-indigo-500'
                       : 'mr-4 bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-main)]'
                   }`}
                 >
@@ -144,13 +144,13 @@ export function QuickAiWidget() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask anything..."
-              className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400"
+              className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500"
             />
             <button
               type="submit"
               disabled={!input.trim() || isSending}
               aria-label="Send message"
-              className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 disabled:opacity-40 transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white disabled:opacity-40 transition-colors cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 12h14M12 5l7 7-7 7" />
@@ -166,7 +166,7 @@ export function QuickAiWidget() {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Close Quick AI Mentor' : 'Open Quick AI Mentor'}
         title="Quick AI Mentor"
-        className="h-12 px-4 rounded-2xl bg-zinc-950 hover:bg-zinc-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 shadow-[0_12px_30px_-8px_rgba(9,9,11,0.35)] flex items-center gap-2 active:scale-[0.96] transition-all cursor-pointer"
+        className="h-12 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white shadow-[0_12px_30px_-8px_rgba(79,70,229,0.45)] flex items-center gap-2 active:scale-[0.96] transition-all cursor-pointer"
       >
         {isOpen ? (
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
