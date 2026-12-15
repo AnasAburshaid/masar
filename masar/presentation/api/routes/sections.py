@@ -3,14 +3,20 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, status
 
+from masar.application.schemas.journey_structure import FullSectionResponseSchema
 from masar.application.schemas.section import (
     SectionCreateSchema,
     SectionResponseSchema,
     SectionUpdateSchema,
 )
-from masar.application.services import SectionService
+from masar.application.services import JourneyStructureService, SectionService
 from masar.domain.models import User
-from masar.presentation.api.dependencies import get_current_user, get_section_service
+from masar.presentation.api.dependencies import (
+    get_current_user,
+    get_journey_structure_service,
+    get_section_service,
+)
+from masar.presentation.api.routes._journey_mappers import to_full_section_response
 
 router = APIRouter(tags=["Sections"])
 
@@ -54,6 +60,22 @@ def get_section(
     """Retrieve details of a single section."""
     section = section_service.get_section(section_id, user_id=current_user.id)
     return SectionResponseSchema.model_validate(section)
+
+
+@router.get(
+    "/sections/{section_id}/full",
+    response_model=FullSectionResponseSchema,
+    status_code=status.HTTP_200_OK,
+    summary="Get complete phase details including modules, projects, checklists, notes, and progress",
+)
+def get_full_section(
+    section_id: Annotated[int, Path(..., gt=0, description="The positive ID of the section/phase")],
+    structure_service: Annotated[JourneyStructureService, Depends(get_journey_structure_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> FullSectionResponseSchema:
+    """Retrieve complete details for a single learning phase/section."""
+    detail = structure_service.get_full_section(section_id, user_id=current_user.id)
+    return to_full_section_response(detail)
 
 
 @router.get(

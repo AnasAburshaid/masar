@@ -11,7 +11,9 @@ from masar.application.services import (
     AssessmentService,
     ConversationService,
     DocumentService,
+    JourneyGenerationService,
     JourneyService,
+    JourneyStructureService,
     LearningObjectiveService,
     NoteService,
     NotificationService,
@@ -134,6 +136,8 @@ def get_conversation_service(request: Request) -> ConversationService:
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=get_profile_service(request),
+        learning_objective_service=get_learning_objective_service(request),
+        project_requirement_service=get_project_requirement_service(request),
     )
     action_service = get_action_service(request)
     doc_service = get_document_service(request)
@@ -170,6 +174,8 @@ def get_action_service(request: Request) -> ActionService:
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=get_profile_service(request),
+        learning_objective_service=get_learning_objective_service(request),
+        project_requirement_service=get_project_requirement_service(request),
     )
     service = build_action_service(settings=settings, services_bundle=bundle)
     request.app.state.action_service = service
@@ -231,6 +237,8 @@ def get_recommendation_service(request: Request) -> RecommendationService:
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=get_profile_service(request),
+        learning_objective_service=get_learning_objective_service(request),
+        project_requirement_service=get_project_requirement_service(request),
     )
     ai_service = get_ai_service(request)
     profile_service = get_profile_service(request)
@@ -263,6 +271,8 @@ def get_assessment_service(request: Request) -> AssessmentService:
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=get_profile_service(request),
+        learning_objective_service=get_learning_objective_service(request),
+        project_requirement_service=get_project_requirement_service(request),
     )
     service = build_assessment_service(settings=settings, services_bundle=bundle)
     request.app.state.assessment_service = service
@@ -291,6 +301,8 @@ def get_assessment_generation_service(request: Request) -> AssessmentGenerationS
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=get_profile_service(request),
+        learning_objective_service=get_learning_objective_service(request),
+        project_requirement_service=get_project_requirement_service(request),
     )
     assessment_service = get_assessment_service(request)
     ai_service = get_ai_service(request)
@@ -323,6 +335,8 @@ def get_revision_service(request: Request) -> RevisionService:
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=get_profile_service(request),
+        learning_objective_service=get_learning_objective_service(request),
+        project_requirement_service=get_project_requirement_service(request),
     )
     service = build_revision_service(settings=settings, services_bundle=bundle)
     request.app.state.revision_service = service
@@ -351,6 +365,8 @@ def get_revision_generation_service(request: Request) -> RevisionGenerationServi
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=get_profile_service(request),
+        learning_objective_service=get_learning_objective_service(request),
+        project_requirement_service=get_project_requirement_service(request),
     )
     revision_service = get_revision_service(request)
     assessment_service = get_assessment_service(request)
@@ -385,6 +401,8 @@ def get_notification_service(request: Request) -> NotificationService:
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=get_profile_service(request),
+        learning_objective_service=get_learning_objective_service(request),
+        project_requirement_service=get_project_requirement_service(request),
     )
     revision_service = get_revision_service(request)
     service = build_notification_service(
@@ -415,6 +433,8 @@ def get_revision_session_service(request: Request) -> RevisionSessionService:
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=get_profile_service(request),
+        learning_objective_service=get_learning_objective_service(request),
+        project_requirement_service=get_project_requirement_service(request),
     )
     revision_service = get_revision_service(request)
     assessment_service = get_assessment_service(request)
@@ -466,6 +486,44 @@ def get_project_requirement_service(request: Request) -> ProjectRequirementServi
     services_tuple = get_services(request)
     service = build_project_requirement_service(settings=settings, services_tuple=services_tuple)
     request.app.state.project_requirement_service = service
+    return service
+
+
+def get_journey_generation_service(request: Request) -> JourneyGenerationService:
+    """Dependency provider for JourneyGenerationService."""
+    if (
+        hasattr(request.app.state, "journey_generation_service")
+        and request.app.state.journey_generation_service is not None
+    ):
+        return request.app.state.journey_generation_service  # type: ignore[no-any-return]
+    from masar.container import build_journey_generation_service
+
+    settings = get_app_settings(request)
+    ai_service = get_ai_service(request)
+    service = build_journey_generation_service(settings=settings, ai_service=ai_service)
+    request.app.state.journey_generation_service = service
+    return service
+
+
+def get_journey_structure_service(request: Request) -> JourneyStructureService:
+    """Dependency provider for JourneyStructureService."""
+    if (
+        hasattr(request.app.state, "journey_structure_service")
+        and request.app.state.journey_structure_service is not None
+    ):
+        return request.app.state.journey_structure_service  # type: ignore[no-any-return]
+    from masar.container import build_journey_structure_service
+
+    settings = get_app_settings(request)
+    services_tuple = get_services(request)
+    service = build_journey_structure_service(
+        settings=settings,
+        services_tuple=services_tuple,
+        document_service=get_document_service(request),
+        journey_generation_service=get_journey_generation_service(request),
+        ai_service=get_ai_service(request),
+    )
+    request.app.state.journey_structure_service = service
     return service
 
 

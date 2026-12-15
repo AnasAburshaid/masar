@@ -13,8 +13,8 @@ masar/presentation/
 ├── api/                        # FastAPI REST API implementation
 │   ├── routes/                 # Endpoint routers organized by business domain
 │   │   ├── auth.py             # /auth/register, /auth/login, /auth/me
-│   │   ├── journeys.py         # /journeys (CRUD for user-owned roadmaps)
-│   │   ├── sections.py         # /sections & /journeys/{journey_id}/sections
+│   │   ├── journeys.py         # /journeys (CRUD, /{id}/full, /from-document/{doc_id}, /from-plan)
+│   │   ├── sections.py         # /sections, /sections/{id}/full & /journeys/{journey_id}/sections
 │   │   ├── topics.py           # /topics & status toggles (/complete, /pending)
 │   │   ├── learning_objectives.py # /objectives & /topics/{topic_id}/objectives (CRUD, toggle, complete)
 │   │   ├── project_requirements.py # /requirements & /topics/{topic_id}/requirements (CRUD, toggle, complete)
