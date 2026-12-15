@@ -177,9 +177,14 @@ def send_message(
         content=payload.content,
         document_id=payload.document_id,
     )
+    updated_conv, _ = conversation_service.get_conversation(
+        conversation_id=conversation_id,
+        user_id=current_user.id or 1,
+    )
     return SendMessageResponseSchema(
         user_message=MessageResponseSchema.model_validate(user_msg),
         assistant_message=MessageResponseSchema.model_validate(assistant_msg),
+        conversation_title=updated_conv.title,
         action_proposal=ActionProposalResponseSchema.model_validate(proposal) if proposal else None,
         planning_questions=PlanningQuestionnaireSchema.model_validate(planning_questions) if planning_questions else None,
     )

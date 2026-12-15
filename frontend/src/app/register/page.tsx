@@ -60,15 +60,15 @@ export default function RegisterPage() {
     password.length > 0 && confirmPassword.length > 0 && password === confirmPassword;
 
   return (
-    <div className="relative flex-1 flex items-center justify-center px-4 py-12 sm:px-6 overflow-hidden bg-[#f7f9fc] dark:bg-[#07090f] transition-colors duration-200">
+    <div className="relative flex-1 flex items-center justify-center px-4 py-12 sm:px-6 overflow-hidden bg-[var(--bg-page)] transition-colors duration-200">
       {/* Subtle Atmospheric Backdrop (Light & Dark) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(16,185,129,0.13),transparent_65%)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(16,185,129,0.18),transparent_65%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(13,148,136,0.12),transparent_65%)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(20,184,166,0.16),transparent_65%)]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(20,184,166,0.08),transparent_60%)] dark:bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(45,212,191,0.09),transparent_60%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(79,70,229,0.07),transparent_60%)] dark:bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(99,102,241,0.09),transparent_60%)]"
       />
 
       <div className="relative z-10 w-full max-w-[400px] space-y-6">
@@ -77,7 +77,7 @@ export default function RegisterPage() {
           <Link
             href="/"
             aria-label="Masar Home"
-            className="w-11 h-11 rounded-2xl bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white dark:text-zinc-950 shadow-[0_8px_20px_-6px_rgba(5,150,105,0.45)] dark:shadow-[0_8px_24px_-6px_rgba(16,185,129,0.4)] transition-transform hover:scale-[1.04]"
+            className="w-11 h-11 rounded-2xl bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white dark:text-slate-950 shadow-[0_8px_20px_-6px_rgba(13,148,136,0.45)] transition-transform hover:scale-[1.04]"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path
@@ -215,7 +215,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 disabled:opacity-50 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full mt-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -233,7 +233,7 @@ export default function RegisterPage() {
           Already have an account?{' '}
           <Link
             href="/login"
-            className="font-semibold text-zinc-950 dark:text-zinc-100 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+            className="font-semibold text-[var(--text-main)] hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
           >
             Sign in
           </Link>

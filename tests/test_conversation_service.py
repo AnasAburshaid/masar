@@ -427,6 +427,85 @@ class TestConversationService(unittest.TestCase):
             self.assertEqual(svc2.list_conversations(user_id=101), [])
             self.assertEqual(len(svc2.list_conversations(user_id=202)), 1)
 
+    def test_send_message_auto_titles_new_chat_and_leaves_no_orphan_on_failure(self) -> None:
+        from masar.domain.exceptions.ai import AITimeoutError
+
+        conv = self.service.create_conversation(user_id=1, title="New Chat")
+        conv_id = conv.id or 1
+
+        # Simulate AI timeout — user message must NOT be persisted as an orphan
+        self.mock_ai.set_error(AITimeoutError("Simulated timeout"))
+        with self.assertRaises(AITimeoutError):
+            self.service.send_message_detailed(
+                conversation_id=conv_id,
+                user_id=1,
+                content="Explain PostgreSQL MVCC internals clearly",
+            )
+
+        reloaded_conv, msgs_after_fail = self.service.get_conversation(conv_id, user_id=1)
+        self.assertEqual(len(msgs_after_fail), 0)
+        self.assertEqual(reloaded_conv.title, "New Chat")
+
+        # Now AI succeeds -> user + assistant messages persisted and "New Chat" renamed
+        self.mock_ai.reset()
+        self.mock_ai.enqueue_response("MVCC maintains snapshot visibility per transaction.")
+        self.service.send_message_detailed(
+            conversation_id=conv_id,
+            user_id=1,
+            content="Explain PostgreSQL MVCC internals clearly",
+        )
+        updated_conv, msgs_after_ok = self.service.get_conversation(conv_id, user_id=1)
+        self.assertEqual(len(msgs_after_ok), 2)
+        self.assertIn("Explain PostgreSQL MVCC internals", updated_conv.title)
+
+    def test_proposal_only_reply_gets_fallback_assistant_text_and_orders_after_assistant_msg(self) -> None:
+        from masar.application.services.action_service import ActionService
+        from masar.application.services.tool_registry import ToolRegistry
+        from masar.infrastructure.repositories.in_memory.action_proposal_repository import (
+            InMemoryActionProposalRepository,
+        )
+        from masar.infrastructure.repositories.in_memory.profile_repository import (
+            InMemoryProfileRepository,
+        )
+
+        j_repo = InMemoryJourneyRepository()
+        s_repo = InMemorySectionRepository()
+        t_repo = InMemoryTopicRepository()
+        n_repo = InMemoryNoteRepository()
+        p_repo = InMemoryProfileRepository()
+        bundle = ServicesBundle(
+            journey_service=JourneyService(j_repo, s_repo, t_repo, n_repo),
+            section_service=SectionService(s_repo, j_repo, t_repo, n_repo),
+            topic_service=TopicService(t_repo, s_repo, n_repo, j_repo),
+            note_service=NoteService(n_repo, t_repo, s_repo, j_repo),
+            progress_service=ProgressService(j_repo, s_repo, t_repo),
+            profile_service=None,
+        )
+        action_svc = ActionService(
+            proposal_repository=InMemoryActionProposalRepository(),
+            tool_registry=ToolRegistry(),
+            services_bundle=bundle,
+        )
+        svc = ConversationService(
+            conversation_repository=self.repo,
+            ai_service=self.ai_service,
+            action_service=action_svc,
+        )
+
+        conv = svc.create_conversation(user_id=1, title="New Chat")
+        self.mock_ai.enqueue_response(
+            '{"action_proposal": {"title": "Go Sprint", "actions": [{"tool": "create_journey", "description": "Create Go journey", "parameters": {"title": "Go Backend", "description": "Focus on concurrency"}, "is_destructive": false}]}}'
+        )
+        _, assistant_msg, proposal, _ = svc.send_message_detailed(
+            conversation_id=conv.id or 1,
+            user_id=1,
+            content="Create a Go roadmap",
+        )
+        self.assertTrue(len(assistant_msg.content) > 0)
+        self.assertIsNotNone(proposal)
+        assert proposal is not None
+        self.assertGreaterEqual(proposal.created_at, assistant_msg.created_at)
+
 
 if __name__ == "__main__":
     unittest.main()

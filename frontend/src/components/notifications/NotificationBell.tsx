@@ -170,7 +170,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
           />
         </svg>
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 text-[10px] font-bold flex items-center justify-center leading-none">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-teal-600 dark:bg-teal-500 text-white dark:text-slate-950 text-[10px] font-bold flex items-center justify-center leading-none">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -194,7 +194,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                 type="button"
                 onClick={() => void handleMarkAllRead()}
                 disabled={isMarkingAll}
-                className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-50 cursor-pointer"
+                className="text-[11px] font-medium text-teal-600 dark:text-teal-400 hover:underline disabled:opacity-50 cursor-pointer"
               >
                 {isMarkingAll ? 'Updating…' : 'Mark all read'}
               </button>
@@ -243,7 +243,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                   className={`p-3.5 transition-colors cursor-pointer ${
                     item.is_read
                       ? 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]/60 opacity-80'
-                      : 'bg-emerald-500/5 hover:bg-emerald-500/10'
+                      : 'bg-teal-500/5 hover:bg-teal-500/10'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -253,7 +253,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                         className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
                           item.is_read
                             ? 'bg-[var(--border-strong)]'
-                            : 'bg-emerald-600 dark:bg-emerald-400'
+                            : 'bg-teal-600 dark:bg-teal-400'
                         }`}
                       />
                       <div className="min-w-0 space-y-1">
@@ -272,7 +272,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                       <button
                         type="button"
                         onClick={(e) => void handleMarkReadOnly(e, item)}
-                        className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0 cursor-pointer"
+                        className="text-[10px] font-medium text-teal-600 dark:text-teal-400 hover:underline shrink-0 cursor-pointer"
                       >
                         Read
                       </button>

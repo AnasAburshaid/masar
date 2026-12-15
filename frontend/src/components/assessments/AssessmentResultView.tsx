@@ -180,7 +180,7 @@ export function AssessmentResultView({
             <button
               type="button"
               onClick={() => void loadResultData()}
-              className="px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
             >
               Try Again
             </button>
@@ -213,7 +213,7 @@ export function AssessmentResultView({
             {effectiveTopicId && (
               <Link
                 href={`/topics/${effectiveTopicId}/assessment?attemptId=${attemptResult.id}&assessmentId=${attemptResult.assessment_id}${journeyId ? `&journeyId=${journeyId}` : ''}`}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 text-xs font-semibold transition-colors"
+                className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors"
               >
                 Continue Assessment
               </Link>
@@ -255,7 +255,7 @@ export function AssessmentResultView({
             type="button"
             disabled={isRetaking || !effectiveTopicId}
             onClick={() => void handleRetake()}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-60 text-white dark:text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-60 text-white dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
           >
             {isRetaking ? 'Starting Retake...' : 'Retake Assessment'}
           </button>
@@ -591,7 +591,7 @@ export function AssessmentResultView({
             type="button"
             disabled={isRetaking || !effectiveTopicId}
             onClick={() => void handleRetake()}
-            className="w-full py-2.5 px-4 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 disabled:opacity-60 text-white dark:text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-60 text-white dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
           >
             {isRetaking ? 'Starting New Attempt...' : 'Retake Without Overwriting'}
           </button>

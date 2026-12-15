@@ -580,9 +580,9 @@ export function TopicAssessmentWorkspace({
                       disabled={isGenerating}
                       aria-pressed={selected}
                       onClick={() => setQuestionCount(count)}
-                      className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                      className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
                         selected
-                          ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                          ? 'border-teal-600 dark:border-teal-500 bg-teal-500/10 text-teal-700 dark:text-teal-300'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
@@ -608,16 +608,16 @@ export function TopicAssessmentWorkspace({
                       disabled={isGenerating}
                       aria-pressed={selected}
                       onClick={() => setDifficulty(opt.value)}
-                      className={`p-3 rounded-xl border text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                      className={`p-3 rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
                         selected
-                          ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-500/10'
+                          ? 'border-teal-600 dark:border-teal-500 bg-teal-500/10'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
                       <div
                         className={`text-xs sm:text-sm font-semibold ${
                           selected
-                            ? 'text-emerald-700 dark:text-emerald-300'
+                            ? 'text-teal-700 dark:text-teal-300'
                             : 'text-[var(--text-main)]'
                         }`}
                       >
@@ -636,9 +636,9 @@ export function TopicAssessmentWorkspace({
               <div
                 role="status"
                 aria-live="polite"
-                className="p-3.5 rounded-xl bg-emerald-500/8 border border-emerald-500/25 flex items-center gap-3 text-xs text-emerald-800 dark:text-emerald-200"
+                className="p-3.5 rounded-xl bg-teal-500/8 border border-teal-500/25 flex items-center gap-3 text-xs text-teal-800 dark:text-teal-200"
               >
-                <span className="w-4 h-4 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin shrink-0" />
+                <span className="w-4 h-4 rounded-full border-2 border-teal-600 border-t-transparent animate-spin shrink-0" />
                 <span>
                   Generating {questionCount} {difficulty} questions grounded in your notes and roadmap...
                 </span>
@@ -648,7 +648,7 @@ export function TopicAssessmentWorkspace({
             <button
               type="submit"
               disabled={isGenerating}
-              className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-60 text-white dark:text-zinc-950 text-sm font-semibold transition-[background-color,transform] duration-150 active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="w-full py-3 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-60 text-white dark:text-slate-950 text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
             >
               {isGenerating ? (
                 <>
@@ -768,14 +768,14 @@ export function TopicAssessmentWorkspace({
                 </span>
                 <span aria-hidden="true" className="text-[var(--border-strong)]">|</span>
                 <span>
-                  <strong className="text-emerald-700 dark:text-emerald-300">{answeredCount}</strong>/{totalQuestions} answered
+                  <strong className="text-teal-700 dark:text-teal-300">{answeredCount}</strong>/{totalQuestions} answered
                 </span>
               </div>
             </div>
 
             <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
               <div
-                className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500 transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -792,7 +792,7 @@ export function TopicAssessmentWorkspace({
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] capitalize">
                     {currentQuestion.difficulty}
                   </span>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 text-[11px] font-medium">
                     {currentQuestion.tested_concept}
                   </span>
                 </div>
@@ -818,16 +818,16 @@ export function TopicAssessmentWorkspace({
                       role="radio"
                       aria-checked={isSelected}
                       onClick={() => handleSelectOption(currentQuestion.id, idx)}
-                      className={`w-full min-h-[52px] p-3.5 sm:p-4 rounded-xl border text-left flex items-start gap-3.5 transition-[background-color,border-color,transform] duration-150 active:scale-[0.995] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                      className={`w-full min-h-[52px] p-3.5 sm:p-4 rounded-xl border text-left flex items-start gap-3.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
                         isSelected
-                          ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-500/10'
+                          ? 'border-teal-600 dark:border-teal-500 bg-teal-500/10'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]/70'
                       }`}
                     >
                       <span
                         className={`w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                           isSelected
-                            ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950'
+                            ? 'bg-teal-600 dark:bg-teal-500 text-white dark:text-slate-950'
                             : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
                         }`}
                       >
@@ -840,7 +840,7 @@ export function TopicAssessmentWorkspace({
 
                       {isSelected && (
                         <svg
-                          className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
+                          className="w-5 h-5 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5"
                           fill="none"
                           viewBox="0 0 24 24"
                           stroke="currentColor"
@@ -876,7 +876,7 @@ export function TopicAssessmentWorkspace({
                     onClick={() =>
                       setCurrentQuestionIndex((prev) => Math.min(totalQuestions - 1, prev + 1))
                     }
-                    className="px-5 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                   >
                     Next Question
                   </button>
@@ -885,7 +885,7 @@ export function TopicAssessmentWorkspace({
                     type="button"
                     disabled={isSubmitting || unansweredCount > 0}
                     onClick={() => void handleSubmitAttempt()}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-zinc-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-slate-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                   >
                     {isSubmitting ? 'Submitting...' : 'Submit Assessment'}
                   </button>
@@ -915,11 +915,11 @@ export function TopicAssessmentWorkspace({
                       onClick={() => setCurrentQuestionIndex(idx)}
                       aria-label={`Go to question ${idx + 1}${isAnswered ? ' (answered)' : ' (unanswered)'}`}
                       aria-current={isCurrent ? 'step' : undefined}
-                      className={`h-10 rounded-xl border text-xs font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                      className={`h-10 rounded-xl border text-xs font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
                         isCurrent
-                          ? 'border-zinc-950 dark:border-zinc-50 ring-1 ring-zinc-950 dark:ring-zinc-50 bg-[var(--bg-page)] text-[var(--text-main)]'
+                          ? 'border-teal-600 dark:border-teal-400 ring-1 ring-teal-600 dark:ring-teal-400 bg-[var(--bg-page)] text-[var(--text-main)]'
                           : isAnswered
-                            ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                            ? 'border-teal-500/40 bg-teal-500/12 text-teal-700 dark:text-teal-300'
                             : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)]'
                       }`}
                     >
@@ -953,7 +953,7 @@ export function TopicAssessmentWorkspace({
                   type="button"
                   disabled={isSubmitting || unansweredCount > 0}
                   onClick={() => void handleSubmitAttempt()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-zinc-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-slate-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>
@@ -1042,7 +1042,7 @@ export function TopicAssessmentWorkspace({
             <button
               type="button"
               onClick={() => void beginAttempt(activeAssessment)}
-              className="px-4 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
             >
               Retake Assessment
             </button>

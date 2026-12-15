@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -12,29 +12,40 @@ import { revisionService } from '@/services/api/revision';
 import { Journey } from '@/types/journey';
 import { JourneyProgress, DashboardStats } from '@/types/progress';
 import { AdaptiveLearningSummary } from '@/types/recommendation';
+import { RevisionDueItem } from '@/types/revision';
 import { ApiError } from '@/services/api/errors';
+import {
+  filterJourneysByStatus,
+  formatRecommendationType,
+  getJourneyStatusCategory,
+  JourneyFilter,
+  pickSpotlightJourney,
+  sortJourneysForDashboard,
+} from '@/lib/dashboardHelpers';
+
+const INITIAL_STATS: DashboardStats = {
+  totalJourneys: 0,
+  completedJourneys: 0,
+  inProgressJourneys: 0,
+  notStartedJourneys: 0,
+  totalTopics: 0,
+  completedTopics: 0,
+  inProgressTopics: 0,
+  overallPercentage: 0,
+};
 
 function DashboardContent() {
   const { user } = useAuth();
 
   const [journeys, setJourneys] = useState<Journey[]>([]);
   const [journeyProgressMap, setJourneyProgressMap] = useState<Record<number, JourneyProgress>>({});
-  const [stats, setStats] = useState<DashboardStats>({
-    totalJourneys: 0,
-    completedJourneys: 0,
-    inProgressJourneys: 0,
-    notStartedJourneys: 0,
-    totalTopics: 0,
-    completedTopics: 0,
-    inProgressTopics: 0,
-    overallPercentage: 0,
-  });
+  const [stats, setStats] = useState<DashboardStats>(INITIAL_STATS);
   const [adaptiveSummary, setAdaptiveSummary] = useState<AdaptiveLearningSummary | null>(null);
-  const [dueRevisionCount, setDueRevisionCount] = useState<number>(0);
+  const [dueItems, setDueItems] = useState<RevisionDueItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [expandedJourneyId, setExpandedJourneyId] = useState<number | null>(null);
+  const [journeyFilter, setJourneyFilter] = useState<JourneyFilter>('all');
 
   const fetchDashboardData = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) {
@@ -43,28 +54,36 @@ function DashboardContent() {
     setErrorBanner(null);
 
     try {
-      const userJourneys = await journeyService.listJourneys();
+      const [userJourneys, recSummary, dueList] = await Promise.all([
+        journeyService.listJourneys(),
+        recommendationService.getRecommendations().catch(() => null),
+        revisionService.listDue().catch(() => [] as RevisionDueItem[]),
+      ]);
+
       setJourneys(userJourneys);
+      setAdaptiveSummary(recSummary);
+      setDueItems(dueList);
 
-      const progressPromises = userJourneys.map(async (j) => {
-        try {
-          const prog = await progressService.getJourneyProgress(j.id);
-          return { id: j.id, progress: prog };
-        } catch {
-          const fallback: JourneyProgress = {
-            journey_id: j.id,
-            title: j.title,
-            completed_topics: 0,
-            total_topics: 0,
-            percentage: 0,
-            is_complete: false,
-            sections: [],
-          };
-          return { id: j.id, progress: fallback };
-        }
-      });
+      const progressResults = await Promise.all(
+        userJourneys.map(async (j) => {
+          try {
+            const prog = await progressService.getJourneyProgress(j.id);
+            return { id: j.id, progress: prog };
+          } catch {
+            const fallback: JourneyProgress = {
+              journey_id: j.id,
+              title: j.title,
+              completed_topics: 0,
+              total_topics: 0,
+              percentage: 0,
+              is_complete: false,
+              sections: [],
+            };
+            return { id: j.id, progress: fallback };
+          }
+        })
+      );
 
-      const progressResults = await Promise.all(progressPromises);
       const progressMap: Record<number, JourneyProgress> = {};
       const progressList: JourneyProgress[] = [];
 
@@ -75,17 +94,6 @@ function DashboardContent() {
 
       setJourneyProgressMap(progressMap);
       setStats(progressService.calculateDashboardStats(progressList));
-
-      try {
-        const [recSummary, dueList] = await Promise.all([
-          recommendationService.getRecommendations().catch(() => null),
-          revisionService.listDue().catch(() => []),
-        ]);
-        setAdaptiveSummary(recSummary);
-        setDueRevisionCount(dueList.length);
-      } catch {
-        setAdaptiveSummary(null);
-      }
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorBanner(err.userMessage);
@@ -110,34 +118,63 @@ function DashboardContent() {
     };
   }, [fetchDashboardData]);
 
-  const toggleExpandJourney = (id: number) => {
-    setExpandedJourneyId((prev) => (prev === id ? null : id));
-  };
+  const sortedJourneys = useMemo(
+    () => sortJourneysForDashboard(journeys, journeyProgressMap),
+    [journeys, journeyProgressMap]
+  );
+
+  const visibleJourneys = useMemo(
+    () => filterJourneysByStatus(sortedJourneys, journeyProgressMap, journeyFilter),
+    [sortedJourneys, journeyProgressMap, journeyFilter]
+  );
+
+  const spotlightJourney = useMemo(
+    () => pickSpotlightJourney(sortedJourneys, journeyProgressMap),
+    [sortedJourneys, journeyProgressMap]
+  );
+
+  const spotlightProgress = spotlightJourney
+    ? journeyProgressMap[spotlightJourney.id]
+    : undefined;
+  const spotlightCategory = getJourneyStatusCategory(spotlightProgress);
+
+  const topGap = adaptiveSummary?.knowledge_gaps[0] ?? null;
+  const topRecommendation = adaptiveSummary?.recommendations[0] ?? null;
+  const topDueItem = dueItems[0] ?? null;
 
   const username = user?.email ? user.email.split('@')[0] : 'there';
 
+  const filterTabs: Array<{ key: JourneyFilter; label: string }> = [
+    { key: 'all', label: 'All' },
+    { key: 'in_progress', label: 'Active' },
+    { key: 'completed', label: 'Completed' },
+    { key: 'not_started', label: 'Not started' },
+  ];
+
   return (
-    <div className="space-y-8">
-      {/* Clean Workspace Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-[var(--border-subtle)]">
+    <div className="max-w-5xl mx-auto space-y-8">
+      {/* Clean Header */}
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--text-main)]">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-main)]">
             Welcome back, {username}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Your active roadmaps, mastery overview, and AI mentor guidance.
+            Pick up where you left off or ask AI Mentor to help plan your next step.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => fetchDashboardData(true)}
             disabled={isRefreshing || isLoading}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-subtle)] transition-colors disabled:opacity-50 cursor-pointer"
+            aria-label="Refresh dashboard"
+            title="Refresh dashboard"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60 cursor-pointer"
           >
             <svg
-              className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]'}`}
+              className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-teal-600 dark:text-teal-400' : ''}`}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -146,58 +183,45 @@ function DashboardContent() {
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                strokeWidth={2}
+                strokeWidth={1.9}
                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
               />
             </svg>
-            <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
           </button>
 
           <Link
-            href="/revision"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-subtle)] transition-colors"
-          >
-            <span>Revision Center</span>
-            {dueRevisionCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 text-[10px] font-bold">
-                {dueRevisionCount}
-              </span>
-            )}
-          </Link>
-
-          <Link
             href="/chat"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
             </svg>
-            <span>Open AI Mentor</span>
+            <span>Ask AI</span>
           </Link>
 
           <Link
             href="/journeys"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 active:scale-[0.98] transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.3} d="M12 4v16m8-8H4" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 4v16m8-8H4" />
             </svg>
             <span>New Journey</span>
           </Link>
         </div>
-      </div>
+      </header>
 
       {/* Error Alert */}
       {errorBanner && (
         <div
           role="alert"
-          className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 flex items-center justify-between gap-3 text-rose-800 dark:text-rose-200 text-xs"
+          className="px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 flex items-center justify-between gap-3 text-rose-800 dark:text-rose-200 text-xs"
         >
           <span>{errorBanner}</span>
           <button
             type="button"
             onClick={() => fetchDashboardData(true)}
-            className="font-semibold underline cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shrink-0 transition-colors cursor-pointer"
           >
             Retry
           </button>
@@ -206,146 +230,191 @@ function DashboardContent() {
 
       {isLoading ? (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse h-40" />
-            <div className="lg:col-span-7 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse h-40" />
+          <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse h-40" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse h-32" />
+            <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse h-32" />
           </div>
-          <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse h-56" />
         </div>
       ) : (
         <>
-          {/* Bento Row 1: Mastery Spotlight (5 cols) + Stats & Distribution (7 cols) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-5 p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col justify-between gap-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[var(--text-muted)]">
-                  Overall Mastery
-                </span>
-                <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                  {stats.completedTopics}/{stats.totalTopics} topics
-                </span>
-              </div>
-
-              <div className="text-4xl font-bold tabular-nums tracking-tight text-[var(--text-main)]">
-                {stats.overallPercentage}%
-              </div>
-
-              <div className="space-y-2">
-                <div className="w-full bg-[var(--bg-subtle)] rounded-full h-2 overflow-hidden">
-                  <div
-                    className="bg-emerald-600 dark:bg-emerald-500 h-2 rounded-full transition-all duration-500"
-                    style={{ width: `${stats.overallPercentage}%` }}
-                  />
-                </div>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {stats.inProgressTopics} topics remaining across {stats.totalJourneys} journeys
-                </p>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col justify-between gap-5">
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <span className="text-xs font-medium text-[var(--text-muted)] block">
-                    Journeys
-                  </span>
-                  <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--text-main)]">
-                    {stats.totalJourneys}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-[var(--text-muted)] block">
-                    Mastered
-                  </span>
-                  <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                    {stats.completedTopics}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-[var(--text-muted)] block">
-                    Pending
-                  </span>
-                  <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--text-main)]">
-                    {stats.inProgressTopics}
-                  </div>
-                </div>
-              </div>
-
-              {stats.totalJourneys > 0 && (
-                <div className="pt-4 border-t border-[var(--border-subtle)] space-y-2.5">
-                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                    <span className="font-medium text-[var(--text-main)]">Journey Status</span>
+          {/* Focus Hero */}
+          {spotlightJourney ? (
+            <section
+              aria-label="Current learning focus"
+              className="rounded-2xl border border-teal-200/80 dark:border-teal-500/25 bg-gradient-to-br from-teal-50/80 via-[var(--bg-surface)] to-sky-50/70 dark:from-teal-950/35 dark:via-[var(--bg-surface)] dark:to-sky-950/25 p-6 sm:p-7"
+            >
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div className="space-y-3 min-w-0 flex-1">
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-teal-700 dark:text-teal-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
                     <span>
-                      {stats.completedJourneys} finished · {stats.inProgressJourneys} active · {stats.notStartedJourneys} queued
+                      {spotlightCategory === 'in_progress'
+                        ? 'Current focus'
+                        : spotlightCategory === 'not_started'
+                          ? 'Up next'
+                          : 'Completed'}
                     </span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] flex overflow-hidden gap-0.5">
-                    {stats.completedJourneys > 0 && (
-                      <div
-                        className="bg-emerald-500 transition-all duration-500"
-                        style={{ width: `${(stats.completedJourneys / stats.totalJourneys) * 100}%` }}
-                      />
-                    )}
-                    {stats.inProgressJourneys > 0 && (
-                      <div
-                        className="bg-amber-400 transition-all duration-500"
-                        style={{ width: `${(stats.inProgressJourneys / stats.totalJourneys) * 100}%` }}
-                      />
-                    )}
-                    {stats.notStartedJourneys > 0 && (
-                      <div
-                        className="bg-zinc-300 dark:bg-zinc-600 transition-all duration-500"
-                        style={{ width: `${(stats.notStartedJourneys / stats.totalJourneys) * 100}%` }}
-                      />
-                    )}
+
+                  <h2 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)] leading-snug">
+                    {spotlightJourney.title}
+                  </h2>
+
+                  {spotlightProgress && (
+                    <div className="max-w-md space-y-1.5">
+                      <div className="w-full h-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300"
+                          style={{ width: `${spotlightProgress.percentage}%` }}
+                        />
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)] tabular-nums">
+                        {spotlightProgress.completed_topics} of {spotlightProgress.total_topics} topics done ({spotlightProgress.percentage}%)
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="pt-1">
+                    <Link
+                      href={`/journeys/${spotlightJourney.id}`}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                    >
+                      <span>
+                        {spotlightCategory === 'not_started' ? 'Start Journey' : 'Continue Learning'}
+                      </span>
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </Link>
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
 
-          {/* Bento Row 2: Journeys List (7 cols) + AI Mentor & Next Steps Rail (5 cols) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left: Learning Journeys */}
-            <section className="lg:col-span-7 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-[var(--text-main)]">
-                  Your Learning Journeys
-                </h2>
+                {/* 3 Quiet Overview Numbers */}
+                <div className="grid grid-cols-3 gap-6 lg:pl-8 lg:border-l border-[var(--border-subtle)] shrink-0">
+                  <div>
+                    <span className="text-xs text-[var(--text-muted)] block">Mastery</span>
+                    <span className="mt-1 block text-2xl font-semibold tabular-nums text-teal-700 dark:text-teal-300">
+                      {stats.overallPercentage}%
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-xs text-[var(--text-muted)] block">Topics</span>
+                    <span className="mt-1 block text-2xl font-semibold tabular-nums text-[var(--text-main)]">
+                      {stats.completedTopics}
+                      <span className="text-sm font-normal text-[var(--text-muted)]">
+                        /{stats.totalTopics}
+                      </span>
+                    </span>
+                  </div>
+
+                  <Link
+                    href="/revision"
+                    className="group rounded-lg -m-1.5 p-1.5 hover:bg-[var(--bg-surface)]/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                  >
+                    <span className="text-xs text-[var(--text-muted)] group-hover:text-[var(--text-main)] block">
+                      Due today
+                    </span>
+                    <span
+                      className={`mt-1 block text-2xl font-semibold tabular-nums ${
+                        dueItems.length > 0
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-[var(--text-main)]'
+                      }`}
+                    >
+                      {dueItems.length}
+                    </span>
+                  </Link>
+                </div>
+              </div>
+            </section>
+          ) : (
+            <section className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-8 text-center space-y-3">
+              <h2 className="text-lg font-semibold text-[var(--text-main)]">
+                Create your first learning roadmap
+              </h2>
+              <p className="text-sm text-[var(--text-muted)] max-w-md mx-auto">
+                Build a journey manually or let AI Mentor design a week-by-week plan for you.
+              </p>
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   href="/journeys"
-                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors"
                 >
-                  View all
+                  Create Journey
+                </Link>
+                <Link
+                  href="/chat"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/30 transition-colors"
+                >
+                  Plan with AI Mentor
                 </Link>
               </div>
+            </section>
+          )}
 
-              {journeys.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-8 text-center space-y-3">
-                  <h3 className="text-sm font-semibold text-[var(--text-main)]">
-                    No learning journeys yet
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)] max-w-xs mx-auto">
-                    Create a journey or ask AI Mentor to draft a structured roadmap for you.
-                  </p>
-                  <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-                    <Link
-                      href="/journeys"
-                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 transition-colors"
-                    >
-                      Create journey
-                    </Link>
-                    <Link
-                      href="/chat"
-                      className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] transition-colors"
-                    >
-                      Plan with AI Mentor
-                    </Link>
+          {/* Your Journeys Grid */}
+          {journeys.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <h2 className="text-base font-semibold text-[var(--text-main)]">
+                    Your Journeys
+                  </h2>
+                  <Link
+                    href="/journeys"
+                    className="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline"
+                  >
+                    View all
+                  </Link>
+                </div>
+
+                {journeys.length > 2 && (
+                  <div
+                    role="tablist"
+                    aria-label="Filter journeys"
+                    className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+                  >
+                    {filterTabs.map((tab) => {
+                      const active = journeyFilter === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setJourneyFilter(tab.key)}
+                          className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
                   </div>
+                )}
+              </div>
+
+              {visibleJourneys.length === 0 ? (
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center space-y-2">
+                  <p className="text-sm text-[var(--text-muted)]">
+                    No journeys match this filter.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setJourneyFilter('all')}
+                    className="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+                  >
+                    Show all journeys
+                  </button>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {journeys.map((journey) => {
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {visibleJourneys.map((journey) => {
                     const prog = journeyProgressMap[journey.id] || {
                       journey_id: journey.id,
                       title: journey.title,
@@ -355,213 +424,203 @@ function DashboardContent() {
                       is_complete: false,
                       sections: [],
                     };
+                    const category = getJourneyStatusCategory(prog);
 
-                    const isExpanded = expandedJourneyId === journey.id;
-                    const isFinished = prog.is_complete && prog.total_topics > 0;
-                    const isStarted = prog.completed_topics > 0 && !isFinished;
+                    const badgeClass =
+                      category === 'completed'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        : category === 'in_progress'
+                          ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]';
+
+                    const barClass =
+                      category === 'completed'
+                        ? 'bg-emerald-500'
+                        : category === 'in_progress'
+                          ? 'bg-sky-500'
+                          : 'bg-slate-300 dark:bg-slate-600';
 
                     return (
-                      <div
+                      <Link
                         key={journey.id}
-                        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
+                        href={`/journeys/${journey.id}`}
+                        className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-teal-500/45 p-5 flex flex-col justify-between gap-4 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                          <div className="space-y-1 min-w-0">
-                            <div className="flex items-center gap-2.5 flex-wrap">
-                              <h3 className="text-sm font-semibold text-[var(--text-main)] truncate">
-                                {journey.title}
-                              </h3>
-                              <span
-                                className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${
-                                  isFinished
-                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                    : isStarted
-                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                                }`}
-                              >
-                                {isFinished ? 'Completed' : isStarted ? 'In progress' : 'Not started'}
-                              </span>
-                            </div>
-                            {journey.description && (
-                              <p className="text-xs text-[var(--text-muted)] line-clamp-1">
-                                {journey.description}
-                              </p>
-                            )}
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-3">
+                            <h3 className="text-sm font-semibold text-[var(--text-main)] group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors leading-snug">
+                              {journey.title}
+                            </h3>
+                            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 ${badgeClass}`}>
+                              {category === 'completed'
+                                ? 'Done'
+                                : category === 'in_progress'
+                                  ? 'Active'
+                                  : 'New'}
+                            </span>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => toggleExpandJourney(journey.id)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-subtle)]/70 hover:bg-[var(--bg-subtle)] transition-colors flex items-center gap-1 cursor-pointer"
-                            >
-                              <span>{isExpanded ? 'Hide' : 'Sections'}</span>
-                              <svg
-                                className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                aria-hidden="true"
-                              >
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                              </svg>
-                            </button>
-
-                            <Link
-                              href={`/journeys/${journey.id}`}
-                              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 transition-colors"
-                            >
-                              Open
-                            </Link>
-                          </div>
+                          {journey.description && (
+                            <p className="text-xs text-[var(--text-muted)] line-clamp-1">
+                              {journey.description}
+                            </p>
+                          )}
                         </div>
 
-                        <div>
-                          <div className="flex items-center justify-between text-xs mb-1.5 tabular-nums">
-                            <span className="text-[var(--text-muted)]">
+                        <div className="space-y-1.5">
+                          <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${barClass}`}
+                              style={{ width: `${prog.percentage}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] tabular-nums">
+                            <span>
                               {prog.completed_topics} / {prog.total_topics} topics
                             </span>
                             <span className="font-semibold text-[var(--text-main)]">
                               {prog.percentage}%
                             </span>
                           </div>
-                          <div className="w-full bg-[var(--bg-subtle)] rounded-full h-1.5 overflow-hidden">
-                            <div
-                              className="h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-500"
-                              style={{ width: `${prog.percentage}%` }}
-                            />
-                          </div>
                         </div>
-
-                        {isExpanded && (
-                          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
-                            {prog.sections && prog.sections.length > 0 ? (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                {prog.sections.map((sec) => (
-                                  <div
-                                    key={sec.section_id}
-                                    className="p-3 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs space-y-1.5"
-                                  >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="font-medium text-[var(--text-main)] truncate">
-                                        {sec.title}
-                                      </span>
-                                      <span className="tabular-nums text-[var(--text-muted)] shrink-0">
-                                        {sec.completed_topics}/{sec.total_topics}
-                                      </span>
-                                    </div>
-                                    <div className="w-full bg-[var(--bg-subtle)] rounded-full h-1 overflow-hidden">
-                                      <div
-                                        className="h-1 rounded-full bg-emerald-600 dark:bg-emerald-500 transition-all"
-                                        style={{ width: `${sec.percentage}%` }}
-                                      />
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <p className="text-xs text-[var(--text-muted)]">
-                                No sections added yet.
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                      </Link>
                     );
                   })}
                 </div>
               )}
             </section>
+          )}
 
-            {/* Right: AI Mentor & Next Steps Rail */}
-            <aside className="lg:col-span-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-[var(--text-main)]">
-                  AI Mentor &amp; Next Steps
-                </h2>
+          {/* Compact Action Strip */}
+          <section aria-label="Suggested actions" className="space-y-4">
+            <h2 className="text-base font-semibold text-[var(--text-main)]">
+              Up Next
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* 1. Revision Action */}
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        topDueItem ? 'bg-amber-500' : 'bg-emerald-500'
+                      }`}
+                    />
+                    <span className="text-xs font-medium text-[var(--text-muted)]">
+                      Spaced Revision
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-semibold text-[var(--text-main)] leading-snug">
+                    {topDueItem
+                      ? `${dueItems.length} ${dueItems.length === 1 ? 'topic' : 'topics'} due for review`
+                      : 'All reviews caught up'}
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed line-clamp-2">
+                    {topDueItem
+                      ? `Next up: ${topDueItem.target_title} (${topDueItem.journey_title}).`
+                      : 'Complete topics or practice flashcards anytime in Revision Center.'}
+                  </p>
+                </div>
+
                 <Link
-                  href="/chat"
-                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                  href={
+                    topDueItem
+                      ? `/revision?targetType=${topDueItem.target_type}&targetId=${topDueItem.target_id}`
+                      : '/revision'
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
                 >
-                  Open chat
+                  <span>{topDueItem ? 'Start review' : 'Open Revision Center'}</span>
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
                 </Link>
               </div>
 
-              {adaptiveSummary && adaptiveSummary.knowledge_gaps.length > 0 && (
-                <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/50 space-y-2.5">
-                  <h3 className="text-xs font-semibold text-amber-900 dark:text-amber-300">
-                    Knowledge Gaps ({adaptiveSummary.knowledge_gaps.length})
-                  </h3>
-                  <div className="space-y-2">
-                    {adaptiveSummary.knowledge_gaps.map((gap, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3 rounded-xl bg-[var(--bg-surface)] border border-amber-200/80 dark:border-amber-900/50 text-xs space-y-1"
-                      >
-                        <p className="font-semibold text-[var(--text-main)]">{gap.topic_name}</p>
-                        <p className="text-[var(--text-muted)]">{gap.description}</p>
-                        <p className="text-emerald-700 dark:text-emerald-400 font-medium">
-                          Suggested: {gap.remedy}
-                        </p>
-                      </div>
-                    ))}
+              {/* 2. Top Adaptive Insight */}
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        topGap ? 'bg-amber-500' : 'bg-sky-500'
+                      }`}
+                    />
+                    <span className="text-xs font-medium text-[var(--text-muted)]">
+                      {topGap
+                        ? 'Focus Gap'
+                        : topRecommendation
+                          ? formatRecommendationType(topRecommendation.recommendation_type)
+                          : 'Study Suggestion'}
+                    </span>
                   </div>
-                </div>
-              )}
-
-              {adaptiveSummary && adaptiveSummary.recommendations.length > 0 ? (
-                <div className="space-y-3">
-                  {adaptiveSummary.recommendations.map((rec, idx) => (
-                    <div
-                      key={idx}
-                      className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-main)]">
-                          {rec.recommendation_type.replace('_', ' ')}
-                        </span>
-                        {rec.journey_title && (
-                          <span className="text-[11px] text-[var(--text-muted)] truncate max-w-[140px]">
-                            {rec.journey_title}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-sm font-semibold text-[var(--text-main)]">
-                        {rec.title}
-                      </h3>
-                      <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                        {rec.reason}
-                      </p>
-                      <div className="pt-2 border-t border-[var(--border-subtle)]">
-                        <Link
-                          href={rec.journey_id ? `/journeys/${rec.journey_id}` : '/chat'}
-                          className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
-                        >
-                          {rec.journey_id ? 'Open journey' : 'Ask AI Mentor'}
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-3">
-                  <h3 className="text-sm font-semibold text-[var(--text-main)]">
-                    Need help planning your next step?
+                  <h3 className="text-sm font-semibold text-[var(--text-main)] leading-snug">
+                    {topGap
+                      ? topGap.topic_name
+                      : topRecommendation
+                        ? topRecommendation.title
+                        : 'Keep steady momentum'}
                   </h3>
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                    Chat with AI Mentor to generate a roadmap, summarize PDFs, or get guidance tailored to your Knowledge Profile.
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed line-clamp-2">
+                    {topGap
+                      ? topGap.remedy
+                      : topRecommendation
+                        ? topRecommendation.reason
+                        : 'Take a topic quiz or review your notes to unlock tailored recommendations.'}
                   </p>
-                  <Link
-                    href="/chat"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 transition-colors"
-                  >
-                    Open AI Mentor
-                  </Link>
                 </div>
-              )}
-            </aside>
-          </div>
+
+                <Link
+                  href={
+                    topGap?.related_journey_id
+                      ? `/journeys/${topGap.related_journey_id}`
+                      : topRecommendation?.journey_id
+                        ? `/journeys/${topRecommendation.journey_id}`
+                        : '/assessments'
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                >
+                  <span>
+                    {topGap?.related_journey_id || topRecommendation?.journey_id
+                      ? 'Open journey'
+                      : 'Practice assessments'}
+                  </span>
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </Link>
+              </div>
+
+              {/* 3. AI Mentor */}
+              <div className="rounded-2xl border border-indigo-200/80 dark:border-indigo-500/25 bg-indigo-50/50 dark:bg-indigo-950/20 p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                    <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                      AI Mentor
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-semibold text-[var(--text-main)] leading-snug">
+                    Plan or clarify difficult concepts
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed line-clamp-2">
+                    Generate a structured roadmap, ask follow-up questions, or summarize study documents.
+                  </p>
+                </div>
+
+                <Link
+                  href="/chat"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  <span>Open AI Mentor</span>
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </Link>
+              </div>
+            </div>
+          </section>
         </>
       )}
     </div>

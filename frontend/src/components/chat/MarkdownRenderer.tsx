@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { consumeTableBlock, TableAlignment } from '@/lib/markdownTables';
 
 interface MarkdownRendererProps {
   content: string;
@@ -56,6 +57,25 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
     </div>
   );
 };
+
+function renderTableCellContent(cell: string): React.ReactNode {
+  const segments = cell.split(/<br\s*\/?>/gi);
+  if (segments.length === 1) {
+    return renderInlineText(cell);
+  }
+  return segments.map((seg, idx) => (
+    <React.Fragment key={idx}>
+      {idx > 0 && <br />}
+      {renderInlineText(seg.trim())}
+    </React.Fragment>
+  ));
+}
+
+function getAlignmentClass(alignment: TableAlignment): string {
+  if (alignment === 'center') return 'text-center';
+  if (alignment === 'right') return 'text-right';
+  return 'text-left';
+}
 
 function renderInlineText(text: string): React.ReactNode[] {
   // Regex parsing for inline elements: `code`, **bold**, *italic*, [link](url)
@@ -257,56 +277,61 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
       continue;
     }
 
-    // 6. Tables
-    if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
-      const tableLines: string[] = [];
-      while (i < lines.length && lines[i].trim().startsWith('|')) {
-        tableLines.push(lines[i]);
-        i++;
-      }
-      if (tableLines.length >= 2) {
-        const headers = tableLines[0]
-          .split('|')
-          .slice(1, -1)
-          .map((c) => c.trim());
-        const rowLines = tableLines.slice(2);
-        blocks.push(
-          <div key={`table-${i}`} className="my-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
-              <thead className="bg-slate-50 dark:bg-slate-900/80">
-                <tr>
-                  {headers.map((h, hIdx) => (
-                    <th
-                      key={hIdx}
-                      className="px-3 py-2 text-left text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider"
+    // 6. Tables & horizontal rules
+    if (/^(?:---+|___+|\*\*\*+)$/.test(line.trim())) {
+      blocks.push(
+        <hr key={`hr-${i}`} className="my-3 border-[var(--border-subtle)]" />
+      );
+      i++;
+      continue;
+    }
+
+    const parsedTable = consumeTableBlock(lines, i);
+    if (parsedTable) {
+      blocks.push(
+        <div
+          key={`table-${i}`}
+          className="my-3 w-full max-w-full overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-xs"
+        >
+          <table className="w-full min-w-[420px] border-collapse divide-y divide-[var(--border-subtle)]">
+            <thead className="bg-[var(--bg-subtle)]">
+              <tr>
+                {parsedTable.headers.map((header, hIdx) => (
+                  <th
+                    key={hIdx}
+                    className={`px-3.5 py-2.5 text-[11px] font-semibold text-[var(--text-main)] uppercase tracking-wider border-b border-[var(--border-subtle)] ${getAlignmentClass(
+                      parsedTable.alignments[hIdx] || 'left'
+                    )}`}
+                  >
+                    {renderTableCellContent(header)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)] bg-[var(--bg-page)]">
+              {parsedTable.rows.map((cells, rIdx) => (
+                <tr
+                  key={rIdx}
+                  className="hover:bg-[var(--bg-subtle)]/50 transition-colors"
+                >
+                  {cells.map((cell, cIdx) => (
+                    <td
+                      key={cIdx}
+                      className={`px-3.5 py-2.5 align-top text-[var(--text-main)] leading-relaxed whitespace-normal break-words ${getAlignmentClass(
+                        parsedTable.alignments[cIdx] || 'left'
+                      )}`}
                     >
-                      {renderInlineText(h)}
-                    </th>
+                      {renderTableCellContent(cell)}
+                    </td>
                   ))}
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-950/40">
-                {rowLines.map((row, rIdx) => {
-                  const cells = row
-                    .split('|')
-                    .slice(1, -1)
-                    .map((c) => c.trim());
-                  return (
-                    <tr key={rIdx} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/50">
-                      {cells.map((cell, cIdx) => (
-                        <td key={cIdx} className="px-3 py-2 text-slate-700 dark:text-slate-300">
-                          {renderInlineText(cell)}
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        );
-        continue;
-      }
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      i = parsedTable.nextIndex;
+      continue;
     }
 
     // 7. Regular paragraph / empty line

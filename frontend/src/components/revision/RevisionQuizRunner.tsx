@@ -101,7 +101,7 @@ export function RevisionQuizRunner({
               setRetakeMode(false);
               onGenerate(questionCount, difficulty, false);
             }}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
           >
             {isGenerating ? 'Generating Quiz…' : 'Generate Revision Quiz'}
           </button>
@@ -287,7 +287,7 @@ export function RevisionQuizRunner({
                     }
                     className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs transition-colors flex items-start gap-2.5 cursor-pointer ${
                       isSelected
-                        ? 'border-emerald-600 bg-emerald-500/12 text-[var(--text-main)] font-medium'
+                        ? 'border-teal-600 bg-teal-500/12 text-[var(--text-main)] font-medium'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] text-[var(--text-main)]'
                     }`}
                   >
@@ -305,7 +305,7 @@ export function RevisionQuizRunner({
         <button
           type="submit"
           disabled={!allAnswered || disabled || isSubmitting}
-          className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+          className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
         >
           {isSubmitting ? 'Grading Quiz…' : 'Submit Revision Quiz'}
         </button>

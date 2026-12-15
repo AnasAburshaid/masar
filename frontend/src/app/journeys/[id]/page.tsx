@@ -479,9 +479,9 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
         : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-5xl mx-auto space-y-6">
       {/* Header & Breadcrumb */}
-      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 pb-6 border-b border-[var(--border-subtle)]">
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
         <div className="space-y-2 min-w-0">
           <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1.5 text-xs text-[var(--text-muted)]">
             <Link href="/journeys" className="hover:text-[var(--text-main)] font-medium transition-colors">
@@ -523,7 +523,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
               setEditingSection(null);
               setIsSectionModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M12 4v16m8-8H4" />
@@ -568,7 +568,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
 
         <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
           <div
-            className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500 transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+            className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
             style={{ width: `${progressPercentage}%` }}
           />
         </div>
@@ -614,7 +614,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                 onClick={() => setTopicFilter(tab.value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   topicFilter === tab.value
-                    ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                    ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
                     : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
@@ -661,7 +661,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                 setEditingSection(null);
                 setIsSectionModalOpen(true);
               }}
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 transition-[background-color,transform] duration-150 active:scale-[0.98] cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
             >
               + Create First Section
             </button>
@@ -813,7 +813,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                                 checked={topic.is_completed}
                                 onChange={() => void handleToggleTopicCompletion(topic)}
                                 aria-label={`Mark "${topic.title}" as ${topic.is_completed ? 'pending' : 'completed'}`}
-                                className="mt-0.5 w-4 h-4 rounded text-emerald-600 bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-emerald-500 cursor-pointer shrink-0"
+                                className="mt-0.5 w-4 h-4 rounded text-teal-600 bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-teal-500 cursor-pointer shrink-0"
                               />
 
                               {/* Pressable Topic Title & Inline Meta */}
@@ -827,7 +827,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                                   className={`text-xs sm:text-sm font-medium leading-relaxed break-words ${
                                     topic.is_completed
                                       ? 'line-through text-[var(--text-muted)]'
-                                      : 'text-[var(--text-main)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300'
+                                      : 'text-[var(--text-main)] group-hover:text-teal-700 dark:group-hover:text-teal-300'
                                   }`}
                                 >
                                   {topic.title}
@@ -836,7 +836,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
                                   <span>{isTopicOpen ? 'Hide details' : 'Tap to view details'}</span>
                                   <span aria-hidden="true">·</span>
-                                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                                  <span className="inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-400">
                                     {topicNotes.length}{' '}
                                     {topicNotes.length === 1 ? 'note' : 'notes'}
                                   </span>
@@ -869,9 +869,9 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                                   type="button"
                                   aria-expanded={isNotesOpen}
                                   onClick={() => toggleNotesCollapse(topic)}
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer ${
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                                     isNotesOpen
-                                      ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                      ? 'border-teal-600/40 bg-teal-500/10 text-teal-700 dark:text-teal-300'
                                       : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
                                   }`}
                                 >
@@ -1119,7 +1119,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                                       disabled={
                                         savingNoteTopicId === topic.id || !noteDraft.trim()
                                       }
-                                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer shrink-0 self-end sm:self-stretch"
+                                      className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer shrink-0 self-end sm:self-stretch"
                                     >
                                       {savingNoteTopicId === topic.id ? 'Saving...' : 'Save Note'}
                                     </button>
@@ -1205,7 +1205,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                 <button
                   type="submit"
                   disabled={isActionLoading || !journeyTitleInput.trim()}
-                  className="px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   {isActionLoading ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -1281,7 +1281,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                 <button
                   type="submit"
                   disabled={isActionLoading || !sectionTitleInput.trim()}
-                  className="px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   {isActionLoading ? 'Saving...' : editingSection ? 'Save Title' : 'Add Section'}
                 </button>
@@ -1357,7 +1357,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                 <button
                   type="submit"
                   disabled={isActionLoading || !topicTitleInput.trim()}
-                  className="px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   {isActionLoading ? 'Saving...' : editingTopic ? 'Update Topic' : 'Add Topic'}
                 </button>

@@ -1,6 +1,7 @@
 """OpenRouter / OpenAI-compatible LLM provider integration."""
 
 import json
+import time
 from typing import Any, Optional
 import httpx
 
@@ -28,6 +29,8 @@ class OpenRouterProvider(AIProvider):
         default_temperature: float = 0.7,
         default_max_tokens: Optional[int] = None,
         http_client: Optional[httpx.Client] = None,
+        max_retries: int = 1,
+        retry_delay_seconds: float = 0.4,
     ) -> None:
         self._api_key = api_key.strip() if api_key else ""
         self._base_url = base_url.rstrip("/")
@@ -36,6 +39,8 @@ class OpenRouterProvider(AIProvider):
         self._default_temperature = default_temperature
         self._default_max_tokens = default_max_tokens
         self._client = http_client
+        self._max_retries = max(0, max_retries)
+        self._retry_delay_seconds = max(0.0, retry_delay_seconds)
 
     def _ensure_api_key(self) -> None:
         if not self._api_key:
@@ -46,7 +51,43 @@ class OpenRouterProvider(AIProvider):
     def _get_client(self) -> httpx.Client:
         if self._client is not None:
             return self._client
-        return httpx.Client(timeout=self._timeout_seconds)
+        return httpx.Client(
+            timeout=httpx.Timeout(
+                connect=min(10.0, self._timeout_seconds),
+                read=self._timeout_seconds,
+                write=min(15.0, self._timeout_seconds),
+                pool=10.0,
+            )
+        )
+
+    @staticmethod
+    def _extract_content_text(message: dict[str, Any]) -> str:
+        """Extract non-empty assistant text content from an OpenRouter message object."""
+        raw_content = message.get("content")
+        if isinstance(raw_content, list):
+            parts: list[str] = []
+            for item in raw_content:
+                if isinstance(item, dict) and isinstance(item.get("text"), str):
+                    parts.append(item["text"])
+                elif isinstance(item, str):
+                    parts.append(item)
+            return "".join(parts).strip()
+        if raw_content is None:
+            return ""
+        return str(raw_content).strip()
+
+    @staticmethod
+    def _extract_provider_error(data: Any) -> Optional[tuple[Optional[int], str]]:
+        """Extract error code and message when OpenRouter embeds an error object in JSON."""
+        if not isinstance(data, dict) or "error" not in data or not data["error"]:
+            return None
+        err = data["error"]
+        if isinstance(err, dict):
+            code = err.get("code")
+            parsed_code = int(code) if isinstance(code, int) else None
+            msg = str(err.get("message") or err)
+            return parsed_code, msg
+        return None, str(err)
 
     def complete(
         self,
@@ -104,57 +145,97 @@ class OpenRouterProvider(AIProvider):
 
         # Determine whether client is externally owned or locally instantiated
         external_client = self._client is not None
-        client = self._get_client()
+        attempts = self._max_retries + 1
 
-        try:
-            response = client.post(endpoint, json=payload, headers=headers)
-        except httpx.TimeoutException as exc:
-            raise AITimeoutError(
-                f"AI request timed out after {self._timeout_seconds}s: {exc}"
-            ) from exc
-        except httpx.RequestError as exc:
-            raise AIProviderError(f"Network error communicating with AI provider: {exc}") from exc
-        finally:
-            if not external_client:
-                client.close()
+        for attempt in range(attempts):
+            client = self._get_client()
+            try:
+                response = client.post(endpoint, json=payload, headers=headers)
+            except httpx.TimeoutException as exc:
+                if attempt < self._max_retries:
+                    if self._retry_delay_seconds > 0:
+                        time.sleep(self._retry_delay_seconds)
+                    continue
+                raise AITimeoutError(
+                    f"AI request timed out after {self._timeout_seconds}s: {exc}"
+                ) from exc
+            except httpx.RequestError as exc:
+                if attempt < self._max_retries:
+                    if self._retry_delay_seconds > 0:
+                        time.sleep(self._retry_delay_seconds)
+                    continue
+                raise AIProviderError(f"Network error communicating with AI provider: {exc}") from exc
+            finally:
+                if not external_client:
+                    client.close()
 
-        # Parse HTTP response
-        if response.status_code in (401, 403):
-            raise AIAuthenticationError(
-                f"AI authentication failed (HTTP {response.status_code}): {response.text}"
-            )
-        if response.status_code == 429:
-            raise AIRateLimitError(
-                f"AI rate limit or credit quota exceeded (HTTP 429): {response.text}"
-            )
-        if response.status_code >= 400:
-            raise AIProviderError(
-                f"AI provider returned error (HTTP {response.status_code}): {response.text}"
-            )
+            # Retry transient upstream gateway errors before surfacing
+            if response.status_code in (502, 503, 504) and attempt < self._max_retries:
+                if self._retry_delay_seconds > 0:
+                    time.sleep(self._retry_delay_seconds)
+                continue
 
-        try:
-            data = response.json()
-            choice = data["choices"][0]
-            content = choice["message"]["content"]
-            response_model = data.get("model", selected_model)
-            finish_reason = choice.get("finish_reason")
-
-            usage: Optional[AIUsage] = None
-            if "usage" in data and isinstance(data["usage"], dict):
-                raw_usage = data["usage"]
-                usage = AIUsage(
-                    prompt_tokens=raw_usage.get("prompt_tokens", 0),
-                    completion_tokens=raw_usage.get("completion_tokens", 0),
-                    total_tokens=raw_usage.get("total_tokens", 0),
+            if response.status_code in (401, 403):
+                raise AIAuthenticationError(
+                    f"AI authentication failed (HTTP {response.status_code}): {response.text}"
+                )
+            if response.status_code == 429:
+                raise AIRateLimitError(
+                    f"AI rate limit or credit quota exceeded (HTTP 429): {response.text}"
+                )
+            if response.status_code >= 400:
+                raise AIProviderError(
+                    f"AI provider returned error (HTTP {response.status_code}): {response.text}"
                 )
 
-            return AIResponse(
-                content=content,
-                model=response_model,
-                usage=usage,
-                finish_reason=finish_reason,
-            )
-        except (KeyError, IndexError, json.JSONDecodeError, TypeError) as exc:
-            raise AIProviderError(
-                f"Failed to parse AI provider response payload: {exc}"
-            ) from exc
+            try:
+                data = response.json()
+                embedded_err = self._extract_provider_error(data)
+                if embedded_err is not None:
+                    err_code, err_msg = embedded_err
+                    if err_code == 429:
+                        raise AIRateLimitError(
+                            f"AI rate limit or credit quota exceeded: {err_msg}"
+                        )
+                    if err_code in (502, 503, 504) and attempt < self._max_retries:
+                        if self._retry_delay_seconds > 0:
+                            time.sleep(self._retry_delay_seconds)
+                        continue
+                    raise AIProviderError(f"AI provider returned error: {err_msg}")
+
+                choice = data["choices"][0]
+                message = choice["message"]
+                content = self._extract_content_text(message)
+                if not content:
+                    if attempt < self._max_retries:
+                        if self._retry_delay_seconds > 0:
+                            time.sleep(self._retry_delay_seconds)
+                        continue
+                    raise AIProviderError(
+                        "AI provider returned an empty response. Please try sending your message again."
+                    )
+
+                response_model = data.get("model", selected_model)
+                finish_reason = choice.get("finish_reason")
+
+                usage: Optional[AIUsage] = None
+                if "usage" in data and isinstance(data["usage"], dict):
+                    raw_usage = data["usage"]
+                    usage = AIUsage(
+                        prompt_tokens=raw_usage.get("prompt_tokens", 0),
+                        completion_tokens=raw_usage.get("completion_tokens", 0),
+                        total_tokens=raw_usage.get("total_tokens", 0),
+                    )
+
+                return AIResponse(
+                    content=content,
+                    model=response_model,
+                    usage=usage,
+                    finish_reason=finish_reason,
+                )
+            except (KeyError, IndexError, json.JSONDecodeError, TypeError) as exc:
+                raise AIProviderError(
+                    f"Failed to parse AI provider response payload: {exc}"
+                ) from exc
+
+        raise AIProviderError("AI provider failed to return a valid response.")

@@ -165,7 +165,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
           {/* Brand Row */}
           <div className="flex items-center justify-between px-1.5 pt-1">
             <Link href="/dashboard" className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white dark:text-zinc-950">
+              <div className="w-8 h-8 rounded-lg bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white dark:text-slate-950">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
@@ -204,15 +204,15 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
                   onClick={() => setIsMobileSidebarOpen(false)}
                   className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-[var(--bg-subtle)] text-[var(--text-main)] font-semibold'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]/60'
+                      ? 'bg-teal-50/90 dark:bg-teal-500/15 text-teal-900 dark:text-teal-200 font-semibold'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]/70'
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <span
                       className={
                         isActive
-                          ? 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-teal-600 dark:text-teal-400'
                           : 'text-[var(--text-muted)]'
                       }
                     >
@@ -222,7 +222,13 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
                   </div>
 
                   {item.badge && (
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    <span
+                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
+                        item.href === '/chat'
+                          ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                          : 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+                      }`}
+                    >
                       {item.badge}
                     </span>
                   )}
@@ -236,7 +242,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
         <div className="p-4 border-t border-[var(--border-subtle)]">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 font-semibold text-xs flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-teal-600/15 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300 font-semibold text-xs flex items-center justify-center shrink-0">
                 {userInitial}
               </div>
               <div className="min-w-0 flex-1">
@@ -286,7 +292,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
           <Link
             href="/chat"
             aria-label="Open AI Mentor"
-            className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+            className="p-2 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path

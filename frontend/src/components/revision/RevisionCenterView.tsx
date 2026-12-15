@@ -230,7 +230,7 @@ export function RevisionCenterView() {
           <button
             type="button"
             onClick={() => void loadRevisionCenter()}
-            className="px-3.5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
           >
             Refresh Queue
           </button>
@@ -239,11 +239,11 @@ export function RevisionCenterView() {
 
       {/* Due Notifications Strip */}
       {unreadNotices.length > 0 && (
-        <div className="p-4 rounded-2xl bg-emerald-500/8 border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-teal-500/8 border border-teal-500/25 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <span
               aria-hidden="true"
-              className="mt-1 w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0"
+              className="mt-1 w-2 h-2 rounded-full bg-teal-600 dark:bg-teal-400 shrink-0"
             />
             <div>
               <p className="text-xs font-semibold text-[var(--text-main)]">
@@ -261,7 +261,7 @@ export function RevisionCenterView() {
               await notificationService.markAllRead().catch(() => undefined);
               setUnreadNotices([]);
             }}
-            className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline self-start sm:self-center cursor-pointer"
+            className="text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline self-start sm:self-center cursor-pointer"
           >
             Mark all read
           </button>
@@ -305,14 +305,14 @@ export function RevisionCenterView() {
                     setActiveTarget(opt);
                     setShowLibraryPicker(false);
                   }}
-                  className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-emerald-600/50 text-left space-y-1 transition-colors cursor-pointer"
+                  className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-teal-600/50 text-left space-y-1 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                       {opt.targetType}
                     </span>
                     {opt.isDue && (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
                         Due now
                       </span>
                     )}
@@ -395,7 +395,7 @@ export function RevisionCenterView() {
                   </button>
                   <Link
                     href="/journeys"
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                    className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors"
                   >
                     Open Journeys
                   </Link>
@@ -423,7 +423,7 @@ export function RevisionCenterView() {
                       }
                       className={`w-full text-left p-4 rounded-2xl border transition-colors space-y-2 cursor-pointer ${
                         isSelected
-                          ? 'bg-[var(--bg-surface)] border-emerald-600 ring-1 ring-emerald-600/30'
+                          ? 'bg-[var(--bg-surface)] border-teal-600 ring-1 ring-teal-600/30'
                           : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
                       }`}
                     >
@@ -431,7 +431,7 @@ export function RevisionCenterView() {
                         <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-main)] capitalize">
                           {item.target_type}
                         </span>
-                        <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
                           Due now
                         </span>
                       </div>
