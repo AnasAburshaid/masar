@@ -49,7 +49,10 @@ from masar.domain.exceptions.document import (
     FileTooLargeError,
     UnsupportedFileTypeError,
 )
-from masar.domain.exceptions.journey import JourneyNotFoundError
+from masar.domain.exceptions.journey import (
+    JourneyGenerationError,
+    JourneyNotFoundError,
+)
 from masar.domain.exceptions.learning_objective import LearningObjectiveNotFoundError
 from masar.domain.exceptions.note import NoteNotFoundError
 from masar.domain.exceptions.project_requirement import ProjectRequirementNotFoundError
@@ -141,6 +144,7 @@ __all__ = [
     "InvalidIdError",
     "InvalidMessageRoleError",
     "InvalidTokenError",
+    "JourneyGenerationError",
     "JourneyNotFoundError",
     "LearningObjectiveNotFoundError",
     "NoteNotFoundError",

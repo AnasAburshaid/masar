@@ -33,7 +33,7 @@ masar/domain/
 │   └── __init__.py             # Re-exports of all domain models
 ├── exceptions/                 # Granular domain exception hierarchy
 │   ├── base.py                 # DomainError base class and semantic classifications
-│   ├── journey.py              # JourneyNotFound, JourneyTitleRequired, etc.
+│   ├── journey.py              # JourneyNotFound, JourneyGenerationError
 │   ├── section.py              # SectionNotFound, SectionTitleRequired, etc.
 │   ├── topic.py                # TopicNotFound, InvalidTopicStatus, etc.
 │   ├── learning_objective.py   # LearningObjectiveNotFoundError
