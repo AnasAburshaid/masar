@@ -47,10 +47,16 @@ from masar.presentation.api.routes.auth import router as auth_router
 from masar.presentation.api.routes.conversations import router as conversations_router
 from masar.presentation.api.routes.documents import router as documents_router
 from masar.presentation.api.routes.journeys import router as journeys_router
+from masar.presentation.api.routes.learning_objectives import (
+    router as learning_objectives_router,
+)
 from masar.presentation.api.routes.notes import router as notes_router
 from masar.presentation.api.routes.notifications import router as notifications_router
 from masar.presentation.api.routes.profile import router as profile_router
 from masar.presentation.api.routes.progress import router as progress_router
+from masar.presentation.api.routes.project_requirements import (
+    router as project_requirements_router,
+)
 from masar.presentation.api.routes.recommendations import router as recommendations_router
 from masar.presentation.api.routes.revision import router as revision_router
 from masar.presentation.api.routes.root import router as root_router
@@ -499,6 +505,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(journeys_router)
     app.include_router(sections_router)
     app.include_router(topics_router)
+    app.include_router(learning_objectives_router)
+    app.include_router(project_requirements_router)
     app.include_router(notes_router)
     app.include_router(progress_router)
 

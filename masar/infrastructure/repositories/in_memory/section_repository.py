@@ -25,7 +25,9 @@ class InMemorySectionRepository(SectionRepository):
         return self._sections.get(section_id)
 
     def get_by_journey_id(self, journey_id: int) -> list[Section]:
-        return [s for s in self._sections.values() if s.journey_id == journey_id]
+        sections = [s for s in self._sections.values() if s.journey_id == journey_id]
+        sections.sort(key=lambda s: (s.order, s.id or 0))
+        return sections
 
     def update(self, section: Section) -> Section:
         if section.id is None or section.id not in self._sections:

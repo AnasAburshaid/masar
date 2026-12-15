@@ -3,7 +3,13 @@
 from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
+from masar.application.interfaces.repositories.learning_objective_repository import (
+    LearningObjectiveRepository,
+)
 from masar.application.interfaces.repositories.note_repository import NoteRepository
+from masar.application.interfaces.repositories.project_requirement_repository import (
+    ProjectRequirementRepository,
+)
 from masar.application.interfaces.repositories.section_repository import (
     SectionRepository,
 )
@@ -14,7 +20,7 @@ from masar.domain.exceptions import (
     SectionNotFoundError,
     TopicNotFoundError,
 )
-from masar.domain.models import Topic
+from masar.domain.models import ProjectDetails, Topic
 
 
 class TopicService:
@@ -27,12 +33,16 @@ class TopicService:
         note_repository: NoteRepository | None = None,
         journey_repository: JourneyRepository | None = None,
         revision_service: RevisionService | None = None,
+        learning_objective_repository: LearningObjectiveRepository | None = None,
+        project_requirement_repository: ProjectRequirementRepository | None = None,
     ) -> None:
         self._topic_repository = topic_repository
         self._section_repository = section_repository
         self._note_repository = note_repository
         self._journey_repository = journey_repository
         self._revision_service = revision_service
+        self._objective_repository = learning_objective_repository
+        self._requirement_repository = project_requirement_repository
 
     def _verify_section_ownership(self, section_id: int, user_id: int | None) -> None:
         if self._section_repository:
@@ -49,10 +59,22 @@ class TopicService:
         section_id: int,
         title: str,
         user_id: int | None = None,
+        *,
+        item_type: str = "topic",
+        order: int = 0,
+        description: str = "",
+        project_details: ProjectDetails | None = None,
     ) -> Topic:
-        """Add a new topic to a section."""
+        """Add a new learning item (topic, module, or practical project) to a section."""
         self._verify_section_ownership(section_id, user_id)
-        topic = Topic(section_id=section_id, title=title)
+        topic = Topic(
+            section_id=section_id,
+            title=title,
+            item_type=item_type,
+            order=order,
+            description=description,
+            project_details=project_details,
+        )
         saved = self._topic_repository.add(topic)
         if self._revision_service is not None:
             self._revision_service.sync_section_completion(section_id, user_id)
@@ -90,6 +112,28 @@ class TopicService:
         topic.rename(title)
         return self._topic_repository.update(topic)
 
+    def update_topic(
+        self,
+        topic_id: int,
+        user_id: int | None = None,
+        *,
+        title: str | None = None,
+        item_type: str | None = None,
+        order: int | None = None,
+        description: str | None = None,
+        project_details: ProjectDetails | None = None,
+    ) -> Topic:
+        """Update learning item metadata."""
+        topic = self.get_topic(topic_id, user_id=user_id)
+        topic.update(
+            title=title,
+            item_type=item_type,
+            order=order,
+            description=description,
+            project_details=project_details,
+        )
+        return self._topic_repository.update(topic)
+
     def set_topic_completion(
         self,
         topic_id: int,
@@ -116,6 +160,10 @@ class TopicService:
 
         if self._note_repository:
             self._note_repository.delete_by_topic_id(topic_id)
+        if self._objective_repository:
+            self._objective_repository.delete_by_topic_id(topic_id)
+        if self._requirement_repository:
+            self._requirement_repository.delete_by_topic_id(topic_id)
 
         deleted = self._topic_repository.delete(topic_id)
         if not deleted:

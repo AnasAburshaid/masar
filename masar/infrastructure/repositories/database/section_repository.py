@@ -1,5 +1,6 @@
 """SQLAlchemy database implementation of SectionRepository."""
 
+import json
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,18 @@ from masar.application.interfaces.repositories.section_repository import (
 from masar.domain.exceptions import SectionNotFoundError
 from masar.domain.models import Section
 from masar.infrastructure.database.models import SectionModel
+
+
+def _load_str_list(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [str(item) for item in parsed if isinstance(item, str)]
+    except json.JSONDecodeError:
+        pass
+    return []
 
 
 class SqlSectionRepository(SectionRepository):
@@ -23,6 +36,11 @@ class SqlSectionRepository(SectionRepository):
             id=model.id,
             journey_id=model.journey_id,
             title=model.title,
+            order=model.order,
+            duration=model.duration,
+            why_it_matters=model.why_it_matters,
+            learning_objectives=_load_str_list(model.learning_objectives_json),
+            recommended_priorities=_load_str_list(model.recommended_priorities_json),
             created_at=model.created_at,
         )
 
@@ -30,6 +48,11 @@ class SqlSectionRepository(SectionRepository):
         model = SectionModel(
             journey_id=section.journey_id,
             title=section.title,
+            order=section.order,
+            duration=section.duration,
+            why_it_matters=section.why_it_matters,
+            learning_objectives_json=json.dumps(section.learning_objectives),
+            recommended_priorities_json=json.dumps(section.recommended_priorities),
             created_at=section.created_at,
         )
         self._session.add(model)
@@ -42,7 +65,11 @@ class SqlSectionRepository(SectionRepository):
         return self._to_entity(model) if model else None
 
     def get_by_journey_id(self, journey_id: int) -> list[Section]:
-        stmt = select(SectionModel).where(SectionModel.journey_id == journey_id).order_by(SectionModel.id)
+        stmt = (
+            select(SectionModel)
+            .where(SectionModel.journey_id == journey_id)
+            .order_by(SectionModel.order, SectionModel.id)
+        )
         models = self._session.scalars(stmt).all()
         return [self._to_entity(m) for m in models]
 
@@ -53,6 +80,11 @@ class SqlSectionRepository(SectionRepository):
         if not model:
             raise SectionNotFoundError(f"Section with ID {section.id} was not found.")
         model.title = section.title
+        model.order = section.order
+        model.duration = section.duration
+        model.why_it_matters = section.why_it_matters
+        model.learning_objectives_json = json.dumps(section.learning_objectives)
+        model.recommended_priorities_json = json.dumps(section.recommended_priorities)
         self._session.commit()
         self._session.refresh(model)
         return self._to_entity(model)

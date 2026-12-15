@@ -15,6 +15,8 @@ masar/application/
 │   │   ├── journey_repository.py
 │   │   ├── section_repository.py
 │   │   ├── topic_repository.py
+│   │   ├── learning_objective_repository.py
+│   │   ├── project_requirement_repository.py
 │   │   ├── note_repository.py
 │   │   ├── user_repository.py
 │   │   ├── conversation_repository.py
@@ -37,8 +39,10 @@ masar/application/
 │   ├── journey.py              # JourneyCreate, JourneyUpdate, JourneyResponse
 │   ├── section.py              # SectionCreate, SectionUpdate, SectionResponse
 │   ├── topic.py                # TopicCreate, TopicUpdate, TopicResponse
+│   ├── learning_objective.py   # LearningObjective CRUD & toggle DTOs
+│   ├── project_requirement.py  # ProjectRequirement/deliverable CRUD & toggle DTOs
 │   ├── note.py                 # NoteCreate, NoteUpdate, NoteResponse
-│   ├── progress.py             # JourneyProgressSchema, SectionProgressSchema
+│   ├── progress.py             # ItemProgressSchema, JourneyProgressSchema, SectionProgressSchema
 │   ├── user.py                 # UserCreate, UserLogin, UserResponse
 │   ├── token.py                # TokenResponse, TokenData
 │   ├── ai.py                   # ChatMessageSchema, CompletionRequestSchema, ChatRequestSchema, AIResponseSchema
@@ -55,8 +59,10 @@ masar/application/
 │   ├── journey_service.py      # CRUD, filtering, and ownership verification for journeys
 │   ├── section_service.py      # Section lifecycle with parent journey validation
 │   ├── topic_service.py        # Topic lifecycle, completion toggling, ordering, revision eligibility sync
+│   ├── learning_objective_service.py # Module/topic objective CRUD, toggling, ownership & item sync
+│   ├── project_requirement_service.py # Project requirement/deliverable CRUD, toggling, ownership & project sync
 │   ├── note_service.py         # Note CRUD and topic-parent association validation
-│   ├── progress_service.py     # Aggregated progress calculations across roadmaps
+│   ├── progress_service.py     # Granular progress calculations (item/module/project/section/journey)
 │   ├── user_service.py         # User registration, authentication, JWT token issuance
 │   ├── ai_service.py           # AI prompt & chat orchestration and domain validation
 │   ├── conversation_service.py # Personal mentor workflows, step-by-step MCQ planning questionnaire parsing, profile & doc context injection, and proposal parsing

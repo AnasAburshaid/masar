@@ -27,6 +27,15 @@ class JsonSectionRepository(SectionRepository):
             id=item["id"],
             journey_id=item["journey_id"],
             title=item["title"],
+            order=int(item.get("order", 0)),
+            duration=str(item.get("duration") or ""),
+            why_it_matters=str(item.get("why_it_matters") or ""),
+            learning_objectives=[
+                str(x) for x in item.get("learning_objectives", []) if isinstance(x, str)
+            ],
+            recommended_priorities=[
+                str(x) for x in item.get("recommended_priorities", []) if isinstance(x, str)
+            ],
         )
 
     def _to_dict(self, section: Section) -> dict[str, Any]:
@@ -34,6 +43,11 @@ class JsonSectionRepository(SectionRepository):
             "id": section.id,
             "journey_id": section.journey_id,
             "title": section.title,
+            "order": section.order,
+            "duration": section.duration,
+            "why_it_matters": section.why_it_matters,
+            "learning_objectives": section.learning_objectives,
+            "recommended_priorities": section.recommended_priorities,
         }
 
     def add(self, section: Section) -> Section:
@@ -58,13 +72,15 @@ class JsonSectionRepository(SectionRepository):
         return None
 
     def get_by_journey_id(self, journey_id: int) -> list[Section]:
-        """Get all sections belonging to a journey."""
+        """Get all sections belonging to a journey ordered by learning sequence."""
         data = self._storage.load()
-        return [
+        sections = [
             self._to_entity(item)
             for item in data["sections"]
             if item.get("journey_id") == journey_id
         ]
+        sections.sort(key=lambda s: (s.order, s.id or 0))
+        return sections
 
     def update(self, section: Section) -> Section:
         """Update an existing section."""

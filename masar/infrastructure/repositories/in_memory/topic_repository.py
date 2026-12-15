@@ -23,7 +23,9 @@ class InMemoryTopicRepository(TopicRepository):
         return self._topics.get(topic_id)
 
     def get_by_section_id(self, section_id: int) -> list[Topic]:
-        return [t for t in self._topics.values() if t.section_id == section_id]
+        topics = [t for t in self._topics.values() if t.section_id == section_id]
+        topics.sort(key=lambda t: (t.order, t.id or 0))
+        return topics
 
     def update(self, topic: Topic) -> Topic:
         if topic.id is None or topic.id not in self._topics:
