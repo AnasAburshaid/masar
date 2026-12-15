@@ -274,9 +274,13 @@ function JourneysContent() {
             const p = progressByJourney[journey.id];
             const totalTopics = p?.total_topics ?? 0;
             const completedTopics = p?.completed_topics ?? 0;
-            const percentage = p ? Math.round(p.percentage) : 0;
+            const rawPct =
+              p && typeof p.detailed_percentage === 'number'
+                ? p.detailed_percentage
+                : p?.percentage ?? 0;
+            const percentage = Math.round(rawPct);
             const isComplete = Boolean(p && totalTopics > 0 && p.is_complete);
-            const isInProgress = Boolean(p && completedTopics > 0 && !isComplete);
+            const isInProgress = Boolean(p && (completedTopics > 0 || percentage > 0) && !isComplete);
 
             return (
               <div
@@ -307,6 +311,21 @@ function JourneysContent() {
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed line-clamp-2">
                     {journey.description || 'No description added yet.'}
                   </p>
+
+                  {(journey.estimated_duration || (journey.target_skills?.length ?? 0) > 0) && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)] pt-0.5">
+                      {journey.estimated_duration && (
+                        <span className="px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-main)] font-medium">
+                          {journey.estimated_duration}
+                        </span>
+                      )}
+                      {(journey.target_skills?.length ?? 0) > 0 && (
+                        <span className="truncate">
+                          {journey.target_skills!.slice(0, 3).join(', ')}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-3.5">
