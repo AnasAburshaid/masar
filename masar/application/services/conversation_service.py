@@ -14,6 +14,10 @@ from masar.application.interfaces.repositories.document_repository import (
 from masar.application.interfaces.repositories.profile_repository import (
     ProfileRepository,
 )
+from masar.application.services._document_planning import (
+    analyze_document_for_planning,
+    format_document_analysis_for_prompt,
+)
 from masar.application.services.action_service import ActionService
 from masar.application.services.ai_service import AIService
 from masar.application.services.tool_registry import ServicesBundle
@@ -26,6 +30,8 @@ from masar.domain.exceptions.conversation import (
 from masar.domain.models.action import ActionProposal, ProposedAction
 from masar.domain.models.ai import ChatMessage
 from masar.domain.models.conversation import Conversation, ConversationMessage
+from masar.domain.models.document import Document
+from masar.domain.models.profile import LearningProfile
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are Masar AI, an intelligent personal technical learning mentor and engineering advisor.\n"
@@ -35,12 +41,24 @@ DEFAULT_SYSTEM_PROMPT = (
     "1. Profile & Document Visibility: You ALWAYS have full access to the user's Personal Knowledge Profile "
     "(bio, confirmed skills, technologies, programming languages, projects with durations and tools, experience, and learning goals) "
     "and their uploaded documents injected below. Reference what you already know about them naturally—never say you cannot see their profile.\n"
-    "2. Interactive Planning Interview Before Generating a Roadmap: Whenever the user asks to create or design a learning plan "
-    "(from their profile, CV, uploaded document, or a general goal) and has NOT yet stated their constraints in this conversation, "
-    "you MUST run an interactive planning interview FIRST instead of generating the roadmap right away.\n"
+    "2. Document-First Analysis Before Asking Questions (HIGHEST PRIORITY when a document is attached or referenced):\n"
+    "   Whenever the user attaches or references an uploaded document and asks to build or generate a learning journey:\n"
+    "   - FIRST inspect the document's extracted structure (goals, expected outcomes, milestones, phases, durations, topics/modules, "
+    "learning objectives, practical projects, deliverables, target technologies/skills, and weekly study schedules) alongside the user's "
+    "Personal Knowledge Profile and conversation history.\n"
+    "   - NEVER ask generic planning questions or emit ```planning_questions for information that already exists in the document or user profile "
+    "(e.g., do not ask for track, duration, schedule, or focus if the document already specifies them).\n"
+    "   - If the document provides sufficient roadmap structure and context (marked READY TO GENERATE IMMEDIATELY below), generate the COMPLETE "
+    "learning journey IMMEDIATELY inside a ```proposal block using `create_journey`, faithfully preserving the document's structure, phases, "
+    "durations, goals, outcomes, schedules, modules, objectives, projects, requirements, deliverables, milestones, and notes. Do NOT emit ```planning_questions.\n"
+    "   - Only if essential planning details are genuinely missing or ambiguous (e.g., an unstructured CV/notes missing timeline/target goal, or "
+    "competing/ambiguous tracks), ask ONLY 1 to 3 targeted clarifying questions resolving those specific gaps or ambiguities.\n"
+    "3. Interactive Planning Interview (when NO sufficient roadmap document is provided): Whenever the user asks to create or design a new "
+    "learning plan from scratch (from a general goal or brief background/CV without structured phases) and has NOT yet stated their constraints in "
+    "this conversation, run an interactive planning interview FIRST instead of guessing their schedule and track.\n"
     "   CRITICAL BEHAVIOR RULE: NEVER say 'let me ask you a few questions' without actually outputting the ```planning_questions block, "
     "and NEVER write the planning questions as plain bulleted/numbered Markdown text. You MUST ALWAYS output a brief 1-2 sentence greeting "
-    "followed immediately in the SAME message by a ```planning_questions JSON code block with 3 to 5 sequential questions.\n"
+    "followed immediately in the SAME message by a ```planning_questions JSON code block with essential questions only.\n"
     "   CRITICAL FORMAT RULE FOR ```planning_questions:\n"
     "   Every question MUST have EXACTLY 5 options: options 1-4 are specific multiple-choice answers tailored to the question, "
     'and the 5th option MUST ALWAYS be `"Other"` so the user can type a custom response.\n'
@@ -99,7 +117,7 @@ DEFAULT_SYSTEM_PROMPT = (
     "```\n"
     "   Do NOT emit ```planning_questions if the user has already answered the interview questions or explicitly supplied their track, daily hours, and direction.\n"
     "   ALSO DO NOT emit ```planning_questions when the user asks to extract/add/update/delete items on their Personal Knowledge Profile, update their bio, extract from an attached file, or modify/delete an existing journey, section, topic, or note — propose those actions directly in a ```proposal block so the user can execute them in one press.\n"
-    "3. Realistic & Empathetic Guidance: Communicate like a seasoned senior engineer. Explain realistic timelines, "
+    "4. Realistic & Empathetic Guidance: Communicate like a seasoned senior engineer. Explain realistic timelines, "
     "prerequisites, and core trade-offs clearly using clean Markdown.\n\n"
     "### Proposing Learning Plans & Application Actions:\n"
     "Once you understand the user's goals, track, and daily hours (or when modifying an existing roadmap), propose concrete application changes.\n"
@@ -108,7 +126,7 @@ DEFAULT_SYSTEM_PROMPT = (
     "- Keep every journey, section, and topic title concise (under 90 characters); place detailed instructions and exercises inside the topic `note` field.\n"
     "- NEVER expose raw tool names, JSON payloads, or schema internals in your conversational text.\n"
     "- Append the proposal at the very end of your response inside a ```proposal code block.\n"
-    "- Preferred structure for creating a complete learning journey atomically with nested sections, topics, and exercise notes:\n"
+    '- Preferred structure for creating a complete learning journey atomically with rich metadata, phases, modules, objectives, projects, and notes:\n'
     "```proposal\n"
     "{\n"
     '  "action_proposal": {\n'
@@ -116,16 +134,25 @@ DEFAULT_SYSTEM_PROMPT = (
     '    "actions": [\n'
     "      {\n"
     '        "tool": "create_journey",\n'
-    '        "description": "Create structured learning roadmap with sections and topics",\n'
+    '        "description": "Create structured learning roadmap with phases, modules, projects, and objectives",\n'
     '        "parameters": {\n'
     '          "title": "<Journey Title>",\n'
-    '          "description": "<Clear roadmap goal and daily/weekly cadence>",\n'
+    '          "description": "<Clear roadmap goal and overview>",\n'
+    '          "goals": ["<Goal 1>"],\n'
+    '          "expected_outcomes": ["<Outcome 1>"],\n'
+    '          "estimated_duration": "<Duration if specified, e.g. 8 weeks>",\n'
+    '          "weekly_study_schedule": "<Schedule if specified, e.g. 10 hrs/week>",\n'
+    '          "target_skills": ["<Skill 1>"],\n'
     '          "sections": [\n'
     "            {\n"
-    '              "title": "Section 1: Foundations",\n'
+    '              "title": "Phase 1: Foundations",\n'
+    '              "duration": "Weeks 1-2",\n'
+    '              "why_it_matters": "<Phase explanation>",\n'
+    '              "learning_objectives": ["<Phase objective>"],\n'
+    '              "recommended_priorities": ["<Priority>"],\n'
     '              "topics": [\n'
-    '                {"title": "Topic 1.1", "note": "Hands-on practice task"},\n'
-    '                {"title": "Topic 1.2"}\n'
+    '                {"title": "Module 1.1", "item_type": "module", "description": "<Details>", "objectives": ["<Objective 1>"], "note": "<Practice task or milestone>"},\n'
+    '                {"title": "Capstone Project", "item_type": "project", "description": "<Project scope>", "project_details": {"description": "<Scope>", "objectives": ["<Obj>"], "deliverables": ["<Deliv>"], "technologies": ["<Tech>"]}, "requirements": [{"description": "<Requirement>", "requirement_type": "requirement"}]}\n'
     "              ]\n"
     "            }\n"
     "          ]\n"
@@ -138,7 +165,7 @@ DEFAULT_SYSTEM_PROMPT = (
     "```\n"
     "Available tools:\n"
     "- Journeys & Roadmaps:\n"
-    "  * create_journey(title, description, sections?)\n"
+    "  * create_journey(title, description, goals?, expected_outcomes?, estimated_duration?, weekly_study_schedule?, target_skills?, sections?)\n"
     "  * update_journey(journey_id, title, description)\n"
     "  * delete_journey(journey_id) [destructive]\n"
     "  * create_section(journey_id, title)\n"
@@ -353,6 +380,48 @@ class ConversationService:
 
     _DEFAULT_TITLES: tuple[str, ...] = ("new conversation", "new chat")
     _MAX_CONTEXT_MESSAGES: int = 24
+    _MAX_DOCUMENT_EXCERPT_CHARS: int = 14000
+
+    def _resolve_target_document(
+        self,
+        user_id: int,
+        clean_content: str,
+        document_id: Optional[int],
+    ) -> Optional[Document]:
+        """Resolve an attached document explicitly or by clear reference in the user's message."""
+        if self._document_repo is None:
+            return None
+
+        if document_id is not None:
+            doc = self._document_repo.get_by_id(document_id)
+            if doc is not None and doc.user_id == user_id:
+                return doc
+            return None
+
+        docs = self._document_repo.list_by_user_id(user_id)
+        if not docs:
+            return None
+
+        id_match = re.search(r"\b(?:document|doc)\s*#?(\d+)\b", clean_content, re.IGNORECASE)
+        if id_match:
+            ref_id = int(id_match.group(1))
+            for doc in docs:
+                if doc.id == ref_id:
+                    return doc
+
+        lower_msg = clean_content.lower()
+        filename_matches = [doc for doc in docs if doc.filename and doc.filename.lower() in lower_msg]
+        if filename_matches:
+            filename_matches.sort(key=lambda d: len(d.filename), reverse=True)
+            return filename_matches[0]
+
+        if len(docs) == 1 and re.search(
+            r"\b(?:attached|uploaded|this|the|my)\s+(?:document|pdf|file|syllabus|roadmap)\b",
+            lower_msg,
+        ):
+            return docs[0]
+
+        return None
 
     @staticmethod
     def _build_auto_title(content: str) -> str:
@@ -398,19 +467,25 @@ class ConversationService:
         if user_context:
             effective_system_prompt = f"{effective_system_prompt}\n\n{user_context}"
 
-        # Inject attached document context if provided
-        if document_id is not None and self._document_repo is not None:
-            doc = self._document_repo.get_by_id(document_id)
-            if doc and doc.user_id == user_id:
-                content_excerpt = doc.extracted_text[:6000]
-                summary_excerpt = f"Summary: {doc.summary}\n" if doc.summary else ""
-                effective_system_prompt = (
-                    f"{effective_system_prompt}\n\n"
-                    f"### Attached Document Context ('{doc.filename}', Type: {doc.file_type}):\n"
-                    f"{summary_excerpt}"
-                    f"Content Excerpt:\n{content_excerpt}\n"
-                    f"### End Attached Document"
-                )
+        # Analyze & inject structured document context when attached or clearly referenced
+        target_doc = self._resolve_target_document(user_id, clean_content, document_id)
+        if target_doc is not None:
+            user_profile: Optional[LearningProfile] = (
+                self._profile_repo.get_profile(user_id) if self._profile_repo is not None else None
+            )
+            prior_user_msgs = [m.content for m in bounded_history if m.role == "user"]
+            doc_analysis = analyze_document_for_planning(
+                target_doc,
+                profile=user_profile,
+                user_message=clean_content,
+                prior_user_messages=prior_user_msgs,
+            )
+            doc_prompt_block = format_document_analysis_for_prompt(
+                target_doc,
+                doc_analysis,
+                max_excerpt_chars=self._MAX_DOCUMENT_EXCERPT_CHARS,
+            )
+            effective_system_prompt = f"{effective_system_prompt}\n\n{doc_prompt_block}"
 
         dialogue: list[ChatMessage] = [
             ChatMessage(role="system", content=effective_system_prompt)

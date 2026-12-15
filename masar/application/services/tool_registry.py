@@ -512,13 +512,18 @@ class ToolRegistry:
         self.register(
             ToolDefinition(
                 name="create_journey",
-                description="Create a new learning journey, optionally with full nested sections, topics, and notes.",
+                description="Create a new learning journey, optionally with full metadata, phases, modules, objectives, projects, requirements, and notes.",
                 parameters_schema={
                     "title": {"type": "string", "description": "Title of the learning roadmap"},
                     "description": {"type": "string", "description": "Detailed description of the roadmap"},
+                    "goals": {"type": "array", "description": "Optional list of learning goals"},
+                    "expected_outcomes": {"type": "array", "description": "Optional list of expected outcomes"},
+                    "estimated_duration": {"type": "string", "description": "Optional total timeline (e.g. '8 weeks')"},
+                    "weekly_study_schedule": {"type": "string", "description": "Optional study cadence (e.g. '10 hrs/week')"},
+                    "target_skills": {"type": "array", "description": "Optional list of target skills or technologies"},
                     "sections": {
                         "type": "array",
-                        "description": "Optional list of sections ({title, topics: [{title, note?}]}) to create inside the journey",
+                        "description": "Optional list of phases ({title, order?, duration?, why_it_matters?, learning_objectives?, recommended_priorities?, topics: [{title, item_type?, order?, description?, objectives?, project_details?, requirements?, note?}]})",
                     },
                 },
                 required_parameters=["title"],

@@ -68,7 +68,8 @@ masar/application/
 │   ├── progress_service.py     # Granular progress calculations (item/module/project/section/journey)
 │   ├── user_service.py         # User registration, authentication, JWT token issuance
 │   ├── ai_service.py           # AI prompt & chat orchestration and domain validation
-│   ├── conversation_service.py # Personal mentor workflows, step-by-step MCQ planning questionnaire parsing, profile & doc context injection, and proposal parsing
+│   ├── conversation_service.py # Personal mentor workflows, document-first planning readiness analysis, step-by-step MCQ planning questionnaire parsing, profile & doc context injection, and proposal parsing
+│   ├── _document_planning.py   # Deterministic structured document completeness & ambiguity analyzer for document-first journey generation
 │   ├── tool_registry.py        # Controlled tool catalog (journeys, sections, topics, notes, progress, and learning profile/document extraction) and execution routing
 │   ├── action_service.py       # Human-in-the-loop proposal validation, approval, and execution
 │   ├── document_extractor.py   # Multi-format layout/checkbox/table-aware text extraction (PDF, TXT, MD)
