@@ -8,6 +8,7 @@ from masar.application.schemas.document import (
     DocumentResponseSchema,
     DocumentSummarizeResponseSchema,
 )
+from masar.application.schemas.document_extraction import ExtractedRoadmapDocumentSchema
 from masar.application.services.document_service import DocumentService
 from masar.domain.models import User
 from masar.presentation.api.dependencies import get_current_user, get_document_service
@@ -125,4 +126,24 @@ def summarize_document(
         id=document_id,
         filename=doc.filename,
         summary=summary,
+    )
+
+
+@router.get(
+    "/{document_id}/structure",
+    response_model=ExtractedRoadmapDocumentSchema,
+    status_code=status.HTTP_200_OK,
+    summary="Inspect structured roadmap metadata extracted from an uploaded document",
+)
+def get_document_structure(
+    document_id: Annotated[
+        int, Path(..., gt=0, description="The positive integer ID of the document")
+    ],
+    document_service: Annotated[DocumentService, Depends(get_document_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> ExtractedRoadmapDocumentSchema:
+    """Return structured phases, topics, checklists, projects, and schedules parsed from the document."""
+    return document_service.extract_structure(
+        document_id=document_id,
+        user_id=current_user.id or 1,
     )
