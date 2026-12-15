@@ -17,6 +17,12 @@ from masar.application.services.journey_generation_service import (
     JourneyGenerationService,
 )
 from masar.application.services.journey_service import JourneyService
+from masar.application.services.journey_structure_service import (
+    FullJourneyDetail,
+    FullSectionDetail,
+    FullTopicDetail,
+    JourneyStructureService,
+)
 from masar.application.services.learning_objective_service import (
     LearningObjectiveService,
 )
@@ -56,6 +62,10 @@ __all__ = [
     "GeneratedRequirementSpec",
     "JourneyGenerationService",
     "JourneyService",
+    "JourneyStructureService",
+    "FullJourneyDetail",
+    "FullSectionDetail",
+    "FullTopicDetail",
     "LearningObjectiveService",
     "NoteService",
     "NotificationService",

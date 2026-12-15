@@ -10,49 +10,17 @@ from masar.application.schemas.progress import (
     SectionProgressSchema,
 )
 from masar.application.services import ProgressService
-from masar.domain.models import ItemProgress, Progress, Section, User
+from masar.domain.models import User
 from masar.presentation.api.dependencies import (
     get_current_user,
     get_progress_service,
 )
+from masar.presentation.api.routes._journey_mappers import (
+    to_item_progress_schema,
+    to_section_progress_schema,
+)
 
 router = APIRouter(tags=["Progress"])
-
-
-def _to_item_progress_schema(item: ItemProgress) -> ItemProgressSchema:
-    return ItemProgressSchema(
-        topic_id=item.topic_id,
-        title=item.title,
-        item_type=item.item_type,
-        completed_items=item.completed_items,
-        total_items=item.total_items,
-        percentage=item.percentage,
-        is_complete=item.is_complete,
-        uses_child_items=item.uses_child_items,
-    )
-
-
-def _to_section_progress_schema(
-    section: Section,
-    prog: Progress,
-    items: list[ItemProgress],
-) -> SectionProgressSchema:
-    return SectionProgressSchema(
-        section_id=section.id or 0,
-        title=section.title,
-        completed_topics=prog.completed_topics,
-        total_topics=prog.total_topics,
-        percentage=prog.percentage,
-        detailed_percentage=prog.detailed_percentage,
-        completed_subitems=prog.completed_subitems,
-        total_subitems=prog.total_subitems,
-        completed_modules=prog.completed_modules,
-        total_modules=prog.total_modules,
-        completed_projects=prog.completed_projects,
-        total_projects=prog.total_projects,
-        is_complete=prog.is_complete,
-        items=[_to_item_progress_schema(item) for item in items],
-    )
 
 
 @router.get(
@@ -72,7 +40,7 @@ def get_journey_progress(
     )
 
     sections_schema = [
-        _to_section_progress_schema(section, prog, items)
+        to_section_progress_schema(section, prog, items)
         for section, prog, items in section_breakdown
     ]
 
@@ -109,7 +77,7 @@ def get_section_progress(
     section, prog, items = progress_service.calculate_section_detailed_progress(
         section_id, user_id=current_user.id
     )
-    return _to_section_progress_schema(section, prog, items)
+    return to_section_progress_schema(section, prog, items)
 
 
 @router.get(
@@ -125,4 +93,4 @@ def get_topic_progress(
 ) -> ItemProgressSchema:
     """Retrieve completion progress for an individual module, topic, or practical project."""
     item = progress_service.calculate_topic_progress(topic_id, user_id=current_user.id)
-    return _to_item_progress_schema(item)
+    return to_item_progress_schema(item)

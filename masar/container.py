@@ -28,6 +28,7 @@ from masar.application.services import (
     DocumentService,
     JourneyGenerationService,
     JourneyService,
+    JourneyStructureService,
     LearningObjectiveService,
     NoteService,
     NotificationService,
@@ -1240,6 +1241,58 @@ def build_journey_generation_service(
     active_settings = settings or get_settings()
     resolved_ai = ai_service or build_ai_service(settings=active_settings)
     return JourneyGenerationService(ai_service=resolved_ai)
+
+
+def build_journey_structure_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    services_tuple: tuple[
+        JourneyService, SectionService, TopicService, NoteService, ProgressService
+    ]
+    | None = None,
+    document_service: DocumentService | None = None,
+    journey_generation_service: JourneyGenerationService | None = None,
+    ai_service: AIService | None = None,
+) -> JourneyStructureService:
+    """Instantiate JourneyStructureService sharing container repositories and optional AI/Document services."""
+    active_settings = settings or get_settings()
+    active_tuple = services_tuple or build_container(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+    )
+    objective_service = build_learning_objective_service(
+        settings=active_settings, services_tuple=active_tuple
+    )
+    requirement_service = build_project_requirement_service(
+        settings=active_settings, services_tuple=active_tuple
+    )
+    resolved_ai = ai_service or build_ai_service(settings=active_settings)
+    resolved_doc = document_service or build_document_service(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+        ai_service=resolved_ai,
+    )
+    resolved_gen = journey_generation_service or build_journey_generation_service(
+        settings=active_settings,
+        ai_service=resolved_ai,
+    )
+    return JourneyStructureService(
+        journey_service=active_tuple[0],
+        section_service=active_tuple[1],
+        topic_service=active_tuple[2],
+        objective_service=objective_service,
+        requirement_service=requirement_service,
+        note_service=active_tuple[3],
+        progress_service=active_tuple[4],
+        document_service=resolved_doc,
+        journey_generation_service=resolved_gen,
+    )
 
 
 def build_project_requirement_service(

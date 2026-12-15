@@ -4,9 +4,11 @@ from dataclasses import dataclass
 from typing import Any, Callable, NamedTuple
 
 from masar.application.services.journey_service import JourneyService
+from masar.application.services.learning_objective_service import LearningObjectiveService
 from masar.application.services.note_service import NoteService
 from masar.application.services.profile_service import ProfileService
 from masar.application.services.progress_service import ProgressService
+from masar.application.services.project_requirement_service import ProjectRequirementService
 from masar.application.services.section_service import SectionService
 from masar.application.services.topic_service import TopicService
 from masar.domain.exceptions.action import (
@@ -15,6 +17,7 @@ from masar.domain.exceptions.action import (
     UnknownToolError,
 )
 from masar.domain.models.journey import Journey
+from masar.domain.models.project_details import ProjectDetails
 from masar.domain.models.section import Section
 from masar.domain.models.topic import Topic
 
@@ -40,6 +43,8 @@ class ServicesBundle(NamedTuple):
     note_service: NoteService
     progress_service: ProgressService
     profile_service: ProfileService | None = None
+    learning_objective_service: LearningObjectiveService | None = None
+    project_requirement_service: ProjectRequirementService | None = None
 
 
 @dataclass(frozen=True)
@@ -55,11 +60,16 @@ class ToolDefinition:
 
 
 def _handle_create_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
-    """Create a journey and optionally populate nested sections, topics, and notes atomically."""
+    """Create a journey and optionally populate enriched sections, topics, objectives, requirements, and notes."""
     journey = s.journey_service.create_journey(
         title=_fit_text(p["title"], Journey.MAX_TITLE_LENGTH),
         description=_fit_text(p.get("description", ""), Journey.MAX_DESCRIPTION_LENGTH),
         user_id=u,
+        goals=_coerce_str_list(p.get("goals")),
+        expected_outcomes=_coerce_str_list(p.get("expected_outcomes")),
+        estimated_duration=_fit_text(p.get("estimated_duration", ""), Journey.MAX_DURATION_LENGTH),
+        weekly_study_schedule=_fit_text(p.get("weekly_study_schedule", ""), Journey.MAX_SCHEDULE_LENGTH),
+        target_skills=_coerce_str_list(p.get("target_skills")),
     )
     journey_id = journey.id or 1
     created_sections: list[dict[str, Any]] = []
@@ -67,33 +77,76 @@ def _handle_create_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict
     raw_sections = p.get("sections")
     try:
         if isinstance(raw_sections, list):
-            for sec_item in raw_sections:
+            for sec_idx, sec_item in enumerate(raw_sections, start=1):
                 if not isinstance(sec_item, dict):
                     continue
                 sec_title = _fit_text(sec_item.get("title", ""), Section.MAX_TITLE_LENGTH)
                 if not sec_title:
                     continue
+                raw_sec_order = sec_item.get("order")
+                sec_order = (
+                    int(raw_sec_order)
+                    if isinstance(raw_sec_order, int) and not isinstance(raw_sec_order, bool) and raw_sec_order >= 0
+                    else sec_idx
+                )
                 section = s.section_service.create_section(
                     journey_id=journey_id,
                     title=sec_title,
                     user_id=u,
+                    order=sec_order,
+                    duration=_fit_text(sec_item.get("duration", ""), Section.MAX_DURATION_LENGTH),
+                    why_it_matters=_fit_text(sec_item.get("why_it_matters", ""), Section.MAX_WHY_LENGTH),
+                    learning_objectives=_coerce_str_list(sec_item.get("learning_objectives")),
+                    recommended_priorities=_coerce_str_list(sec_item.get("recommended_priorities")),
                 )
                 section_id = section.id or 1
                 created_topics: list[dict[str, Any]] = []
 
                 raw_topics = sec_item.get("topics")
                 if isinstance(raw_topics, list):
-                    for top_item in raw_topics:
+                    for top_idx, top_item in enumerate(raw_topics, start=1):
                         if isinstance(top_item, str):
                             top_title = _fit_text(top_item, Topic.MAX_TITLE_LENGTH)
+                            item_type = "topic"
+                            top_order = top_idx
+                            top_desc = ""
+                            project_details: ProjectDetails | None = None
                             raw_note = None
                             raw_notes = None
+                            raw_objectives = None
+                            raw_requirements = None
                         elif isinstance(top_item, dict):
                             top_title = _fit_text(
                                 top_item.get("title", ""), Topic.MAX_TITLE_LENGTH
                             )
+                            raw_type = str(top_item.get("item_type", "topic")).strip().lower()
+                            item_type = raw_type if raw_type in Topic.VALID_ITEM_TYPES else "topic"
+                            raw_top_order = top_item.get("order")
+                            top_order = (
+                                int(raw_top_order)
+                                if isinstance(raw_top_order, int)
+                                and not isinstance(raw_top_order, bool)
+                                and raw_top_order >= 0
+                                else top_idx
+                            )
+                            top_desc = _fit_text(
+                                top_item.get("description", ""), Topic.MAX_DESCRIPTION_LENGTH
+                            )
+                            raw_pd = top_item.get("project_details")
+                            project_details = (
+                                ProjectDetails(
+                                    description=_fit_text(raw_pd.get("description", ""), 2000),
+                                    objectives=_coerce_str_list(raw_pd.get("objectives")) or [],
+                                    deliverables=_coerce_str_list(raw_pd.get("deliverables")) or [],
+                                    technologies=_coerce_str_list(raw_pd.get("technologies")) or [],
+                                )
+                                if item_type == "project" and isinstance(raw_pd, dict)
+                                else None
+                            )
                             raw_note = top_item.get("note")
                             raw_notes = top_item.get("notes")
+                            raw_objectives = top_item.get("objectives")
+                            raw_requirements = top_item.get("requirements")
                         else:
                             continue
 
@@ -104,8 +157,43 @@ def _handle_create_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict
                             section_id=section_id,
                             title=top_title,
                             user_id=u,
+                            item_type=item_type,
+                            order=top_order,
+                            description=top_desc,
+                            project_details=project_details,
                         )
                         topic_id = topic.id or 1
+
+                        if s.learning_objective_service is not None and isinstance(raw_objectives, list) and not topic.is_project:
+                            for o_idx, obj in enumerate(raw_objectives, start=1):
+                                desc = obj if isinstance(obj, str) else (obj.get("description") if isinstance(obj, dict) else "")
+                                cleaned_obj = _fit_text(desc, 1000)
+                                if cleaned_obj:
+                                    s.learning_objective_service.create_objective(
+                                        topic_id=topic_id,
+                                        description=cleaned_obj,
+                                        order=o_idx,
+                                        user_id=u,
+                                    )
+
+                        if s.project_requirement_service is not None and isinstance(raw_requirements, list) and topic.is_project:
+                            for r_idx, req in enumerate(raw_requirements, start=1):
+                                if isinstance(req, str):
+                                    r_desc, r_type = req, "requirement"
+                                elif isinstance(req, dict):
+                                    r_desc = req.get("description", "")
+                                    r_type = str(req.get("requirement_type", "requirement")).strip().lower()
+                                else:
+                                    continue
+                                cleaned_req = _fit_text(r_desc, 1000)
+                                if cleaned_req:
+                                    s.project_requirement_service.create_requirement(
+                                        topic_id=topic_id,
+                                        description=cleaned_req,
+                                        requirement_type=r_type if r_type in ("requirement", "deliverable") else "requirement",
+                                        order=r_idx,
+                                        user_id=u,
+                                    )
 
                         notes_to_add: list[str] = []
                         if isinstance(raw_note, str) and raw_note.strip():
@@ -127,6 +215,8 @@ def _handle_create_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict
                                 "id": topic.id,
                                 "section_id": topic.section_id,
                                 "title": topic.title,
+                                "item_type": topic.item_type,
+                                "order": topic.order,
                                 "is_completed": topic.is_completed,
                             }
                         )
@@ -136,6 +226,8 @@ def _handle_create_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict
                         "id": section.id,
                         "journey_id": section.journey_id,
                         "title": section.title,
+                        "order": section.order,
+                        "duration": section.duration,
                         "topics": created_topics,
                     }
                 )

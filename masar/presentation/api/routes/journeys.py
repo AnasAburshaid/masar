@@ -1,16 +1,26 @@
 """Journey endpoints for Masar REST API."""
 
 from typing import Annotated
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Body, Depends, Path, status
 
 from masar.application.schemas.journey import (
     JourneyCreateSchema,
     JourneyResponseSchema,
     JourneyUpdateSchema,
 )
-from masar.application.services import JourneyService
+from masar.application.schemas.journey_generation import GeneratedJourneyDraftSchema
+from masar.application.schemas.journey_structure import (
+    FullJourneyResponseSchema,
+    GenerateJourneyFromDocumentRequestSchema,
+)
+from masar.application.services import JourneyService, JourneyStructureService
 from masar.domain.models import User
-from masar.presentation.api.dependencies import get_current_user, get_journey_service
+from masar.presentation.api.dependencies import (
+    get_current_user,
+    get_journey_service,
+    get_journey_structure_service,
+)
+from masar.presentation.api.routes._journey_mappers import to_full_journey_response
 
 router = APIRouter(prefix="/journeys", tags=["Journeys"])
 
@@ -69,6 +79,59 @@ def get_journey(
     """Retrieve a single learning journey by its unique identifier."""
     journey = journey_service.get_journey(journey_id, user_id=current_user.id)
     return JourneyResponseSchema.model_validate(journey)
+
+
+@router.get(
+    "/{journey_id}/full",
+    response_model=FullJourneyResponseSchema,
+    status_code=status.HTTP_200_OK,
+    summary="Get complete enriched learning journey structure and multi-level progress",
+)
+def get_full_journey(
+    journey_id: Annotated[int, Path(..., gt=0, description="The positive ID of the journey")],
+    structure_service: Annotated[JourneyStructureService, Depends(get_journey_structure_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> FullJourneyResponseSchema:
+    """Retrieve enriched journey metadata, ordered phases, modules, projects, objectives, requirements, notes, and progress."""
+    detail = structure_service.get_full_journey(journey_id, user_id=current_user.id)
+    return to_full_journey_response(detail)
+
+
+@router.post(
+    "/from-document/{document_id}",
+    response_model=FullJourneyResponseSchema,
+    status_code=status.HTTP_201_CREATED,
+    summary="Generate and persist a structured learning journey from an uploaded document",
+)
+def generate_journey_from_document(
+    document_id: Annotated[int, Path(..., gt=0, description="Uploaded document ID")],
+    structure_service: Annotated[JourneyStructureService, Depends(get_journey_structure_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    payload: Annotated[GenerateJourneyFromDocumentRequestSchema | None, Body()] = None,
+) -> FullJourneyResponseSchema:
+    """Convert an uploaded roadmap document via AI and persist the complete journey tree."""
+    detail = structure_service.generate_and_persist_from_document(
+        document_id=document_id,
+        user_id=current_user.id or 1,
+        extra_instructions=payload.extra_instructions if payload else "",
+    )
+    return to_full_journey_response(detail)
+
+
+@router.post(
+    "/from-plan",
+    response_model=FullJourneyResponseSchema,
+    status_code=status.HTTP_201_CREATED,
+    summary="Persist a complete validated structured learning journey draft",
+)
+def create_journey_from_plan(
+    payload: GeneratedJourneyDraftSchema,
+    structure_service: Annotated[JourneyStructureService, Depends(get_journey_structure_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> FullJourneyResponseSchema:
+    """Persist an enriched structured journey, phases, items, objectives, and requirements atomically."""
+    detail = structure_service.persist_draft_schema(payload, user_id=current_user.id)
+    return to_full_journey_response(detail)
 
 
 @router.put(

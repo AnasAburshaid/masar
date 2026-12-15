@@ -51,6 +51,7 @@ masar/application/
 │   ├── document.py             # DocumentResponse, DocumentDetail, DocumentSummarizeResponse
 │   ├── document_extraction.py  # Structured ExtractedRoadmapDocumentSchema hierarchy DTOs
 │   ├── journey_generation.py   # Validated structured AI journey generation draft schemas
+│   ├── journey_structure.py    # Aggregated FullJourney/Section/Topic response schemas & document-generation DTO
 │   ├── profile.py              # ProfileItemSchema, LearningProfileResponseSchema, ProfileExtractionResponseSchema, ProfileBioUpdateSchema
 │   ├── recommendation.py       # RecommendationSchema, KnowledgeGapSchema, AdaptiveLearningSummarySchema
 │   ├── assessment.py           # Assessment generation, public quiz (no answer leakage), attempt submit & result DTOs
@@ -74,6 +75,7 @@ masar/application/
 │   ├── document_structure_extractor.py # Deterministic hierarchical roadmap parser preserving phases/projects/checklists/tables
 │   ├── document_service.py     # Document uploads, text extraction, AI summarization, and retrieval
 │   ├── journey_generation_service.py # Structured AI conversion of extracted roadmaps into validated journey plans
+│   ├── journey_structure_service.py # Atomic full-tree journey persistence & hierarchical read aggregation
 │   ├── profile_service.py      # Personal knowledge profile, duplicate prevention, unknown-skill filtering, structured project/experience metadata, doc extraction
 │   ├── recommendation_service.py # Adaptive learning next-steps, knowledge gaps detection, journey improvement
 │   ├── assessment_generation_service.py # AI-powered topic MCQ generation prioritizing Topic Title/Notes, conflict/insufficient-context detection & strict JSON validation
