@@ -20,9 +20,9 @@ frontend/
 │   │   ├── dashboard/page.tsx  # Progress dashboard, KPI grid, roadmap distribution meter
 │   │   ├── profile/page.tsx    # Knowledge profile (scrollable modals with pinned headers/X close, duplicate & unknown skill reporting)
 │   │   ├── journeys/
-│   │   │   ├── page.tsx        # Journeys grid with inline progress bars, durations, target skills, skeleton states, and pinned modals
-│   │   │   ├── [id]/page.tsx   # Learning Journey Overview dashboard (metadata hero, ordered phase path with status indicators & inline items)
-│   │   │   └── [id]/phases/[sectionId]/page.tsx # Dedicated Phase Workspace (outcomes, priorities, curriculum switcher, Module & Project detail workspaces)
+│   │   │   ├── page.tsx        # Journeys grid with inline progress bars, durations, target skills, Import PDF modal, & pinned modals
+│   │   │   ├── [id]/page.tsx   # Learning Journey Overview dashboard (metadata hero, full edit modal, phase/item reordering, & destructive confirmation)
+│   │   │   └── [id]/phases/[sectionId]/page.tsx # Dedicated Phase Workspace (outcomes, priorities, curriculum switcher, reordering, Module & Project detail workspaces)
 │   │   ├── assessments/
 │   │   │   ├── page.tsx        # Assessments hub (topic picker, saved assessments, recent attempts history)
 │   │   │   └── attempts/[attemptId]/page.tsx # Persistent post-submission score, feedback, explanations, concept breakdown & history
@@ -36,10 +36,11 @@ frontend/
 │   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
-│   │   ├── journeys/           # JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel
+│   │   ├── journeys/           # JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
 │   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList
 │   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget
+│   ├── lib/                    # Shared pure frontend helpers & validators (journeyEditHelpers.ts, etc.)
 │   ├── context/                # Global React context providers
 │   │   ├── AuthContext.tsx     # Session state, JWT token storage, login/logout actions
 │   │   └── ThemeContext.tsx    # Light/Dark/System theme management with persistence

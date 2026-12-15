@@ -7,8 +7,11 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { LearningModuleWorkspace } from '@/components/journeys/LearningModuleWorkspace';
 import { ProjectWorkspace } from '@/components/journeys/ProjectWorkspace';
+import { EditPhaseModal } from '@/components/journeys/EditPhaseModal';
+import { EditLearningItemModal } from '@/components/journeys/EditLearningItemModal';
 import { journeyService } from '@/services/api/journeys';
 import { sectionService } from '@/services/api/sections';
+import { topicService } from '@/services/api/topics';
 import { ApiError } from '@/services/api/errors';
 import {
   formatPhaseMixLabel,
@@ -18,7 +21,8 @@ import {
   getAdjacentPhases,
   selectActivePhaseItem,
 } from '@/lib/phaseWorkspaceHelpers';
-import { FullJourney, FullSection } from '@/types/journey';
+import { computeReorderUpdates } from '@/lib/journeyEditHelpers';
+import { FullJourney, FullSection, Topic } from '@/types/journey';
 
 interface PhaseDetailPageProps {
   params: Promise<{ id: string; sectionId: string }>;
@@ -41,6 +45,9 @@ function PhaseWorkspaceContent({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showPhaseBrief, setShowPhaseBrief] = useState(false);
+  const [isPhaseEditOpen, setIsPhaseEditOpen] = useState(false);
+  const [isItemModalOpen, setIsItemModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<Topic | null>(null);
 
   const refreshPhaseData = useCallback(async () => {
     try {
@@ -110,6 +117,25 @@ function PhaseWorkspaceContent({
     [journey, sectionId]
   );
 
+  const handleMoveCurriculumItem = async (
+    itemIdx: number,
+    direction: 'up' | 'down'
+  ) => {
+    if (!section) return;
+    const updates = computeReorderUpdates(section.items, itemIdx, direction);
+    if (updates.length === 0) return;
+    try {
+      await Promise.all(
+        updates.map((u) => topicService.updateTopic(u.id, { order: u.order }))
+      );
+      await refreshPhaseData();
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof ApiError ? err.userMessage : 'Failed to reorder items.'
+      );
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="max-w-6xl mx-auto space-y-6">
@@ -176,7 +202,14 @@ function PhaseWorkspaceContent({
           </span>
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsPhaseEditOpen(true)}
+            className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
+          >
+            Edit Phase
+          </button>
           {adjacent.previous && (
             <Link
               href={`/journeys/${journey.id}/phases/${adjacent.previous.id}`}
@@ -347,9 +380,21 @@ function PhaseWorkspaceContent({
             aria-label="Phase curriculum items"
             className="lg:col-span-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2.5 lg:sticky lg:top-20"
           >
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] px-1">
-              Phase Curriculum ({section.items.length})
-            </h2>
+            <div className="flex items-center justify-between gap-2 px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                Phase Curriculum ({section.items.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingItem(null);
+                  setIsItemModalOpen(true);
+                }}
+                className="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+              >
+                + Add
+              </button>
+            </div>
 
             <nav className="space-y-1.5">
               {section.items.map((item, idx) => {
@@ -357,12 +402,9 @@ function PhaseWorkspaceContent({
                 const isProject = item.item_type === 'project';
                 const itemPct = Math.round(item.progress.percentage);
                 return (
-                  <button
+                  <div
                     key={item.id}
-                    type="button"
-                    onClick={() => setSelectedItemId(item.id)}
-                    aria-current={isSelected ? 'step' : undefined}
-                    className={`w-full text-left rounded-xl border p-3 transition-colors cursor-pointer space-y-1.5 ${
+                    className={`rounded-xl border transition-colors ${
                       isSelected
                         ? isProject
                           ? 'border-amber-500/60 bg-amber-500/10'
@@ -370,42 +412,78 @@ function PhaseWorkspaceContent({
                         : 'border-[var(--border-subtle)] bg-[var(--bg-page)]/50 hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[var(--text-muted)] font-semibold tabular-nums">
-                          {idx + 1}.
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded font-semibold ${
-                            isProject
-                              ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                              : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                    <div className="flex items-start gap-2 p-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedItemId(item.id)}
+                        aria-current={isSelected ? 'step' : undefined}
+                        className="flex-1 min-w-0 text-left space-y-1.5 cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[var(--text-muted)] font-semibold tabular-nums">
+                              {idx + 1}.
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded font-semibold ${
+                                isProject
+                                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                  : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                              }`}
+                            >
+                              {isProject ? 'Project' : item.item_type === 'module' ? 'Module' : 'Topic'}
+                            </span>
+                          </div>
+                          <span
+                            className={`tabular-nums font-semibold ${
+                              item.is_completed
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {itemPct}%
+                          </span>
+                        </div>
+
+                        <p
+                          className={`text-xs font-medium leading-snug break-words ${
+                            item.is_completed && !isSelected
+                              ? 'line-through text-[var(--text-muted)]'
+                              : 'text-[var(--text-main)]'
                           }`}
                         >
-                          {isProject ? 'Project' : item.item_type === 'module' ? 'Module' : 'Topic'}
-                        </span>
-                      </div>
-                      <span
-                        className={`tabular-nums font-semibold ${
-                          item.is_completed
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {itemPct}%
-                      </span>
-                    </div>
+                          {item.title}
+                        </p>
+                      </button>
 
-                    <p
-                      className={`text-xs font-medium leading-snug break-words ${
-                        item.is_completed && !isSelected
-                          ? 'line-through text-[var(--text-muted)]'
-                          : 'text-[var(--text-main)]'
-                      }`}
-                    >
-                      {item.title}
-                    </p>
-                  </button>
+                      <div className="flex flex-col gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => void handleMoveCurriculumItem(idx, 'up')}
+                          aria-label={`Move ${item.title} up`}
+                          title="Move up"
+                          className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                        >
+                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === section.items.length - 1}
+                          onClick={() => void handleMoveCurriculumItem(idx, 'down')}
+                          aria-label={`Move ${item.title} down`}
+                          title="Move down"
+                          className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                        >
+                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 );
               })}
             </nav>
@@ -420,6 +498,10 @@ function PhaseWorkspaceContent({
                   item={activeItem}
                   onRefresh={refreshPhaseData}
                   onError={setErrorMessage}
+                  onEditItem={() => {
+                    setEditingItem(activeItem);
+                    setIsItemModalOpen(true);
+                  }}
                 />
               ) : (
                 <LearningModuleWorkspace
@@ -427,10 +509,37 @@ function PhaseWorkspaceContent({
                   item={activeItem}
                   onRefresh={refreshPhaseData}
                   onError={setErrorMessage}
+                  onEditItem={() => {
+                    setEditingItem(activeItem);
+                    setIsItemModalOpen(true);
+                  }}
                 />
               ))}
           </main>
         </div>
+      )}
+
+      {isPhaseEditOpen && (
+        <EditPhaseModal
+          journeyId={journey.id}
+          defaultOrder={section.order ?? 1}
+          section={section}
+          onClose={() => setIsPhaseEditOpen(false)}
+          onSaved={refreshPhaseData}
+        />
+      )}
+
+      {isItemModalOpen && (
+        <EditLearningItemModal
+          sectionId={section.id}
+          defaultOrder={section.items.length + 1}
+          item={editingItem}
+          onClose={() => {
+            setIsItemModalOpen(false);
+            setEditingItem(null);
+          }}
+          onSaved={refreshPhaseData}
+        />
       )}
     </div>
   );
