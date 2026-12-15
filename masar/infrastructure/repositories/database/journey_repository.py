@@ -1,5 +1,6 @@
 """SQLAlchemy database implementation of JourneyRepository."""
 
+import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,18 @@ from masar.application.interfaces.repositories.journey_repository import (
 from masar.domain.exceptions import JourneyNotFoundError
 from masar.domain.models import Journey
 from masar.infrastructure.database.models import JourneyModel
+
+
+def _load_str_list(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [str(item) for item in parsed if isinstance(item, str)]
+    except json.JSONDecodeError:
+        pass
+    return []
 
 
 class SqlJourneyRepository(JourneyRepository):
@@ -24,6 +37,11 @@ class SqlJourneyRepository(JourneyRepository):
             user_id=model.user_id,
             title=model.title,
             description=model.description,
+            goals=_load_str_list(model.goals_json),
+            expected_outcomes=_load_str_list(model.expected_outcomes_json),
+            estimated_duration=model.estimated_duration,
+            weekly_study_schedule=model.weekly_study_schedule,
+            target_skills=_load_str_list(model.target_skills_json),
             created_at=model.created_at,
         )
 
@@ -32,6 +50,11 @@ class SqlJourneyRepository(JourneyRepository):
             user_id=entity.user_id,
             title=entity.title,
             description=entity.description,
+            goals_json=json.dumps(entity.goals),
+            expected_outcomes_json=json.dumps(entity.expected_outcomes),
+            estimated_duration=entity.estimated_duration,
+            weekly_study_schedule=entity.weekly_study_schedule,
+            target_skills_json=json.dumps(entity.target_skills),
             created_at=entity.created_at,
         )
         self._session.add(model)
@@ -61,6 +84,11 @@ class SqlJourneyRepository(JourneyRepository):
             raise JourneyNotFoundError(f"Journey with ID {entity.id} was not found.")
         model.title = entity.title
         model.description = entity.description
+        model.goals_json = json.dumps(entity.goals)
+        model.expected_outcomes_json = json.dumps(entity.expected_outcomes)
+        model.estimated_duration = entity.estimated_duration
+        model.weekly_study_schedule = entity.weekly_study_schedule
+        model.target_skills_json = json.dumps(entity.target_skills)
         self._session.commit()
         self._session.refresh(model)
         return self._to_entity(model)

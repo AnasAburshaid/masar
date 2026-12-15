@@ -31,6 +31,11 @@ def create_section(
         journey_id=payload.journey_id,
         title=payload.title,
         user_id=current_user.id,
+        order=payload.order,
+        duration=payload.duration,
+        why_it_matters=payload.why_it_matters,
+        learning_objectives=payload.learning_objectives,
+        recommended_priorities=payload.recommended_priorities,
     )
     return SectionResponseSchema.model_validate(section)
 
@@ -101,10 +106,17 @@ def update_section(
     section_service: Annotated[SectionService, Depends(get_section_service)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> SectionResponseSchema:
-    """Rename an existing section."""
-    existing = section_service.get_section(section_id, user_id=current_user.id)
-    new_title = payload.title if payload.title is not None else existing.title
-    updated = section_service.rename_section(section_id, new_title, user_id=current_user.id)
+    """Update an existing section/phase."""
+    updated = section_service.update_section(
+        section_id,
+        user_id=current_user.id,
+        title=payload.title,
+        order=payload.order,
+        duration=payload.duration,
+        why_it_matters=payload.why_it_matters,
+        learning_objectives=payload.learning_objectives,
+        recommended_priorities=payload.recommended_priorities,
+    )
     return SectionResponseSchema.model_validate(updated)
 
 

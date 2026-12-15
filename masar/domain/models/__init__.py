@@ -17,6 +17,7 @@ from masar.domain.models.profile import LearningProfile, ProfileItem
 from masar.domain.models.revision import Flashcard, ReviewRecord, RevisionSchedule
 from masar.domain.models.revision_session import RevisionSession
 from masar.domain.models.progress import Progress
+from masar.domain.models.project_details import ProjectDetails
 from masar.domain.models.recommendation import (
     AdaptiveLearningSummary,
     KnowledgeGap,
@@ -51,6 +52,7 @@ __all__ = [
     "Note",
     "ProfileItem",
     "Progress",
+    "ProjectDetails",
     "ProposedAction",
     "Recommendation",
     "Section",

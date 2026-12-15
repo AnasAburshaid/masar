@@ -5,7 +5,7 @@ from typing import Any
 
 from masar.application.interfaces.repositories.topic_repository import TopicRepository
 from masar.domain.exceptions import TopicNotFoundError
-from masar.domain.models import Topic
+from masar.domain.models import ProjectDetails, Topic
 from masar.infrastructure.storage.json_storage import JsonStorage
 
 
@@ -21,20 +21,52 @@ class JsonTopicRepository(TopicRepository):
             self._storage = JsonStorage("masar_data.json")
 
     def _to_entity(self, item: dict[str, Any]) -> Topic:
+        raw_pd = item.get("project_details")
+        project_details: ProjectDetails | None = None
+        if isinstance(raw_pd, dict):
+            project_details = ProjectDetails(
+                description=str(raw_pd.get("description") or ""),
+                objectives=[
+                    str(x) for x in raw_pd.get("objectives", []) if isinstance(x, str)
+                ],
+                deliverables=[
+                    str(x) for x in raw_pd.get("deliverables", []) if isinstance(x, str)
+                ],
+                technologies=[
+                    str(x) for x in raw_pd.get("technologies", []) if isinstance(x, str)
+                ],
+            )
         return Topic(
             id=item["id"],
             section_id=item["section_id"],
             title=item["title"],
             is_completed=item.get("is_completed", False),
+            item_type=str(item.get("item_type") or "topic"),
+            order=int(item.get("order", 0)),
+            description=str(item.get("description") or ""),
+            project_details=project_details,
         )
 
     def _to_dict(self, topic: Topic) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "id": topic.id,
             "section_id": topic.section_id,
             "title": topic.title,
             "is_completed": topic.is_completed,
+            "item_type": topic.item_type,
+            "order": topic.order,
+            "description": topic.description,
         }
+        if topic.project_details is not None:
+            payload["project_details"] = {
+                "description": topic.project_details.description,
+                "objectives": topic.project_details.objectives,
+                "deliverables": topic.project_details.deliverables,
+                "technologies": topic.project_details.technologies,
+            }
+        else:
+            payload["project_details"] = None
+        return payload
 
     def add(self, topic: Topic) -> Topic:
         """Store topic with an auto-incrementing ID."""
@@ -58,13 +90,15 @@ class JsonTopicRepository(TopicRepository):
         return None
 
     def get_by_section_id(self, section_id: int) -> list[Topic]:
-        """Get all topics belonging to a section."""
+        """Get all topics belonging to a section ordered by learning sequence."""
         data = self._storage.load()
-        return [
+        topics = [
             self._to_entity(item)
             for item in data["topics"]
             if item.get("section_id") == section_id
         ]
+        topics.sort(key=lambda t: (t.order, t.id or 0))
+        return topics
 
     def update(self, topic: Topic) -> Topic:
         """Update an existing topic."""

@@ -31,6 +31,11 @@ def create_journey(
         title=payload.title,
         description=payload.description,
         user_id=current_user.id,
+        goals=payload.goals,
+        expected_outcomes=payload.expected_outcomes,
+        estimated_duration=payload.estimated_duration,
+        weekly_study_schedule=payload.weekly_study_schedule,
+        target_skills=payload.target_skills,
     )
     return JourneyResponseSchema.model_validate(journey)
 
@@ -93,6 +98,11 @@ def update_journey(
         title=new_title,
         description=new_description,
         user_id=current_user.id,
+        goals=payload.goals,
+        expected_outcomes=payload.expected_outcomes,
+        estimated_duration=payload.estimated_duration,
+        weekly_study_schedule=payload.weekly_study_schedule,
+        target_skills=payload.target_skills,
     )
     return JourneyResponseSchema.model_validate(updated)
 

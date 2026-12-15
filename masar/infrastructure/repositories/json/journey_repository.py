@@ -40,6 +40,13 @@ class JsonJourneyRepository(JourneyRepository):
             user_id=item.get("user_id"),
             title=item["title"],
             description=item.get("description") or "",
+            goals=[str(x) for x in item.get("goals", []) if isinstance(x, str)],
+            expected_outcomes=[
+                str(x) for x in item.get("expected_outcomes", []) if isinstance(x, str)
+            ],
+            estimated_duration=str(item.get("estimated_duration") or ""),
+            weekly_study_schedule=str(item.get("weekly_study_schedule") or ""),
+            target_skills=[str(x) for x in item.get("target_skills", []) if isinstance(x, str)],
             created_at=created_dt,
         )
 
@@ -49,6 +56,11 @@ class JsonJourneyRepository(JourneyRepository):
             "user_id": journey.user_id,
             "title": journey.title,
             "description": journey.description,
+            "goals": journey.goals,
+            "expected_outcomes": journey.expected_outcomes,
+            "estimated_duration": journey.estimated_duration,
+            "weekly_study_schedule": journey.weekly_study_schedule,
+            "target_skills": journey.target_skills,
             "created_at": journey.created_at.isoformat() if journey.created_at else None,
         }
 

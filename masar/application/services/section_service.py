@@ -49,10 +49,24 @@ class SectionService:
         journey_id: int,
         title: str,
         user_id: int | None = None,
+        *,
+        order: int = 0,
+        duration: str = "",
+        why_it_matters: str = "",
+        learning_objectives: list[str] | None = None,
+        recommended_priorities: list[str] | None = None,
     ) -> Section:
-        """Create a new section inside a learning journey."""
+        """Create a new section/phase inside a learning journey."""
         self._verify_journey_ownership(journey_id, user_id)
-        section = Section(journey_id=journey_id, title=title)
+        section = Section(
+            journey_id=journey_id,
+            title=title,
+            order=order,
+            duration=duration,
+            why_it_matters=why_it_matters,
+            learning_objectives=learning_objectives if learning_objectives is not None else [],
+            recommended_priorities=recommended_priorities if recommended_priorities is not None else [],
+        )
         return self._section_repository.add(section)
 
     def list_sections(
@@ -85,6 +99,30 @@ class SectionService:
         """Rename an existing section."""
         section = self.get_section(section_id, user_id=user_id)
         section.rename(title)
+        return self._section_repository.update(section)
+
+    def update_section(
+        self,
+        section_id: int,
+        user_id: int | None = None,
+        *,
+        title: str | None = None,
+        order: int | None = None,
+        duration: str | None = None,
+        why_it_matters: str | None = None,
+        learning_objectives: list[str] | None = None,
+        recommended_priorities: list[str] | None = None,
+    ) -> Section:
+        """Update an existing section's fields."""
+        section = self.get_section(section_id, user_id=user_id)
+        section.update(
+            title=title,
+            order=order,
+            duration=duration,
+            why_it_matters=why_it_matters,
+            learning_objectives=learning_objectives,
+            recommended_priorities=recommended_priorities,
+        )
         return self._section_repository.update(section)
 
     def delete_section(

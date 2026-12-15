@@ -37,9 +37,24 @@ class JourneyService:
         title: str,
         description: str = "",
         user_id: int | None = None,
+        *,
+        goals: list[str] | None = None,
+        expected_outcomes: list[str] | None = None,
+        estimated_duration: str = "",
+        weekly_study_schedule: str = "",
+        target_skills: list[str] | None = None,
     ) -> Journey:
         """Create a new learning journey."""
-        journey = Journey(title=title, description=description, user_id=user_id)
+        journey = Journey(
+            title=title,
+            description=description,
+            user_id=user_id,
+            goals=goals if goals is not None else [],
+            expected_outcomes=expected_outcomes if expected_outcomes is not None else [],
+            estimated_duration=estimated_duration,
+            weekly_study_schedule=weekly_study_schedule,
+            target_skills=target_skills if target_skills is not None else [],
+        )
         return self._repository.add(journey)
 
     def list_journeys(self, user_id: int | None = None) -> list[Journey]:
@@ -63,10 +78,24 @@ class JourneyService:
         title: str,
         description: str = "",
         user_id: int | None = None,
+        *,
+        goals: list[str] | None = None,
+        expected_outcomes: list[str] | None = None,
+        estimated_duration: str | None = None,
+        weekly_study_schedule: str | None = None,
+        target_skills: list[str] | None = None,
     ) -> Journey:
-        """Update an existing learning journey's title and description."""
+        """Update an existing learning journey's metadata."""
         journey = self.get_journey(journey_id, user_id=user_id)
-        journey.update(title=title, description=description)
+        journey.update(
+            title=title,
+            description=description,
+            goals=goals,
+            expected_outcomes=expected_outcomes,
+            estimated_duration=estimated_duration,
+            weekly_study_schedule=weekly_study_schedule,
+            target_skills=target_skills,
+        )
         return self._repository.update(journey)
 
     def delete_journey(self, journey_id: int, user_id: int | None = None) -> None:

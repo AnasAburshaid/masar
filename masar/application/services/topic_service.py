@@ -14,7 +14,7 @@ from masar.domain.exceptions import (
     SectionNotFoundError,
     TopicNotFoundError,
 )
-from masar.domain.models import Topic
+from masar.domain.models import ProjectDetails, Topic
 
 
 class TopicService:
@@ -49,10 +49,22 @@ class TopicService:
         section_id: int,
         title: str,
         user_id: int | None = None,
+        *,
+        item_type: str = "topic",
+        order: int = 0,
+        description: str = "",
+        project_details: ProjectDetails | None = None,
     ) -> Topic:
-        """Add a new topic to a section."""
+        """Add a new learning item (topic, module, or practical project) to a section."""
         self._verify_section_ownership(section_id, user_id)
-        topic = Topic(section_id=section_id, title=title)
+        topic = Topic(
+            section_id=section_id,
+            title=title,
+            item_type=item_type,
+            order=order,
+            description=description,
+            project_details=project_details,
+        )
         saved = self._topic_repository.add(topic)
         if self._revision_service is not None:
             self._revision_service.sync_section_completion(section_id, user_id)
@@ -88,6 +100,28 @@ class TopicService:
         """Rename an existing topic."""
         topic = self.get_topic(topic_id, user_id=user_id)
         topic.rename(title)
+        return self._topic_repository.update(topic)
+
+    def update_topic(
+        self,
+        topic_id: int,
+        user_id: int | None = None,
+        *,
+        title: str | None = None,
+        item_type: str | None = None,
+        order: int | None = None,
+        description: str | None = None,
+        project_details: ProjectDetails | None = None,
+    ) -> Topic:
+        """Update learning item metadata."""
+        topic = self.get_topic(topic_id, user_id=user_id)
+        topic.update(
+            title=title,
+            item_type=item_type,
+            order=order,
+            description=description,
+            project_details=project_details,
+        )
         return self._topic_repository.update(topic)
 
     def set_topic_completion(

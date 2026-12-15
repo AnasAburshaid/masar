@@ -31,6 +31,11 @@ class JourneyModel(Base):
     )
     title: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
+    goals_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    expected_outcomes_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    estimated_duration: Mapped[str] = mapped_column(String(150), default="", nullable=False)
+    weekly_study_schedule: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    target_skills_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
@@ -58,6 +63,11 @@ class SectionModel(Base):
         index=True,
     )
     title: Mapped[str] = mapped_column(String(100), nullable=False)
+    order: Mapped[int] = mapped_column("order_index", Integer, default=0, nullable=False)
+    duration: Mapped[str] = mapped_column(String(150), default="", nullable=False)
+    why_it_matters: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    learning_objectives_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    recommended_priorities_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
@@ -87,6 +97,10 @@ class TopicModel(Base):
     )
     title: Mapped[str] = mapped_column(String(100), nullable=False)
     is_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    item_type: Mapped[str] = mapped_column(String(30), default="topic", nullable=False)
+    order: Mapped[int] = mapped_column("order_index", Integer, default=0, nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    project_details_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

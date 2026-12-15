@@ -11,9 +11,10 @@ The **Domain Layer** is the foundational core of the Masar learning tracker plat
 ```
 masar/domain/
 ├── models/                     # Core domain entities and value objects
-│   ├── journey.py              # Journey entity (root of learning roadmap)
-│   ├── section.py              # Section entity (milestone partition inside a journey)
-│   ├── topic.py                # Topic entity (individual subject to study/master)
+│   ├── journey.py              # Journey entity (goals, outcomes, duration, weekly schedule, target skills)
+│   ├── section.py              # Section/phase entity (order, duration/week range, rationale, objectives, priorities)
+│   ├── topic.py                # Learning item entity (topic, module, or project with ordering and descriptions)
+│   ├── project_details.py      # ProjectDetails value object (description, objectives, deliverables, technologies)
 │   ├── note.py                 # Note entity (developer observations/insights attached to a topic)
 │   ├── progress.py             # Progress value object (calculation results, percentages, completion status)
 │   ├── user.py                 # User entity (account identity, email, password hash)

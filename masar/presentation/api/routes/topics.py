@@ -9,7 +9,7 @@ from masar.application.schemas.topic import (
     TopicUpdateSchema,
 )
 from masar.application.services import TopicService
-from masar.domain.models import User
+from masar.domain.models import ProjectDetails, User
 from masar.presentation.api.dependencies import get_current_user, get_topic_service
 
 router = APIRouter(tags=["Topics"])
@@ -27,10 +27,24 @@ def create_topic(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> TopicResponseSchema:
     """Create a new topic inside an existing section owned by user."""
+    project_details = (
+        ProjectDetails(
+            description=payload.project_details.description,
+            objectives=payload.project_details.objectives,
+            deliverables=payload.project_details.deliverables,
+            technologies=payload.project_details.technologies,
+        )
+        if payload.project_details is not None
+        else None
+    )
     topic = topic_service.create_topic(
         section_id=payload.section_id,
         title=payload.title,
         user_id=current_user.id,
+        item_type=payload.item_type,
+        order=payload.order,
+        description=payload.description,
+        project_details=project_details,
     )
     if payload.is_completed:
         topic = topic_service.set_topic_completion(topic.id or 0, True, user_id=current_user.id)
@@ -103,10 +117,26 @@ def update_topic(
     topic_service: Annotated[TopicService, Depends(get_topic_service)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> TopicResponseSchema:
-    """Update topic title and/or completion status."""
-    topic = topic_service.get_topic(topic_id, user_id=current_user.id)
-    if payload.title is not None:
-        topic = topic_service.rename_topic(topic_id, payload.title, user_id=current_user.id)
+    """Update learning item metadata and/or completion status."""
+    project_details = (
+        ProjectDetails(
+            description=payload.project_details.description,
+            objectives=payload.project_details.objectives,
+            deliverables=payload.project_details.deliverables,
+            technologies=payload.project_details.technologies,
+        )
+        if payload.project_details is not None
+        else None
+    )
+    topic = topic_service.update_topic(
+        topic_id,
+        user_id=current_user.id,
+        title=payload.title,
+        item_type=payload.item_type,
+        order=payload.order,
+        description=payload.description,
+        project_details=project_details,
+    )
     if payload.is_completed is not None:
         topic = topic_service.set_topic_completion(topic_id, payload.is_completed, user_id=current_user.id)
     return TopicResponseSchema.model_validate(topic)

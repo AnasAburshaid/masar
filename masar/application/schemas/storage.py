@@ -17,6 +17,11 @@ class StorageJourneyRecord(StorageRecordBase):
     user_id: int | None = Field(default=None, description="Optional owner user ID")
     title: str = Field(..., min_length=1, max_length=200)
     description: str = Field(default="", max_length=1000)
+    goals: list[str] = Field(default_factory=list)
+    expected_outcomes: list[str] = Field(default_factory=list)
+    estimated_duration: str = Field(default="", max_length=150)
+    weekly_study_schedule: str = Field(default="", max_length=500)
+    target_skills: list[str] = Field(default_factory=list)
     created_at: str | None = Field(default=None)
 
 
@@ -27,11 +32,15 @@ class StorageSectionRecord(StorageRecordBase):
     journey_id: int = Field(..., gt=0, description="Parent journey ID")
     title: str = Field(..., min_length=1, max_length=200)
     order: int = Field(default=0, ge=0)
+    duration: str = Field(default="", max_length=150)
+    why_it_matters: str = Field(default="", max_length=2000)
+    learning_objectives: list[str] = Field(default_factory=list)
+    recommended_priorities: list[str] = Field(default_factory=list)
     created_at: str | None = Field(default=None)
 
 
 class StorageTopicRecord(StorageRecordBase):
-    """Schema validating a persisted Topic record."""
+    """Schema validating a persisted Topic / Learning Item record."""
 
     id: int = Field(..., gt=0, description="Unique positive topic ID")
     section_id: int = Field(..., gt=0, description="Parent section ID")
@@ -39,6 +48,9 @@ class StorageTopicRecord(StorageRecordBase):
     order: int = Field(default=0, ge=0)
     completed: bool = Field(default=False)
     is_completed: bool | None = Field(default=None)
+    item_type: str = Field(default="topic")
+    description: str = Field(default="", max_length=2000)
+    project_details: dict[str, Any] | None = Field(default=None)
     created_at: str | None = Field(default=None)
 
 
