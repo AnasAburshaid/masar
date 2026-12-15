@@ -26,6 +26,7 @@ from masar.application.services import (
     AssessmentService,
     ConversationService,
     DocumentService,
+    JourneyGenerationService,
     JourneyService,
     LearningObjectiveService,
     NoteService,
@@ -1229,6 +1230,16 @@ def build_learning_objective_service(
         journey_repository=topic_service._journey_repository,
         revision_service=topic_service._revision_service,
     )
+
+
+def build_journey_generation_service(
+    settings: Settings | None = None,
+    ai_service: AIService | None = None,
+) -> JourneyGenerationService:
+    """Instantiate JourneyGenerationService wired with the configured AIService."""
+    active_settings = settings or get_settings()
+    resolved_ai = ai_service or build_ai_service(settings=active_settings)
+    return JourneyGenerationService(ai_service=resolved_ai)
 
 
 def build_project_requirement_service(
