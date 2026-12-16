@@ -69,12 +69,12 @@ export function QuickAiWidget() {
         <div
           role="dialog"
           aria-label="Quick AI Mentor"
-          className="w-[330px] sm:w-[380px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_24px_60px_-15px_rgba(9,9,11,0.18)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] overflow-hidden flex flex-col"
+          className="w-[330px] sm:w-[380px] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-popover)] overflow-hidden flex flex-col"
         >
           {/* Header */}
-          <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 flex items-center justify-between gap-2">
+          <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-indigo-500" />
+              <span className="w-2 h-2 rounded-full bg-[var(--brand-accent)]" />
               <span className="text-xs font-semibold text-[var(--text-main)]">
                 Quick AI Mentor
               </span>
@@ -83,7 +83,7 @@ export function QuickAiWidget() {
             <div className="flex items-center gap-2.5">
               <Link
                 href="/chat"
-                className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                className="text-[11px] font-semibold text-[var(--brand-text)] hover:underline"
               >
                 Open full view
               </Link>
@@ -91,7 +91,7 @@ export function QuickAiWidget() {
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Close Quick AI Mentor"
-                className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-page)] transition-colors cursor-pointer"
+                className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -112,7 +112,7 @@ export function QuickAiWidget() {
                   key={idx}
                   className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
                     m.role === 'user'
-                      ? 'ml-8 bg-indigo-600 text-white dark:bg-indigo-500'
+                      ? 'ml-8 bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
                       : 'mr-4 bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-main)]'
                   }`}
                 >
@@ -128,7 +128,7 @@ export function QuickAiWidget() {
             )}
 
             {errorText && (
-              <div className="rounded-xl px-3 py-2 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60">
+              <div className="rounded-xl px-3 py-2 text-xs text-[var(--status-danger-text)] bg-[var(--status-danger-bg)] border border-[var(--border-subtle)]">
                 {errorText}
               </div>
             )}
@@ -144,13 +144,13 @@ export function QuickAiWidget() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask anything..."
-              className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500"
+              className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/30 focus:border-[var(--brand-accent)]"
             />
             <button
               type="submit"
               disabled={!input.trim() || isSending}
               aria-label="Send message"
-              className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white disabled:opacity-40 transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-40 transition-colors cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 12h14M12 5l7 7-7 7" />
@@ -160,21 +160,21 @@ export function QuickAiWidget() {
         </div>
       )}
 
-      {/* Floating Toggle Icon */}
+      {/* Floating Toggle Button */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Close Quick AI Mentor' : 'Open Quick AI Mentor'}
         title="Quick AI Mentor"
-        className="h-12 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white shadow-[0_12px_30px_-8px_rgba(79,70,229,0.45)] flex items-center gap-2 active:scale-[0.96] transition-all cursor-pointer"
+        className="h-11 px-4 rounded-2xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] shadow-[var(--shadow-popover)] flex items-center gap-2 active:scale-[0.97] transition-all cursor-pointer"
       >
         {isOpen ? (
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         ) : (
           <>
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"

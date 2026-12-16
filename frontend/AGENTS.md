@@ -34,6 +34,7 @@ frontend/
 │   ├── components/             # Reusable UI components
 │   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle
 │   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
+│   │   ├── ui/                 # Standardized Masar primitives (BrandMark, Button, LinkButton, Badge, Card, ProgressBar, EmptyState)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
 │   │   ├── journeys/           # JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal
@@ -41,7 +42,7 @@ frontend/
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
 │   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList
 │   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget
-│   ├── lib/                    # Shared pure frontend helpers & validators (journeyEditHelpers.ts, profileHubHelpers.ts, etc.)
+│   ├── lib/                    # Shared pure frontend helpers & validators (workspaceRoutes.ts, journeyEditHelpers.ts, profileHubHelpers.ts, etc.)
 │   ├── context/                # Global React context providers
 │   │   ├── AuthContext.tsx     # Session state, JWT token storage, login/logout actions
 │   │   └── ThemeContext.tsx    # Light/Dark/System theme management with persistence
@@ -80,6 +81,7 @@ frontend/
 │   │   └── revision.ts
 │   └── config/env.ts           # Centralized environment variables (NEXT_PUBLIC_API_URL)
 ├── package.json                # Project dependencies and npm scripts
+├── DESIGN.md                   # Standardized Masar Design System tokens & primitives reference
 ├── tsconfig.json               # TypeScript compiler configuration
 └── AGENTS.md                   # This specification file
 ```

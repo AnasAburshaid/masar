@@ -7,7 +7,7 @@ import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
 
 const geistSans = Geist({
-  variable: '--font-font-sans',
+  variable: '--font-geist-sans',
   subsets: ['latin'],
 });
 
@@ -29,6 +29,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >

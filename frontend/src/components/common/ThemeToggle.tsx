@@ -14,13 +14,19 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       suppressHydrationWarning
       data-testid="theme-toggle"
       data-theme={resolvedTheme}
-      className={`relative inline-flex items-center justify-center p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${className}`}
+      className={`relative inline-flex items-center justify-center w-9 h-9 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-subtle)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)] cursor-pointer ${className}`.trim()}
       aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
       title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
     >
       {isDark ? (
-        // Sun icon for switching to light
-        <svg data-testid="sun-icon" className="w-4 h-4 text-amber-400 transition-transform hover:rotate-45" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg
+          data-testid="sun-icon"
+          className="w-4 h-4 text-[var(--status-warning-dot)] transition-transform duration-150 hover:rotate-45"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -29,8 +35,14 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
           />
         </svg>
       ) : (
-        // Moon icon for switching to dark
-        <svg data-testid="moon-icon" className="w-4 h-4 text-indigo-600 transition-transform hover:-rotate-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg
+          data-testid="moon-icon"
+          className="w-4 h-4 text-[var(--text-main)] transition-transform duration-150 hover:-rotate-12"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -42,4 +54,3 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     </button>
   );
 }
-

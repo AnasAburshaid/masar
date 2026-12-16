@@ -7,6 +7,8 @@ import { useAuth } from '@/context/AuthContext';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { QuickAiWidget } from '@/components/chat/QuickAiWidget';
+import { Badge, BrandMark } from '@/components/ui';
+import { getWorkspacePageTitle } from '@/lib/workspaceRoutes';
 import { revisionService } from '@/services/api/revision';
 
 interface AppLayoutProps {
@@ -103,7 +105,6 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
     {
       label: 'AI Mentor',
       href: '/chat',
-      badge: 'AI',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path
@@ -132,30 +133,19 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   ];
 
   const userInitial = user?.email ? user.email.charAt(0).toUpperCase() : 'U';
-
-  const mobileTitle = pathname.startsWith('/journeys')
-    ? 'Journeys'
-    : pathname.startsWith('/assessments') || pathname.includes('/assessment')
-      ? 'Assessments'
-      : pathname.startsWith('/revision')
-        ? 'Revision Center'
-        : pathname.startsWith('/chat')
-        ? 'AI Mentor'
-        : pathname.startsWith('/profile')
-          ? 'Knowledge Profile'
-          : 'Dashboard';
+  const mobileTitle = getWorkspacePageTitle(pathname);
 
   return (
     <div className="flex-1 flex min-h-screen bg-[var(--bg-page)] transition-colors duration-200">
       {/* Mobile sidebar backdrop */}
       {isMobileSidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-zinc-950/50 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs md:hidden"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
 
-      {/* Constant Fixed Sidebar on Desktop, Slide-over Drawer on Mobile */}
+      {/* Fixed Sidebar on Desktop, Slide-over Drawer on Mobile */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 h-screen bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 ${
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -164,22 +154,14 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
         <div className="p-4 space-y-6">
           {/* Brand Row */}
           <div className="flex items-center justify-between px-1.5 pt-1">
-            <Link href="/dashboard" className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white dark:text-slate-950">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-              </div>
-              <span className="text-base font-bold tracking-tight text-[var(--text-main)]">
-                Masar
-              </span>
-            </Link>
+            <BrandMark href="/dashboard" />
 
             <div className="flex items-center gap-1.5">
               <NotificationBell align="left" />
               <ThemeToggle />
               <button
                 onClick={() => setIsMobileSidebarOpen(false)}
+                type="button"
                 className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] md:hidden cursor-pointer"
                 aria-label="Close navigation"
               >
@@ -202,35 +184,25 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setIsMobileSidebarOpen(false)}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] transition-colors ${
                     isActive
-                      ? 'bg-teal-50/90 dark:bg-teal-500/15 text-teal-900 dark:text-teal-200 font-semibold'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]/70'
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] font-semibold'
+                      : 'font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-3 min-w-0">
                     <span
                       className={
-                        isActive
-                          ? 'text-teal-600 dark:text-teal-400'
-                          : 'text-[var(--text-muted)]'
+                        isActive ? 'text-[var(--brand-accent)]' : 'text-[var(--text-muted)]'
                       }
                     >
                       {item.icon}
                     </span>
-                    <span>{item.label}</span>
-                  </div>
+                    <span className="truncate">{item.label}</span>
+                  </span>
 
                   {item.badge && (
-                    <span
-                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
-                        item.href === '/chat'
-                          ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
-                          : 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
+                    <Badge variant="warning">{item.badge}</Badge>
                   )}
                 </Link>
               );
@@ -242,7 +214,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
         <div className="p-4 border-t border-[var(--border-subtle)]">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-teal-600/15 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300 font-semibold text-xs flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[var(--brand-soft)] text-[var(--brand-text)] font-semibold text-xs flex items-center justify-center shrink-0">
                 {userInitial}
               </div>
               <div className="min-w-0 flex-1">
@@ -257,7 +229,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
               type="button"
               title="Sign out"
               aria-label="Sign out"
-              className="p-2 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
+              className="p-2 text-[var(--text-muted)] hover:text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] rounded-lg transition-colors cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path
@@ -292,7 +264,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
           <Link
             href="/chat"
             aria-label="Open AI Mentor"
-            className="p-2 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+            className="p-2 rounded-lg text-[var(--brand-text)] hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path
