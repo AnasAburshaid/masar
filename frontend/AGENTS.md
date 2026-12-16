@@ -37,7 +37,7 @@ frontend/
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
 │   │   ├── journeys/           # JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal
-│   │   ├── profile/            # ProfileHubNav, ProfileOverviewPanel, ProfileReviewBanner, ProfileSectionList, ProfileItemModal, ProfileExtractModal
+│   │   ├── profile/            # ProfileHubNav, ProfileOverviewPanel, ProfileReviewBanner, ProfileSectionList (category views + search/filter/sort), ProfileItemModal (category-adaptive), ProfileItemDetailModal, ProfileDeleteConfirmModal, ProfileExtractModal
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
 │   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList
 │   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget

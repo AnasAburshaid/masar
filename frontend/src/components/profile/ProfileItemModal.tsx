@@ -1,16 +1,22 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { ProfileCategory, ProfileItem, SkillLevel } from '@/types/profile';
+import type {
+  ProfileCategory,
+  ProfileItem,
+  ProfileItemStatus,
+  SkillLevel,
+} from '@/types/profile';
 
 const CATEGORIES: { label: string; value: ProfileCategory }[] = [
   { label: 'Skill', value: 'skill' },
   { label: 'Technology', value: 'technology' },
-  { label: 'Language', value: 'language' },
   { label: 'Experience', value: 'experience' },
   { label: 'Project', value: 'project' },
-  { label: 'Knowledge', value: 'knowledge' },
-  { label: 'Goal', value: 'goal' },
+  { label: 'Education & Certification', value: 'education' },
+  { label: 'Language', value: 'language' },
+  { label: 'Goal & Interest', value: 'goal' },
+  { label: 'Knowledge & Concept', value: 'knowledge' },
 ];
 
 const SKILL_LEVELS: { label: string; value: SkillLevel }[] = [
@@ -20,6 +26,13 @@ const SKILL_LEVELS: { label: string; value: SkillLevel }[] = [
   { label: 'Expert', value: 'expert' },
 ];
 
+const STATUS_OPTIONS: { label: string; value: ProfileItemStatus }[] = [
+  { label: 'Active', value: 'active' },
+  { label: 'In Progress', value: 'in_progress' },
+  { label: 'Completed', value: 'completed' },
+  { label: 'Paused', value: 'paused' },
+];
+
 export interface ProfileItemFormValues {
   name: string;
   category: ProfileCategory;
@@ -27,6 +40,13 @@ export interface ProfileItemFormValues {
   description: string;
   duration: string;
   tools_used: string[];
+  organization: string;
+  role: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+  highlights_text: string;
+  status: ProfileItemStatus | '';
 }
 
 interface ProfileItemModalProps {
@@ -56,11 +76,21 @@ export function ProfileItemModal({
   const [description, setDescription] = useState(initialValues.description);
   const [duration, setDuration] = useState(initialValues.duration);
   const [toolsUsed, setToolsUsed] = useState<string[]>(initialValues.tools_used);
+  const [organization, setOrganization] = useState(initialValues.organization);
+  const [role, setRole] = useState(initialValues.role);
+  const [startDate, setStartDate] = useState(initialValues.start_date);
+  const [endDate, setEndDate] = useState(initialValues.end_date);
+  const [isCurrent, setIsCurrent] = useState(initialValues.is_current);
+  const [highlightsText, setHighlightsText] = useState(initialValues.highlights_text);
+  const [status, setStatus] = useState<ProfileItemStatus | ''>(initialValues.status);
   const [customToolInput, setCustomToolInput] = useState('');
 
   if (!isOpen) return null;
 
-  const isDetailedCategory = category === 'project' || category === 'experience';
+  const isSkillLike = ['skill', 'technology', 'language', 'knowledge'].includes(category);
+  const isTimelineCategory = ['experience', 'project', 'education'].includes(category);
+  const showsTools = ['project', 'experience', 'education'].includes(category);
+  const showsStatus = category === 'goal' || category === 'education';
 
   const toggleToolSelection = (toolName: string) => {
     const clean = toolName.trim();
@@ -92,8 +122,41 @@ export function ProfileItemModal({
       description,
       duration,
       tools_used: toolsUsed,
+      organization,
+      role,
+      start_date: startDate,
+      end_date: isCurrent ? '' : endDate,
+      is_current: isCurrent,
+      highlights_text: highlightsText,
+      status,
     });
   };
+
+  const nameLabel =
+    category === 'experience'
+      ? 'Role or Position Title'
+      : category === 'project'
+        ? 'Project Name'
+        : category === 'education'
+          ? 'Degree, Program, or Certification Name'
+          : category === 'goal'
+            ? 'Goal Title'
+            : category === 'language'
+              ? 'Language'
+              : 'Skill / Technology Name';
+
+  const namePlaceholder =
+    category === 'experience'
+      ? 'e.g. Backend Engineering Intern'
+      : category === 'project'
+        ? 'e.g. Distributed Task Queue Engine'
+        : category === 'education'
+          ? 'e.g. B.Sc. Computer Science or AWS SAA'
+          : category === 'goal'
+            ? 'e.g. Master Kubernetes & Cloud Observability'
+            : category === 'language'
+              ? 'e.g. Python, SQL, Arabic, English'
+              : 'e.g. FastAPI, Distributed Systems, PostgreSQL';
 
   return (
     <div
@@ -104,12 +167,10 @@ export function ProfileItemModal({
         }
       }}
     >
-      <div className="w-full max-w-lg max-h-[86dvh] sm:max-h-[min(680px,calc(100dvh-2rem))] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-xl max-h-[88dvh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
         <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between gap-3">
           <h3 className="text-base font-semibold text-[var(--text-main)]">
-            {editingItem
-              ? `Edit ${editingItem.category === 'project' ? 'Project' : editingItem.category === 'experience' ? 'Experience' : 'Profile Item'}`
-              : 'Add to Knowledge Profile'}
+            {editingItem ? `Edit ${editingItem.name}` : 'Add to Knowledge Profile'}
           </h3>
           <button
             type="button"
@@ -125,7 +186,7 @@ export function ProfileItemModal({
         </div>
 
         <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-3.5">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
             {modalError && (
               <div
                 role="alert"
@@ -153,65 +214,222 @@ export function ProfileItemModal({
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                  Level (Optional)
-                </label>
-                <select
-                  value={level}
-                  onChange={(e) => setLevel(e.target.value as SkillLevel | '')}
-                  className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
-                >
-                  <option value="">Not applicable</option>
-                  {SKILL_LEVELS.map((lvl) => (
-                    <option key={lvl.value} value={lvl.value}>
-                      {lvl.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {isSkillLike ? (
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                    Proficiency Level
+                  </label>
+                  <select
+                    value={level}
+                    onChange={(e) => setLevel(e.target.value as SkillLevel | '')}
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  >
+                    <option value="">Not specified</option>
+                    {SKILL_LEVELS.map((lvl) => (
+                      <option key={lvl.value} value={lvl.value}>
+                        {lvl.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : showsStatus ? (
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as ProfileItemStatus | '')}
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  >
+                    <option value="">Not specified</option>
+                    {STATUS_OPTIONS.map((st) => (
+                      <option key={st.value} value={st.value}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                    Organization / Client (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={organization}
+                    onChange={(e) => setOrganization(e.target.value)}
+                    placeholder={category === 'experience' ? 'e.g. Acme Cloud' : 'e.g. Personal / Team'}
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  />
+                </div>
+              )}
             </div>
 
             <div>
               <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                {category === 'project'
-                  ? 'Project Title'
-                  : category === 'experience'
-                    ? 'Role / Experience Title'
-                    : 'Name'}
+                {nameLabel}
               </label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={
-                  category === 'project'
-                    ? 'e.g. Distributed Task Queue Engine'
+                placeholder={namePlaceholder}
+                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+              />
+            </div>
+
+            {/* Category-Specific Structured Context */}
+            {category === 'education' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                    Institution / Issuer
+                  </label>
+                  <input
+                    type="text"
+                    value={organization}
+                    onChange={(e) => setOrganization(e.target.value)}
+                    placeholder="e.g. University of Jordan, AWS"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                    Qualification / Field
+                  </label>
+                  <input
+                    type="text"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value)}
+                    placeholder="e.g. Bachelor Degree / Associate"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  />
+                </div>
+              </div>
+            )}
+
+            {(category === 'project' || category === 'experience' || isSkillLike) && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                  {category === 'project'
+                    ? 'Your Role'
                     : category === 'experience'
-                      ? 'e.g. Backend Engineering Intern at Acme'
-                      : 'e.g. Python, Docker, Next.js, System Design'
-                }
-                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
-              />
-            </div>
+                      ? 'Team / Specialization (Optional)'
+                      : 'Related Area / Category Context (Optional)'}
+                </label>
+                <input
+                  type="text"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  placeholder={
+                    category === 'project'
+                      ? 'e.g. Backend Architect, Solo Builder'
+                      : category === 'experience'
+                        ? 'e.g. Platform Team'
+                        : 'e.g. Backend APIs, Database Tuning'
+                  }
+                  className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                />
+              </div>
+            )}
+
+            {isTimelineCategory && (
+              <div className="space-y-3 p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                      Start Date
+                    </label>
+                    <input
+                      type="text"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      placeholder="e.g. Mar 2026"
+                      className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                      End Date
+                    </label>
+                    <input
+                      type="text"
+                      value={isCurrent ? 'Present' : endDate}
+                      disabled={isCurrent}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      placeholder="e.g. Jun 2026"
+                      className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:border-teal-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                      Duration
+                    </label>
+                    <input
+                      type="text"
+                      value={duration}
+                      onChange={(e) => setDuration(e.target.value)}
+                      placeholder="e.g. 3 months"
+                      className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
+                    />
+                  </div>
+                </div>
+
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--text-main)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isCurrent}
+                    onChange={(e) => setIsCurrent(e.target.checked)}
+                    className="rounded border-[var(--border-strong)] text-teal-600 focus:ring-teal-500"
+                  />
+                  <span>
+                    {category === 'experience'
+                      ? 'I currently work here'
+                      : category === 'education'
+                        ? 'Currently enrolled / studying'
+                        : 'Active / ongoing project'}
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {category === 'goal' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                    Target Timeframe
+                  </label>
+                  <input
+                    type="text"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    placeholder="e.g. Q3 2026, Next 8 weeks"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  />
+                </div>
+                <div className="flex items-end pb-2">
+                  <label className="inline-flex items-center gap-2 text-xs text-[var(--text-main)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isCurrent}
+                      onChange={(e) => setIsCurrent(e.target.checked)}
+                      className="rounded border-[var(--border-strong)] text-teal-600 focus:ring-teal-500"
+                    />
+                    <span>Primary active focus</span>
+                  </label>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                {isDetailedCategory ? 'Time Spent / Duration' : 'Timeframe / Duration (Optional)'}
-              </label>
-              <input
-                type="text"
-                value={duration}
-                onChange={(e) => setDuration(e.target.value)}
-                placeholder="e.g. 3 weeks, 45 hours, 6 months"
-                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                Description {isDetailedCategory ? '' : '(Optional)'}
+                {category === 'goal'
+                  ? 'Goal Motivation & Context'
+                  : category === 'experience' || category === 'project'
+                    ? 'Overview / Summary'
+                    : 'Context & Notes (Optional)'}
               </label>
               <textarea
                 rows={3}
@@ -220,25 +438,50 @@ export function ProfileItemModal({
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={
                   category === 'project'
-                    ? 'What did you build, what challenges did you solve, and what was the outcome?'
-                    : 'Add brief context or scope details...'
+                    ? 'What problem did this solve, and how was it architected?'
+                    : category === 'experience'
+                      ? 'Summarize your scope and team impact...'
+                      : category === 'goal'
+                        ? 'Why this matters for your career roadmap...'
+                        : 'How or where you apply this skill...'
                 }
                 className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
               />
             </div>
 
-            {isDetailedCategory && (
+            {!isSkillLike && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                  {category === 'experience'
+                    ? 'Responsibilities & Achievements (One per line)'
+                    : category === 'project'
+                      ? 'Key Contributions (One per line)'
+                      : category === 'goal'
+                        ? 'Key Milestones (One per line)'
+                        : 'Coursework / Highlights (One per line)'}
+                </label>
+                <textarea
+                  rows={3}
+                  value={highlightsText}
+                  onChange={(e) => setHighlightsText(e.target.value)}
+                  placeholder="Enter one bullet point per line..."
+                  className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                />
+              </div>
+            )}
+
+            {showsTools && (
               <div className="space-y-2.5 p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)]">
                 <label className="block text-xs font-medium text-[var(--text-main)]">
-                  Tools &amp; Skills Used
+                  Technologies &amp; Tools Used
                 </label>
 
                 {availableSkillSuggestions.length > 0 && (
                   <div className="space-y-1">
                     <span className="text-[11px] text-[var(--text-muted)] block">
-                      Select from your profile:
+                      Quick select from your profile:
                     </span>
-                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
                       {availableSkillSuggestions.map((skillName) => {
                         const selected = toolsUsed.some(
                           (t) => t.toLowerCase() === skillName.toLowerCase()

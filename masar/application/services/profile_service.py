@@ -67,6 +67,7 @@ ALLOWED_CATEGORIES = {
     "language",
     "experience",
     "project",
+    "education",
     "knowledge",
     "goal",
 }
@@ -181,6 +182,13 @@ class ProfileService:
         description: Optional[str] = None,
         duration: Optional[str] = None,
         tools_used: Optional[list[str]] = None,
+        organization: Optional[str] = None,
+        role: Optional[str] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        is_current: bool = False,
+        highlights: Optional[list[str]] = None,
+        status: Optional[str] = None,
         is_confirmed: bool = True,
         source_type: str = "manual",
         source_id: Optional[int] = None,
@@ -197,6 +205,13 @@ class ProfileService:
             description=description,
             duration=duration,
             tools_used=tools_used or [],
+            organization=organization,
+            role=role,
+            start_date=start_date,
+            end_date=end_date,
+            is_current=is_current,
+            highlights=highlights or [],
+            status=status,
             is_confirmed=is_confirmed,
             source_type=source_type,
             source_id=source_id,
@@ -235,6 +250,13 @@ class ProfileService:
         description: Optional[str] = None,
         duration: Optional[str] = None,
         tools_used: Optional[list[str]] = None,
+        organization: Optional[str] = None,
+        role: Optional[str] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        is_current: Optional[bool] = None,
+        highlights: Optional[list[str]] = None,
+        status: Optional[str] = None,
         is_confirmed: Optional[bool] = None,
     ) -> ProfileItem:
         """Update an existing profile item, verifying ownership and uniqueness."""
@@ -265,6 +287,13 @@ class ProfileService:
             description=description,
             duration=duration,
             tools_used=tools_used,
+            organization=organization,
+            role=role,
+            start_date=start_date,
+            end_date=end_date,
+            is_current=is_current,
+            highlights=highlights,
+            status=status,
             is_confirmed=is_confirmed,
         )
         return self._repo.update_item(item)
@@ -328,15 +357,16 @@ class ProfileService:
 
         prompt = (
             f"Analyze the following document ('{doc.filename}') and extract ONLY genuine, real-world technical "
-            "profile items across these categories: skill, technology, language, experience, project, knowledge, goal.\n\n"
+            "profile items across these categories: skill, technology, language, experience, project, education, knowledge, goal.\n\n"
             f"Already in user's profile (DO NOT repeat these): {existing_summary}\n\n"
             "STRICT EXTRACTION & VALIDATION RULES:\n"
             "1. Do NOT copy skills that already exist in the user's profile above.\n"
             "2. IGNORE boilerplate, contact info, generic soft traits, dates alone, section titles, or minor fragments.\n"
             "3. If the document mentions any unrecognized, gibberish, made-up, or weird non-existent skill name, "
             "do NOT include it in 'items'; list its exact name under 'ignored_unknown' so the user can be informed.\n"
-            "4. For any 'project' or 'experience', include 'description' (short summary), 'duration' (time spent if mentioned), "
-            "and 'tools_used' (list of technologies/tools applied in that project).\n\n"
+            "4. For 'experience', 'project', or 'education', include 'organization' (company/institution), 'role' (job role or degree/cert), "
+            "'start_date', 'end_date', 'is_current' (bool), 'description' (short summary), 'duration', 'highlights' (key bulleted achievements), "
+            "and 'tools_used' (list of technologies applied).\n\n"
             f"Content:\n{doc.extracted_text[:6000]}\n\n"
             "Respond ONLY with a valid JSON object matching this schema:\n"
             "{\n"
@@ -346,14 +376,16 @@ class ProfileService:
             '      "name": "E-Commerce API",\n'
             '      "category": "project",\n'
             '      "level": "intermediate",\n'
+            '      "role": "Backend Architect",\n'
             '      "description": "Built REST backend with auth and checkout.",\n'
             '      "duration": "3 weeks",\n'
+            '      "highlights": ["Implemented idempotent Stripe checkout"],\n'
             '      "tools_used": ["Python", "FastAPI", "PostgreSQL"]\n'
             "    }\n"
             "  ],\n"
             '  "ignored_unknown": ["WeirdFakeTech123"]\n'
             "}\n"
-            "Allowed categories: skill, technology, language, experience, project, knowledge, goal.\n"
+            "Allowed categories: skill, technology, language, experience, project, education, knowledge, goal.\n"
             "Allowed levels: beginner, intermediate, advanced, expert (or null)."
         )
 
@@ -432,6 +464,25 @@ class ProfileService:
             if isinstance(raw_tools, list):
                 tools_used = [str(t).strip() for t in raw_tools if str(t).strip()]
 
+            raw_highlights = raw.get("highlights")
+            highlights: list[str] = []
+            if isinstance(raw_highlights, list):
+                highlights = [str(h).strip() for h in raw_highlights if str(h).strip()]
+
+            def _opt_str(key: str, limit: int) -> Optional[str]:
+                val = raw.get(key)
+                if val is None:
+                    return None
+                cleaned = str(val).strip()[:limit]
+                return cleaned or None
+
+            raw_status = _opt_str("status", 40)
+            norm_status = (
+                raw_status.lower()
+                if raw_status and raw_status.lower() in {"active", "in_progress", "completed", "paused"}
+                else None
+            )
+
             item = ProfileItem(
                 user_id=user_id,
                 name=name,
@@ -440,6 +491,13 @@ class ProfileService:
                 description=desc,
                 duration=duration,
                 tools_used=tools_used,
+                organization=_opt_str("organization", 200),
+                role=_opt_str("role", 200),
+                start_date=_opt_str("start_date", 60),
+                end_date=_opt_str("end_date", 60),
+                is_current=bool(raw.get("is_current", False)),
+                highlights=highlights,
+                status=norm_status,
                 is_confirmed=False,  # Unconfirmed until user approves
                 source_type="document",
                 source_id=document_id,

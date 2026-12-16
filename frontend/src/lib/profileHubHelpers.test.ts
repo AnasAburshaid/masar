@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import type { LearningProfile, ProfileItem } from '../types/profile';
 import {
   computeProfileCompleteness,
+  filterAndSortProfileItems,
+  formatDateRangeLabel,
   getItemsForHubSection,
   getRecentProfileActivity,
   getTopSkillsHighlight,
@@ -104,4 +106,57 @@ test('computeProfileCompleteness computes score and actionable attention areas',
   assert.equal(summary.totalChecks, 5);
   assert.equal(summary.attentionItems[0]?.actionType, 'review');
   assert.ok(summary.attentionItems.some((a) => a.actionType === 'bio'));
+});
+
+test('filterAndSortProfileItems searches organization/tools/highlights, filters, and sorts cleanly', () => {
+  const items = [
+    makeItem({
+      id: 1,
+      name: 'Backend Intern',
+      category: 'experience',
+      organization: 'Acme Corp',
+      tools_used: ['Oracle SQL'],
+      highlights: ['Optimized reporting queries'],
+      is_current: false,
+      created_at: '2026-12-01T10:00:00Z',
+    }),
+    makeItem({
+      id: 2,
+      name: 'Platform Engineer',
+      category: 'experience',
+      organization: 'Northstar Labs',
+      tools_used: ['Go', 'Kubernetes'],
+      is_current: true,
+      created_at: '2026-12-02T10:00:00Z',
+    }),
+    makeItem({
+      id: 3,
+      name: 'Alpha Cert',
+      category: 'education',
+      organization: 'AWS',
+      start_date: '2025-01',
+      end_date: '2025-03',
+    }),
+  ];
+
+  assert.deepEqual(
+    filterAndSortProfileItems(items, { query: 'oracle' }).map((i) => i.name),
+    ['Backend Intern']
+  );
+  assert.deepEqual(
+    filterAndSortProfileItems(items, { query: 'Northstar', currentOnly: true }).map((i) => i.name),
+    ['Platform Engineer']
+  );
+  assert.deepEqual(
+    filterAndSortProfileItems(items, { sortBy: 'name_asc' }).map((i) => i.name),
+    ['Alpha Cert', 'Backend Intern', 'Platform Engineer']
+  );
+  assert.deepEqual(
+    filterAndSortProfileItems(items, { sortBy: 'current_first' }).map((i) => i.id),
+    [2, 3, 1]
+  );
+  assert.equal(formatDateRangeLabel(items[2]), '2025-01 - 2025-03');
+
+  const sections = getVisibleHubSections(items, 'overview');
+  assert.ok(sections.some((s) => s.id === 'education' && s.count === 1));
 });

@@ -1,11 +1,15 @@
 'use client';
 
-import React from 'react';
-import type { ProfileCategory, ProfileItem } from '@/types/profile';
+import React, { useMemo, useState } from 'react';
+import type { ProfileCategory, ProfileItem, SkillLevel } from '@/types/profile';
 import {
+  filterAndSortProfileItems,
   formatCategoryLabel,
+  formatDateRangeLabel,
   formatRelativeDateLabel,
+  formatStatusLabel,
   type ProfileHubSectionDef,
+  type ProfileSortMode,
 } from '@/lib/profileHubHelpers';
 
 interface ProfileSectionListProps {
@@ -13,8 +17,40 @@ interface ProfileSectionListProps {
   items: ProfileItem[];
   actionInProgressId: number | null;
   onAddItem: (category: ProfileCategory) => void;
+  onInspectItem: (item: ProfileItem) => void;
   onEditItem: (item: ProfileItem) => void;
   onDeleteItem: (item: ProfileItem) => void;
+}
+
+const LEVEL_SEGMENTS: Record<SkillLevel, number> = {
+  beginner: 1,
+  intermediate: 2,
+  advanced: 3,
+  expert: 4,
+};
+
+function SkillLevelMeter({ level }: { level?: SkillLevel | null }) {
+  if (!level) return null;
+  const activeCount = LEVEL_SEGMENTS[level] || 0;
+  return (
+    <div className="inline-flex items-center gap-2">
+      <div className="inline-flex items-center gap-0.5" aria-hidden="true">
+        {[1, 2, 3, 4].map((step) => (
+          <span
+            key={step}
+            className={`h-1.5 w-3 rounded-xs ${
+              step <= activeCount
+                ? 'bg-teal-600 dark:bg-teal-400'
+                : 'bg-[var(--bg-subtle)]'
+            }`}
+          />
+        ))}
+      </div>
+      <span className="text-[11px] font-medium capitalize text-teal-700 dark:text-teal-300">
+        {level}
+      </span>
+    </div>
+  );
 }
 
 export function ProfileSectionList({
@@ -22,9 +58,50 @@ export function ProfileSectionList({
   items,
   actionInProgressId,
   onAddItem,
+  onInspectItem,
   onEditItem,
   onDeleteItem,
 }: ProfileSectionListProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [levelFilter, setLevelFilter] = useState<SkillLevel | 'all'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<ProfileCategory | 'all'>('all');
+  const [currentOnly, setCurrentOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<ProfileSortMode>('recent');
+
+  const isSkillsSection = section.id === 'skills';
+  const showsLevelFilter = section.id === 'skills' || section.id === 'languages';
+  const showsCurrentToggle = ['experience', 'projects', 'education', 'goals'].includes(
+    section.id
+  );
+
+  const visibleItems = useMemo(
+    () =>
+      filterAndSortProfileItems(items, {
+        query: searchQuery,
+        level: showsLevelFilter ? levelFilter : 'all',
+        categoryFilter: isSkillsSection ? categoryFilter : 'all',
+        currentOnly: showsCurrentToggle ? currentOnly : false,
+        sortBy,
+      }),
+    [
+      items,
+      searchQuery,
+      showsLevelFilter,
+      levelFilter,
+      isSkillsSection,
+      categoryFilter,
+      showsCurrentToggle,
+      currentOnly,
+      sortBy,
+    ]
+  );
+
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    levelFilter !== 'all' ||
+    categoryFilter !== 'all' ||
+    currentOnly;
+
   return (
     <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
       <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -42,9 +119,103 @@ export function ProfileSectionList({
           onClick={() => onAddItem(section.defaultAddCategory)}
           className="self-start sm:self-auto px-3.5 py-2 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors cursor-pointer shrink-0"
         >
-          Add to {section.shortLabel}
+          Add {formatCategoryLabel(section.defaultAddCategory)}
         </button>
       </div>
+
+      {/* Discovery Bar: Search, Filters & Sorting */}
+      {items.length > 0 && (
+        <div className="px-6 py-3.5 bg-[var(--bg-page)] border-b border-[var(--border-subtle)] flex flex-wrap items-center gap-2.5">
+          <div className="flex-1 min-w-[200px] relative">
+            <svg
+              className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={`Search ${section.shortLabel.toLowerCase()}...`}
+              aria-label={`Search ${section.label}`}
+              className="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
+            />
+          </div>
+
+          {isSkillsSection && (
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value as ProfileCategory | 'all')}
+              aria-label="Filter skill type"
+              className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
+            >
+              <option value="all">All types</option>
+              <option value="skill">Skills only</option>
+              <option value="technology">Technologies only</option>
+            </select>
+          )}
+
+          {showsLevelFilter && (
+            <select
+              value={levelFilter}
+              onChange={(e) => setLevelFilter(e.target.value as SkillLevel | 'all')}
+              aria-label="Filter proficiency level"
+              className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
+            >
+              <option value="all">All levels</option>
+              <option value="expert">Expert</option>
+              <option value="advanced">Advanced</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="beginner">Beginner</option>
+            </select>
+          )}
+
+          {showsCurrentToggle && (
+            <button
+              type="button"
+              onClick={() => setCurrentOnly((prev) => !prev)}
+              className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                currentOnly
+                  ? 'bg-teal-600/12 border-teal-600/40 text-teal-800 dark:text-teal-200'
+                  : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+            >
+              Active / Current only
+            </button>
+          )}
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as ProfileSortMode)}
+            aria-label="Sort items"
+            className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
+          >
+            <option value="recent">Recently updated</option>
+            <option value="name_asc">Name A-Z</option>
+            {showsLevelFilter && <option value="proficiency">Highest proficiency</option>}
+            {showsCurrentToggle && <option value="current_first">Current / Active first</option>}
+          </select>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setLevelFilter('all');
+                setCategoryFilter('all');
+                setCurrentOnly(false);
+              }}
+              className="text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline px-1 cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      )}
 
       {items.length === 0 ? (
         <div className="p-10 text-center space-y-3">
@@ -52,7 +223,7 @@ export function ProfileSectionList({
             No items in {section.label} yet.
           </p>
           <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-            Add an entry manually or extract items from a document to build this section.
+            Add an entry manually or extract structured items from a document.
           </p>
           <button
             type="button"
@@ -62,85 +233,137 @@ export function ProfileSectionList({
             Add {formatCategoryLabel(section.defaultAddCategory)}
           </button>
         </div>
+      ) : visibleItems.length === 0 ? (
+        <div className="p-10 text-center space-y-2.5">
+          <p className="text-sm font-medium text-[var(--text-main)]">
+            No matching entries found.
+          </p>
+          <p className="text-xs text-[var(--text-muted)]">
+            Try adjusting your search query or filters.
+          </p>
+        </div>
       ) : (
         <div className="divide-y divide-[var(--border-subtle)]">
-          {items.map((item) => (
-            <article
-              key={item.id}
-              className="px-6 py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4 hover:bg-[var(--bg-subtle)]/35 transition-colors"
-            >
-              <div className="min-w-0 flex-1 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold text-[var(--text-main)]">
-                    {item.name}
-                  </h3>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                    {formatCategoryLabel(item.category)}
-                  </span>
-                  {item.level && (
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 capitalize">
-                      {item.level}
-                    </span>
-                  )}
-                </div>
+          {visibleItems.map((item) => {
+            const dateRange = formatDateRangeLabel(item);
+            const statusLabel = formatStatusLabel(item.status);
+            return (
+              <article
+                key={item.id}
+                className="px-6 py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4 hover:bg-[var(--bg-subtle)]/35 transition-colors"
+              >
+                <div className="min-w-0 flex-1 space-y-2">
+                  {/* Category-tailored primary header row */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onInspectItem(item)}
+                      className="text-sm font-semibold text-[var(--text-main)] hover:text-teal-700 dark:hover:text-teal-300 text-left cursor-pointer"
+                    >
+                      {item.name}
+                    </button>
 
-                {item.duration && (
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Duration:{' '}
-                    <span className="font-medium text-[var(--text-main)]">
-                      {item.duration}
-                    </span>
-                  </p>
-                )}
-
-                {item.description && (
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed max-w-[75ch]">
-                    {item.description}
-                  </p>
-                )}
-
-                {item.tools_used && item.tools_used.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {item.tools_used.map((tool) => (
-                      <span
-                        key={tool}
-                        className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)]"
-                      >
-                        {tool}
+                    {isSkillsSection && (
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                        {formatCategoryLabel(item.category)}
                       </span>
-                    ))}
+                    )}
+
+                    {item.is_current && (
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        Current
+                      </span>
+                    )}
+
+                    {statusLabel && (
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300">
+                        {statusLabel}
+                      </span>
+                    )}
+
+                    <SkillLevelMeter level={item.level} />
                   </div>
-                )}
 
-                <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--text-muted)]">
-                  <span>
-                    Source: <span className="capitalize">{item.source_type}</span>
-                  </span>
-                  <span>
-                    Updated {formatRelativeDateLabel(item.updated_at || item.created_at)}
-                  </span>
+                  {/* Secondary contextual subtitle per category */}
+                  {(item.organization || item.role || dateRange) && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                      {item.organization && (
+                        <span className="font-medium text-[var(--text-main)]">
+                          {item.organization}
+                        </span>
+                      )}
+                      {item.role && <span>{item.role}</span>}
+                      {dateRange && <span>{dateRange}</span>}
+                    </div>
+                  )}
+
+                  {item.description && (
+                    <p className="text-xs text-[var(--text-muted)] leading-relaxed max-w-[75ch]">
+                      {item.description}
+                    </p>
+                  )}
+
+                  {item.highlights && item.highlights.length > 0 && (
+                    <ul className="space-y-1 list-disc pl-4 text-xs text-[var(--text-muted)] max-w-[75ch]">
+                      {item.highlights.slice(0, 3).map((highlight) => (
+                        <li key={highlight}>{highlight}</li>
+                      ))}
+                      {item.highlights.length > 3 && (
+                        <li className="list-none -ml-4 text-[11px] text-teal-700 dark:text-teal-300">
+                          +{item.highlights.length - 3} more in details
+                        </li>
+                      )}
+                    </ul>
+                  )}
+
+                  {item.tools_used && item.tools_used.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {item.tools_used.map((tool) => (
+                        <span
+                          key={tool}
+                          className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)]"
+                        >
+                          {tool}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--text-muted)]">
+                    <span>
+                      Source: <span className="capitalize">{item.source_type}</span>
+                    </span>
+                    <span>Updated {formatRelativeDateLabel(item.updated_at || item.created_at)}</span>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onEditItem(item)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteItem(item)}
-                  disabled={actionInProgressId === item.id}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-50 transition-colors cursor-pointer"
-                >
-                  Delete
-                </button>
-              </div>
-            </article>
-          ))}
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onInspectItem(item)}
+                    className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+                  >
+                    Details
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onEditItem(item)}
+                    className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteItem(item)}
+                    disabled={actionInProgressId === item.id}
+                    className="px-3 py-1.5 text-xs font-medium rounded-lg text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </section>

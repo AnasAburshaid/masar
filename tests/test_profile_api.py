@@ -1,8 +1,15 @@
 """Integration tests for Learning Profile REST API endpoints."""
 
 import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
+from sqlalchemy import inspect
+from sqlalchemy.engine import create_engine
 
 from masar.config.settings import Settings
 from masar.presentation.api.app import create_app
@@ -255,6 +262,123 @@ class TestProfileAPI(unittest.TestCase):
         self.assertEqual(extracted_names, ["Kubernetes"])
         self.assertEqual(payload["skipped_duplicates"], ["Next.js"])
         self.assertEqual(payload["ignored_unknown"], ["ZorgLang99"])
+
+    def test_sqlite_alembic_011_and_education_experience_goal_api_persistence(self) -> None:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            db_path = Path(tmp) / "profile_011.db"
+            db_url = f"sqlite:///{db_path.as_posix()}"
+
+            cfg = Config("alembic.ini")
+            cfg.set_main_option("sqlalchemy.url", db_url)
+            command.upgrade(cfg, "head")
+            engine = create_engine(db_url)
+            try:
+                cols = {c["name"] for c in inspect(engine).get_columns("profile_items")}
+                self.assertTrue(
+                    {
+                        "organization",
+                        "role",
+                        "start_date",
+                        "end_date",
+                        "is_current",
+                        "highlights_json",
+                        "status",
+                    }
+                    <= cols
+                )
+            finally:
+                engine.dispose()
+
+            sql_app = create_app(
+                Settings(
+                    storage_type="database",
+                    database_url=db_url,
+                    strict_auth=True,
+                    jwt_secret_key="b" * 32,
+                    ai_provider="mock",
+                )
+            )
+            sql_client = TestClient(sql_app)
+            sql_client.post(
+                "/auth/register",
+                json={"email": "sqlprof@example.com", "password": "Password123!"},
+            )
+            token = sql_client.post(
+                "/auth/login",
+                json={"email": "sqlprof@example.com", "password": "Password123!"},
+            ).json()["access_token"]
+            hdrs = {"Authorization": f"Bearer {token}"}
+
+            create_res = sql_client.post(
+                "/profile/items",
+                json={
+                    "name": "B.Sc. Software Engineering",
+                    "category": "education",
+                    "organization": "Jordan University",
+                    "role": "Bachelor Degree",
+                    "start_date": "2022-09",
+                    "is_current": True,
+                    "highlights": ["Dean's Honor List", "Capstone: Distributed Tracker"],
+                    "status": "in_progress",
+                    "is_confirmed": True,
+                },
+                headers=hdrs,
+            )
+            self.assertEqual(create_res.status_code, 201)
+            created = create_res.json()
+            self.assertEqual(created["category"], "education")
+            self.assertEqual(created["organization"], "Jordan University")
+            self.assertTrue(created["is_current"])
+            self.assertEqual(created["status"], "in_progress")
+            self.assertEqual(
+                created["highlights"],
+                ["Dean's Honor List", "Capstone: Distributed Tracker"],
+            )
+
+            fetched = sql_client.get("/profile", headers=hdrs).json()
+            self.assertEqual(len(fetched["confirmed_items"]), 1)
+            self.assertEqual(fetched["confirmed_items"][0]["role"], "Bachelor Degree")
+
+    def test_legacy_json_profile_data_loads_without_new_columns(self) -> None:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            json_path = Path(tmp) / "legacy_masar.json"
+            json_path.write_text(
+                json.dumps(
+                    {
+                        "users": [
+                            {
+                                "id": 1,
+                                "email": "legacy@example.com",
+                                "hashed_password": "pbkdf2$100000$abcd$ef01",
+                                "is_active": True,
+                            }
+                        ],
+                        "profile_items": [
+                            {
+                                "id": 1,
+                                "user_id": 1,
+                                "category": "experience",
+                                "name": "Junior Intern",
+                                "duration": "3 months",
+                                "tools_used": ["SQL"],
+                                "is_confirmed": True,
+                                "source_type": "manual",
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            from masar.infrastructure.repositories.json.profile_repository import (
+                JsonProfileRepository,
+            )
+
+            repo = JsonProfileRepository(json_path)
+            profile = repo.get_profile(1)
+            self.assertEqual(len(profile.items), 1)
+            self.assertIsNone(profile.items[0].organization)
+            self.assertFalse(profile.items[0].is_current)
+            self.assertEqual(profile.items[0].highlights, [])
 
 
 if __name__ == "__main__":

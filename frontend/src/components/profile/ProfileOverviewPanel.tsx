@@ -4,7 +4,9 @@ import React from 'react';
 import type { ProfileCategory, ProfileItem } from '@/types/profile';
 import {
   formatCategoryLabel,
+  formatDateRangeLabel,
   formatRelativeDateLabel,
+  formatStatusLabel,
   getItemsForHubSection,
   getRecentProfileActivity,
   getTopSkillsHighlight,
@@ -29,6 +31,7 @@ interface ProfileOverviewPanelProps {
   onNavigateSection: (sectionId: ProfileHubSectionId) => void;
   onOpenAddModal: (category: ProfileCategory) => void;
   onOpenEditModal: (item: ProfileItem) => void;
+  onInspectItem: (item: ProfileItem) => void;
   onReviewPending: () => void;
 }
 
@@ -47,12 +50,14 @@ export function ProfileOverviewPanel({
   onNavigateSection,
   onOpenAddModal,
   onOpenEditModal,
+  onInspectItem,
   onReviewPending,
 }: ProfileOverviewPanelProps) {
   const topSkills = getTopSkillsHighlight(confirmedItems, 12);
   const totalSkillsCount = getItemsForHubSection(confirmedItems, 'skills').length;
   const experienceItems = getItemsForHubSection(confirmedItems, 'experience');
   const projectItems = getItemsForHubSection(confirmedItems, 'projects');
+  const educationItems = getItemsForHubSection(confirmedItems, 'education');
   const goalItems = getItemsForHubSection(confirmedItems, 'goals');
   const languageItems = getItemsForHubSection(confirmedItems, 'languages');
   const knowledgeItems = getItemsForHubSection(confirmedItems, 'knowledge');
@@ -233,13 +238,26 @@ export function ProfileOverviewPanel({
                     key={goal.id}
                     className="p-3 rounded-xl bg-[var(--bg-subtle)]/60 border border-[var(--border-subtle)] flex items-start justify-between gap-3"
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-xs font-semibold text-[var(--text-main)]">
-                        {goal.name}
-                      </p>
-                      {(goal.duration || goal.description) && (
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onInspectItem(goal)}
+                          className="text-xs font-semibold text-[var(--text-main)] hover:text-teal-700 dark:hover:text-teal-300 text-left cursor-pointer"
+                        >
+                          {goal.name}
+                        </button>
+                        {goal.status && (
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-700 dark:text-teal-300">
+                            {formatStatusLabel(goal.status)}
+                          </span>
+                        )}
+                      </div>
+                      {(formatDateRangeLabel(goal) || goal.description) && (
                         <p className="text-xs text-[var(--text-muted)] line-clamp-2">
-                          {goal.duration ? `${goal.duration}${goal.description ? ' — ' : ''}` : ''}
+                          {formatDateRangeLabel(goal)
+                            ? `${formatDateRangeLabel(goal)}${goal.description ? ' — ' : ''}`
+                            : ''}
                           {goal.description || ''}
                         </p>
                       )}
@@ -354,7 +372,13 @@ export function ProfileOverviewPanel({
               {experienceItems.slice(0, 3).map((exp) => (
                 <div key={exp.id} className="py-3 first:pt-0 last:pb-0 space-y-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-medium text-[var(--text-main)]">{exp.name}</p>
+                    <button
+                      type="button"
+                      onClick={() => onInspectItem(exp)}
+                      className="text-sm font-medium text-[var(--text-main)] hover:text-teal-700 dark:hover:text-teal-300 text-left cursor-pointer"
+                    >
+                      {exp.name}
+                    </button>
                     <button
                       type="button"
                       onClick={() => onOpenEditModal(exp)}
@@ -363,8 +387,10 @@ export function ProfileOverviewPanel({
                       Edit
                     </button>
                   </div>
-                  {exp.duration && (
-                    <p className="text-xs text-[var(--text-muted)]">{exp.duration}</p>
+                  {(exp.organization || formatDateRangeLabel(exp)) && (
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {[exp.organization, formatDateRangeLabel(exp)].filter(Boolean).join(' / ')}
+                    </p>
                   )}
                   {exp.description && (
                     <p className="text-xs text-[var(--text-muted)] line-clamp-2 leading-relaxed">
@@ -443,6 +469,49 @@ export function ProfileOverviewPanel({
           )}
         </section>
       </div>
+
+      {/* Education & Certifications Highlight (rendered only when data exists) */}
+      {educationItems.length > 0 && (
+        <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[var(--text-main)]">
+              Education &amp; Certifications
+            </h3>
+            <button
+              type="button"
+              onClick={() => onNavigateSection('education')}
+              className="text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+            >
+              View all ({educationItems.length})
+            </button>
+          </div>
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {educationItems.slice(0, 3).map((edu) => (
+              <div key={edu.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => onInspectItem(edu)}
+                    className="text-sm font-medium text-[var(--text-main)] hover:text-teal-700 dark:hover:text-teal-300 text-left cursor-pointer"
+                  >
+                    {edu.name}
+                  </button>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {[edu.organization, edu.role, formatDateRangeLabel(edu)].filter(Boolean).join(' / ')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenEditModal(edu)}
+                  className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0 cursor-pointer"
+                >
+                  Edit
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Supporting Languages & Knowledge + Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -270,12 +270,28 @@ class ConversationService:
                 def format_item(item: Any) -> str:
                     parts = [f"[ID: #{item.id}] {item.name} ({item.category})"]
                     meta: list[str] = []
+                    if getattr(item, "role", None):
+                        meta.append(f"role: {item.role}")
+                    if getattr(item, "organization", None):
+                        meta.append(f"org: {item.organization}")
                     if item.level:
                         meta.append(item.level)
+                    if getattr(item, "status", None):
+                        meta.append(f"status: {item.status}")
+                    if getattr(item, "is_current", False):
+                        meta.append("current")
+                    if getattr(item, "start_date", None) or getattr(item, "end_date", None):
+                        s_d = item.start_date or ""
+                        e_d = "Present" if item.is_current else (item.end_date or "")
+                        date_str = f"{s_d} - {e_d}".strip(" -")
+                        if date_str:
+                            meta.append(date_str)
                     if item.duration:
                         meta.append(f"duration: {item.duration}")
                     if item.tools_used:
                         meta.append(f"tools: {', '.join(item.tools_used)}")
+                    if getattr(item, "highlights", None):
+                        meta.append(f"highlights: {'; '.join(item.highlights[:3])}")
                     detail = f" ({'; '.join(meta)})" if meta else ""
                     desc = f" — {item.description}" if item.description else ""
                     return f"{parts[0]}{detail}{desc}"
@@ -295,10 +311,10 @@ class ConversationService:
                     projects_and_exp = [
                         format_item(i)
                         for i in confirmed
-                        if i.category in {"project", "experience"}
+                        if i.category in {"project", "experience", "education"}
                     ]
                     if projects_and_exp:
-                        lines.append("- Projects & Experience:")
+                        lines.append("- Experience, Projects & Education:")
                         for p_str in projects_and_exp:
                             lines.append(f"  * {p_str}")
 
