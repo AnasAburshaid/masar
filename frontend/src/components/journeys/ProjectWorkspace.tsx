@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { requirementService } from '@/services/api/requirements';
 import { topicService } from '@/services/api/topics';
 import { ApiError } from '@/services/api/errors';
+import { computeReorderUpdates, getDestructiveConfirmMessage } from '@/lib/journeyEditHelpers';
 import { splitProjectRequirements } from '@/lib/phaseWorkspaceHelpers';
-import { FullTopicItem, ProjectRequirementType } from '@/types/journey';
+import { FullTopicItem, ProjectRequirement, ProjectRequirementType } from '@/types/journey';
 import { TopicNotesPanel } from './TopicNotesPanel';
 
 interface ProjectWorkspaceProps {
@@ -14,6 +15,7 @@ interface ProjectWorkspaceProps {
   item: FullTopicItem;
   onRefresh: () => Promise<void>;
   onError: (msg: string) => void;
+  onEditItem?: () => void;
 }
 
 export function ProjectWorkspace({
@@ -21,11 +23,15 @@ export function ProjectWorkspace({
   item,
   onRefresh,
   onError,
+  onEditItem,
 }: ProjectWorkspaceProps) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [newDesc, setNewDesc] = useState('');
   const [newType, setNewType] = useState<ProjectRequirementType>('requirement');
+  const [editingReqId, setEditingReqId] = useState<number | null>(null);
+  const [editingReqDesc, setEditingReqDesc] = useState('');
+  const [editingReqType, setEditingReqType] = useState<ProjectRequirementType>('requirement');
 
   const { requirements, deliverables } = splitProjectRequirements(item.requirements || []);
   const totalTracked = requirements.length + deliverables.length;
@@ -72,13 +78,65 @@ export function ProjectWorkspace({
     }
   };
 
-  const handleDeleteRequirement = async (reqId: number) => {
-    setBusyKey(`del-req-${reqId}`);
+  const handleDeleteRequirement = async (req: ProjectRequirement) => {
+    if (
+      req.is_completed &&
+      !confirm(
+        getDestructiveConfirmMessage(
+          req.requirement_type === 'deliverable' ? 'completed deliverable' : 'completed requirement',
+          req.description,
+          1,
+          'completed checkpoint'
+        )
+      )
+    ) {
+      return;
+    }
+    setBusyKey(`del-req-${req.id}`);
     try {
-      await requirementService.delete(reqId);
+      await requirementService.delete(req.id);
       await onRefresh();
     } catch (err: unknown) {
       onError(err instanceof ApiError ? err.userMessage : 'Failed to delete requirement.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleSaveRequirementEdit = async (reqId: number) => {
+    const cleaned = editingReqDesc.trim();
+    if (!cleaned) return;
+    setBusyKey(`edit-req-${reqId}`);
+    try {
+      await requirementService.update(reqId, {
+        description: cleaned,
+        requirement_type: editingReqType,
+      });
+      setEditingReqId(null);
+      setEditingReqDesc('');
+      await onRefresh();
+    } catch (err: unknown) {
+      onError(err instanceof ApiError ? err.userMessage : 'Failed to update requirement.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleMoveRequirement = async (
+    entries: ProjectRequirement[],
+    idx: number,
+    direction: 'up' | 'down'
+  ) => {
+    const updates = computeReorderUpdates(entries, idx, direction);
+    if (updates.length === 0) return;
+    setBusyKey('reorder-req');
+    try {
+      for (const u of updates) {
+        await requirementService.update(u.id, { order: u.order });
+      }
+      await onRefresh();
+    } catch (err: unknown) {
+      onError(err instanceof ApiError ? err.userMessage : 'Failed to reorder requirements.');
     } finally {
       setBusyKey(null);
     }
@@ -113,46 +171,129 @@ export function ProjectWorkspace({
         <p className="text-xs text-[var(--text-muted)]">{emptyText}</p>
       ) : (
         <ul className="space-y-2">
-          {entries.map((req) => (
+          {entries.map((req, idx) => (
             <li
               key={req.id}
-              className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
+              className={`rounded-xl border p-3.5 transition-colors ${
                 req.is_completed
                   ? 'bg-emerald-500/6 border-emerald-500/25'
                   : 'bg-[var(--bg-page)]/60 border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
               }`}
             >
-              <label className="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={req.is_completed}
-                  disabled={busyKey === `req-${req.id}`}
-                  onChange={() => void handleToggleRequirement(req.id)}
-                  className="mt-0.5 w-4 h-4 rounded text-amber-600 bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-amber-500 cursor-pointer shrink-0"
-                />
-                <span
-                  className={`text-xs sm:text-sm leading-relaxed break-words ${
-                    req.is_completed
-                      ? 'line-through text-[var(--text-muted)]'
-                      : 'text-[var(--text-main)]'
-                  }`}
-                >
-                  {req.description}
-                </span>
-              </label>
+              {editingReqId === req.id ? (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    value={editingReqType}
+                    onChange={(e) => setEditingReqType(e.target.value as ProjectRequirementType)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)]"
+                  >
+                    <option value="requirement">Requirement</option>
+                    <option value="deliverable">Deliverable</option>
+                  </select>
+                  <input
+                    type="text"
+                    maxLength={1000}
+                    value={editingReqDesc}
+                    onChange={(e) => setEditingReqDesc(e.target.value)}
+                    className="flex-1 px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)]"
+                  />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingReqId(null);
+                        setEditingReqDesc('');
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] text-xs text-[var(--text-muted)] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyKey === `edit-req-${req.id}` || !editingReqDesc.trim()}
+                      onClick={() => void handleSaveRequirementEdit(req.id)}
+                      className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start justify-between gap-2">
+                  <label className="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={req.is_completed}
+                      disabled={busyKey === `req-${req.id}`}
+                      onChange={() => void handleToggleRequirement(req.id)}
+                      className="mt-0.5 w-4 h-4 rounded text-amber-600 bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-amber-500 cursor-pointer shrink-0"
+                    />
+                    <span
+                      className={`text-xs sm:text-sm leading-relaxed break-words ${
+                        req.is_completed
+                          ? 'line-through text-[var(--text-muted)]'
+                          : 'text-[var(--text-main)]'
+                      }`}
+                    >
+                      {req.description}
+                    </span>
+                  </label>
 
-              <button
-                type="button"
-                disabled={busyKey === `del-req-${req.id}`}
-                onClick={() => void handleDeleteRequirement(req.id)}
-                aria-label={`Remove requirement "${req.description}"`}
-                title="Remove"
-                className="p-1 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 rounded cursor-pointer shrink-0"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={idx === 0 || busyKey === 'reorder-req'}
+                      onClick={() => void handleMoveRequirement(entries, idx, 'up')}
+                      aria-label="Move item up"
+                      title="Move up"
+                      className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === entries.length - 1 || busyKey === 'reorder-req'}
+                      onClick={() => void handleMoveRequirement(entries, idx, 'down')}
+                      aria-label="Move item down"
+                      title="Move down"
+                      className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingReqId(req.id);
+                        setEditingReqDesc(req.description);
+                        setEditingReqType(req.requirement_type);
+                      }}
+                      aria-label={`Edit "${req.description}"`}
+                      title="Edit"
+                      className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyKey === `del-req-${req.id}`}
+                      onClick={() => void handleDeleteRequirement(req)}
+                      aria-label={`Remove "${req.description}"`}
+                      title="Remove"
+                      className="p-1 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -181,6 +322,15 @@ export function ProjectWorkspace({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onEditItem && (
+              <button
+                type="button"
+                onClick={onEditItem}
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
+              >
+                Edit Project
+              </button>
+            )}
             <Link
               href={`/topics/${item.id}/assessment?journeyId=${journeyId}`}
               className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-amber-500/50 text-xs font-medium text-[var(--text-main)] transition-colors"

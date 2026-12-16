@@ -8,7 +8,13 @@ from masar.application.services.assessment_generation_service import (
     AssessmentGenerationService,
 )
 from masar.application.services.journey_service import JourneyService
+from masar.application.services.learning_objective_service import (
+    LearningObjectiveService,
+)
 from masar.application.services.note_service import NoteService
+from masar.application.services.project_requirement_service import (
+    ProjectRequirementService,
+)
 from masar.application.services.section_service import SectionService
 from masar.application.services.topic_service import TopicService
 from masar.domain.exceptions.ai import AIError
@@ -18,6 +24,7 @@ from masar.domain.exceptions.assessment import (
 )
 from masar.domain.exceptions.base import AccessDeniedError, InvalidIdError
 from masar.domain.exceptions.topic import TopicNotFoundError
+from masar.domain.models.project_details import ProjectDetails
 from masar.infrastructure.ai.mock_provider import MockAIProvider
 from masar.infrastructure.repositories.in_memory.assessment_repository import (
     InMemoryAssessmentRepository,
@@ -25,8 +32,14 @@ from masar.infrastructure.repositories.in_memory.assessment_repository import (
 from masar.infrastructure.repositories.in_memory.journey_repository import (
     InMemoryJourneyRepository,
 )
+from masar.infrastructure.repositories.in_memory.learning_objective_repository import (
+    InMemoryLearningObjectiveRepository,
+)
 from masar.infrastructure.repositories.in_memory.note_repository import (
     InMemoryNoteRepository,
+)
+from masar.infrastructure.repositories.in_memory.project_requirement_repository import (
+    InMemoryProjectRequirementRepository,
 )
 from masar.infrastructure.repositories.in_memory.section_repository import (
     InMemorySectionRepository,
@@ -71,6 +84,8 @@ class TestAssessmentGenerationService(unittest.TestCase):
         self.topic_repo = InMemoryTopicRepository()
         self.note_repo = InMemoryNoteRepository()
         self.assessment_repo = InMemoryAssessmentRepository()
+        self.objective_repo = InMemoryLearningObjectiveRepository()
+        self.requirement_repo = InMemoryProjectRequirementRepository()
 
         self.journey_service = JourneyService(
             self.journey_repo,
@@ -96,6 +111,18 @@ class TestAssessmentGenerationService(unittest.TestCase):
             section_repository=self.section_repo,
             journey_repository=self.journey_repo,
         )
+        self.learning_objective_service = LearningObjectiveService(
+            self.objective_repo,
+            self.topic_repo,
+            section_repository=self.section_repo,
+            journey_repository=self.journey_repo,
+        )
+        self.project_requirement_service = ProjectRequirementService(
+            self.requirement_repo,
+            self.topic_repo,
+            section_repository=self.section_repo,
+            journey_repository=self.journey_repo,
+        )
 
         self.mock_provider = MockAIProvider()
         self.ai_service = AIService(self.mock_provider)
@@ -106,6 +133,8 @@ class TestAssessmentGenerationService(unittest.TestCase):
             topic_service=self.topic_service,
             note_service=self.note_service,
             assessment_repository=self.assessment_repo,
+            learning_objective_service=self.learning_objective_service,
+            project_requirement_service=self.project_requirement_service,
         )
 
         self.user_id = 1
@@ -658,6 +687,144 @@ class TestAssessmentGenerationService(unittest.TestCase):
         for q in assessment.questions:
             self.assertLessEqual(len(q.explanation), 2000)
             self.assertTrue(q.explanation.endswith(".") or q.explanation.endswith("…"))
+
+    def test_roadmap_module_without_notes_uses_description_objectives_and_phase_context(
+        self,
+    ) -> None:
+        ai_journey = self.journey_service.create_journey(
+            title="AI Engineer Roadmap",
+            description="Practical curriculum for production LLM systems.",
+            user_id=self.user_id,
+            goals=["Master cost-efficient LLM applications"],
+            target_skills=["Token budgeting", "Prompt optimization"],
+        )
+        phase = self.section_service.create_section(
+            journey_id=ai_journey.id or 1,
+            title="Weeks 3-4",
+            user_id=self.user_id,
+            duration="2 weeks",
+            why_it_matters="Build real AI applications by understanding LLM technology, not just API calls.",
+            learning_objectives=["Temperature and model parameters"],
+        )
+        self.topic_service.create_topic(
+            section_id=phase.id or 1,
+            title="Tokens and tokenization",
+            user_id=self.user_id,
+            item_type="module",
+            description="Understand BPE subwords and token limits",
+        )
+        cost_topic = self.topic_service.create_topic(
+            section_id=phase.id or 1,
+            title="Cost management",
+            user_id=self.user_id,
+            item_type="module",
+            description="Estimate and control token usage",
+        )
+        self.learning_objective_service.create_objective(
+            cost_topic.id or 1,
+            "Calculate input/output token spend across model tiers",
+            user_id=self.user_id,
+        )
+
+        # No study notes exist for cost_topic; description, objectives, and phase metadata supply rich scope.
+        self.mock_provider.enqueue_response(
+            json.dumps(
+                {
+                    "status": "ok",
+                    **_valid_ai_payload(
+                        count=2,
+                        difficulty="medium",
+                        title="LLM Cost Management Quiz",
+                    ),
+                }
+            )
+        )
+        assessment = self.service.generate_assessment(
+            topic_id=cost_topic.id or 1,
+            user_id=self.user_id,
+            question_count=2,
+            difficulty="medium",
+        )
+        self.assertEqual(assessment.title, "LLM Cost Management Quiz")
+
+        sys_prompt = self.mock_provider.recorded_calls[0]["messages"][0].content
+        user_prompt = self.mock_provider.recorded_calls[0]["messages"][1].content
+        self.assertIn("Empty Topic Study Notes alone is NOT a reason to reject", sys_prompt)
+        self.assertIn("Topic Title: Cost management", user_prompt)
+        self.assertIn("Item Type: module", user_prompt)
+        self.assertIn("Topic Description: Estimate and control token usage", user_prompt)
+        self.assertIn(
+            "Calculate input/output token spend across model tiers",
+            user_prompt,
+        )
+        self.assertIn("Why This Section Matters: Build real AI applications", user_prompt)
+        self.assertIn("Other Items in Same Section", user_prompt)
+        self.assertIn("Tokens and tokenization", user_prompt)
+        self.assertIn("Journey Goals: Master cost-efficient LLM applications", user_prompt)
+        self.assertIn("Journey Target Skills: Token budgeting; Prompt optimization", user_prompt)
+
+    def test_placeholder_title_with_description_or_project_details_passes_preflight(
+        self,
+    ) -> None:
+        generic_named_module = self.topic_service.create_topic(
+            section_id=self.section.id or 1,
+            title="Module 1",
+            user_id=self.user_id,
+            item_type="module",
+            description="Compare B-Tree and LSM write amplification trade-offs.",
+        )
+        self.mock_provider.enqueue_response(
+            json.dumps(
+                {
+                    "status": "ok",
+                    **_valid_ai_payload(count=2, difficulty="medium", title="Module 1 Quiz"),
+                }
+            )
+        )
+        assessment = self.service.generate_assessment(
+            topic_id=generic_named_module.id or 1,
+            user_id=self.user_id,
+            question_count=2,
+            difficulty="medium",
+        )
+        self.assertEqual(assessment.title, "Module 1 Quiz")
+
+        project_item = self.topic_service.create_topic(
+            section_id=self.section.id or 1,
+            title="AI Customer Support Assistant",
+            user_id=self.user_id,
+            item_type="project",
+            description="Multi-turn support assistant with tool calling and cost caps.",
+            project_details=ProjectDetails(
+                description="Implement streaming chat with strict per-session token budget.",
+                deliverables=["Cost tracker middleware"],
+                technologies=["Python", "FastAPI"],
+            ),
+        )
+        self.project_requirement_service.create_requirement(
+            project_item.id or 1,
+            "Log prompt and completion token counts for every request",
+            user_id=self.user_id,
+        )
+        self.mock_provider.enqueue_response(
+            json.dumps(
+                {
+                    "status": "ok",
+                    **_valid_ai_payload(count=2, difficulty="medium", title="Project Architecture Quiz"),
+                }
+            )
+        )
+        project_assessment = self.service.generate_assessment(
+            topic_id=project_item.id or 1,
+            user_id=self.user_id,
+            question_count=2,
+            difficulty="medium",
+        )
+        self.assertEqual(project_assessment.title, "Project Architecture Quiz")
+        proj_prompt = self.mock_provider.recorded_calls[1]["messages"][1].content
+        self.assertIn("Project Scope & Requirements:", proj_prompt)
+        self.assertIn("Cost tracker middleware", proj_prompt)
+        self.assertIn("Log prompt and completion token counts for every request", proj_prompt)
 
 
 if __name__ == "__main__":

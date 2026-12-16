@@ -2,7 +2,7 @@
 
 import json
 import time
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 import httpx
 
 from masar.application.interfaces.ai.ai_provider import AIProvider
@@ -29,8 +29,10 @@ class OpenRouterProvider(AIProvider):
         default_temperature: float = 0.7,
         default_max_tokens: Optional[int] = None,
         http_client: Optional[httpx.Client] = None,
-        max_retries: int = 1,
-        retry_delay_seconds: float = 0.4,
+        max_retries: int = 2,
+        retry_delay_seconds: float = 0.8,
+        reasoning_enabled: bool = False,
+        fallback_models: Sequence[str] = (),
     ) -> None:
         self._api_key = api_key.strip() if api_key else ""
         self._base_url = base_url.rstrip("/")
@@ -41,6 +43,10 @@ class OpenRouterProvider(AIProvider):
         self._client = http_client
         self._max_retries = max(0, max_retries)
         self._retry_delay_seconds = max(0.0, retry_delay_seconds)
+        self._reasoning_enabled = reasoning_enabled
+        self._fallback_models: tuple[str, ...] = tuple(
+            m.strip() for m in fallback_models if isinstance(m, str) and m.strip()
+        )
 
     def _ensure_api_key(self) -> None:
         if not self._api_key:
@@ -89,6 +95,39 @@ class OpenRouterProvider(AIProvider):
             return parsed_code, msg
         return None, str(err)
 
+    def _compute_retry_delay(
+        self,
+        *,
+        attempt: int = 0,
+        headers: Optional[httpx.Headers] = None,
+        response_text: str = "",
+    ) -> float:
+        """Compute bounded backoff delay honoring Retry-After headers and metadata."""
+        if self._retry_delay_seconds <= 0:
+            return 0.0
+
+        hinted: float = 0.0
+        if headers is not None:
+            raw_ra = headers.get("Retry-After")
+            if raw_ra is not None:
+                try:
+                    hinted = max(hinted, float(raw_ra))
+                except ValueError:
+                    pass
+
+        if response_text:
+            try:
+                parsed = json.loads(response_text)
+                if isinstance(parsed, dict) and isinstance(parsed.get("error"), dict):
+                    meta = parsed["error"].get("metadata")
+                    if isinstance(meta, dict) and meta.get("retry_after_seconds") is not None:
+                        hinted = max(hinted, float(meta["retry_after_seconds"]))
+            except (ValueError, TypeError):
+                pass
+
+        backoff = self._retry_delay_seconds * (1.5**attempt)
+        return min(4.0, max(backoff, hinted))
+
     def complete(
         self,
         prompt: str,
@@ -119,17 +158,56 @@ class OpenRouterProvider(AIProvider):
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
     ) -> AIResponse:
-        """Send chat messages to the OpenRouter /chat/completions endpoint."""
+        """Send chat messages to OpenRouter with deadline enforcement and fallback model failover."""
         self._ensure_api_key()
 
         selected_model = model or self._default_model
         selected_temp = temperature if temperature is not None else self._default_temperature
         selected_max_tokens = max_tokens if max_tokens is not None else self._default_max_tokens
 
+        candidate_models: list[str] = [selected_model]
+        if model is None:
+            for fb in self._fallback_models:
+                if fb not in candidate_models:
+                    candidate_models.append(fb)
+
+        last_error: Exception | None = None
+        for idx, candidate in enumerate(candidate_models):
+            is_last_candidate = idx == len(candidate_models) - 1
+            try:
+                return self._chat_with_model(
+                    messages=messages,
+                    selected_model=candidate,
+                    selected_temp=selected_temp,
+                    selected_max_tokens=selected_max_tokens,
+                    # Fail over faster when healthy fallback models are available.
+                    max_retries=self._max_retries if is_last_candidate else min(1, self._max_retries),
+                )
+            except (AITimeoutError, AIRateLimitError, AIProviderError) as exc:
+                last_error = exc
+                if not is_last_candidate and getattr(exc, "retryable_fallback", True):
+                    continue
+                raise
+
+        if last_error is not None:
+            raise last_error
+        raise AIProviderError("AI provider failed to return a valid response.")
+
+    def _chat_with_model(
+        self,
+        *,
+        messages: list[ChatMessage],
+        selected_model: str,
+        selected_temp: float,
+        selected_max_tokens: Optional[int],
+        max_retries: int,
+    ) -> AIResponse:
+        """Execute chat completion attempts against a single OpenRouter model."""
         payload: dict[str, Any] = {
             "model": selected_model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "temperature": selected_temp,
+            "reasoning": {"enabled": bool(self._reasoning_enabled)},
         }
         if selected_max_tokens is not None:
             payload["max_tokens"] = selected_max_tokens
@@ -145,51 +223,80 @@ class OpenRouterProvider(AIProvider):
 
         # Determine whether client is externally owned or locally instantiated
         external_client = self._client is not None
-        attempts = self._max_retries + 1
+        attempts = max_retries + 1
 
         for attempt in range(attempts):
             client = self._get_client()
+            deadline = time.monotonic() + self._timeout_seconds
+            status_code = 500
+            raw_body = b""
+            resp_headers: Optional[httpx.Headers] = None
             try:
-                response = client.post(endpoint, json=payload, headers=headers)
-            except httpx.TimeoutException as exc:
-                if attempt < self._max_retries:
-                    if self._retry_delay_seconds > 0:
-                        time.sleep(self._retry_delay_seconds)
+                # Stream chunks under a strict monotonic wall-clock deadline so OpenRouter
+                # keepalive whitespace drips cannot bypass httpx per-packet read timeouts.
+                with client.stream("POST", endpoint, json=payload, headers=headers) as response:
+                    status_code = response.status_code
+                    resp_headers = response.headers
+                    chunks: list[bytes] = []
+                    for chunk in response.iter_bytes():
+                        if chunk:
+                            chunks.append(chunk)
+                        if time.monotonic() > deadline:
+                            raise AITimeoutError(
+                                f"AI request exceeded wall-clock deadline of {self._timeout_seconds}s"
+                            )
+                    raw_body = b"".join(chunks)
+            except (httpx.TimeoutException, AITimeoutError) as exc:
+                if attempt < max_retries:
+                    delay = self._compute_retry_delay(attempt=attempt)
+                    if delay > 0:
+                        time.sleep(delay)
                     continue
+                if isinstance(exc, AITimeoutError):
+                    raise
                 raise AITimeoutError(
                     f"AI request timed out after {self._timeout_seconds}s: {exc}"
                 ) from exc
             except httpx.RequestError as exc:
-                if attempt < self._max_retries:
-                    if self._retry_delay_seconds > 0:
-                        time.sleep(self._retry_delay_seconds)
+                if attempt < max_retries:
+                    delay = self._compute_retry_delay(attempt=attempt)
+                    if delay > 0:
+                        time.sleep(delay)
                     continue
                 raise AIProviderError(f"Network error communicating with AI provider: {exc}") from exc
             finally:
                 if not external_client:
                     client.close()
 
+            response_text = raw_body.decode("utf-8", errors="replace")
+
             # Retry transient upstream gateway errors before surfacing
-            if response.status_code in (502, 503, 504) and attempt < self._max_retries:
-                if self._retry_delay_seconds > 0:
-                    time.sleep(self._retry_delay_seconds)
+            if status_code in (502, 503, 504) and attempt < max_retries:
+                delay = self._compute_retry_delay(
+                    attempt=attempt, headers=resp_headers, response_text=response_text
+                )
+                if delay > 0:
+                    time.sleep(delay)
                 continue
 
-            if response.status_code in (401, 403):
+            if status_code in (401, 403):
                 raise AIAuthenticationError(
-                    f"AI authentication failed (HTTP {response.status_code}): {response.text}"
+                    f"AI authentication failed (HTTP {status_code}): {response_text}"
                 )
-            if response.status_code == 429:
+            if status_code == 429:
                 raise AIRateLimitError(
-                    f"AI rate limit or credit quota exceeded (HTTP 429): {response.text}"
+                    f"AI rate limit or credit quota exceeded (HTTP 429): {response_text}"
                 )
-            if response.status_code >= 400:
-                raise AIProviderError(
-                    f"AI provider returned error (HTTP {response.status_code}): {response.text}"
+            if status_code >= 400:
+                err = AIProviderError(
+                    f"AI provider returned error (HTTP {status_code}): {response_text}"
                 )
+                if status_code < 500:
+                    setattr(err, "retryable_fallback", False)
+                raise err
 
             try:
-                data = response.json()
+                data = json.loads(response_text)
                 embedded_err = self._extract_provider_error(data)
                 if embedded_err is not None:
                     err_code, err_msg = embedded_err
@@ -197,9 +304,12 @@ class OpenRouterProvider(AIProvider):
                         raise AIRateLimitError(
                             f"AI rate limit or credit quota exceeded: {err_msg}"
                         )
-                    if err_code in (502, 503, 504) and attempt < self._max_retries:
-                        if self._retry_delay_seconds > 0:
-                            time.sleep(self._retry_delay_seconds)
+                    if err_code in (502, 503, 504) and attempt < max_retries:
+                        delay = self._compute_retry_delay(
+                            attempt=attempt, headers=resp_headers, response_text=response_text
+                        )
+                        if delay > 0:
+                            time.sleep(delay)
                         continue
                     raise AIProviderError(f"AI provider returned error: {err_msg}")
 
@@ -207,9 +317,10 @@ class OpenRouterProvider(AIProvider):
                 message = choice["message"]
                 content = self._extract_content_text(message)
                 if not content:
-                    if attempt < self._max_retries:
-                        if self._retry_delay_seconds > 0:
-                            time.sleep(self._retry_delay_seconds)
+                    if attempt < max_retries:
+                        delay = self._compute_retry_delay(attempt=attempt)
+                        if delay > 0:
+                            time.sleep(delay)
                         continue
                     raise AIProviderError(
                         "AI provider returned an empty response. Please try sending your message again."

@@ -1,12 +1,16 @@
 """Application service for structured AI learning journey generation from extracted documents."""
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import ValidationError as PydanticValidationError
 
-from masar.application.schemas.document_extraction import ExtractedRoadmapDocumentSchema
+from masar.application.schemas.document_extraction import (
+    ExtractedPhaseSchema,
+    ExtractedRoadmapDocumentSchema,
+)
 from masar.application.schemas.journey_generation import (
     GeneratedJourneyDraftSchema,
     GeneratedLearningItemDraftSchema,
@@ -159,10 +163,106 @@ def _clean_str_list(raw: Any, max_item_len: int = 300) -> list[str]:
 class JourneyGenerationService:
     """Converts extracted document structures into validated Masar learning journeys via AI."""
 
-    MAX_SOURCE_CHARS = 14000
+    MAX_SOURCE_CHARS = 8000
+    _ENRICHMENT_ITEM_THRESHOLD = 8
+    _COMPACT_RAW_CHARS = 1200
 
     def __init__(self, ai_service: AIService) -> None:
         self._ai_service = ai_service
+
+    @staticmethod
+    def _sanitize_item_title(raw_title: str) -> str:
+        """Strip checklist markers, bullets, and newlines from an extracted item title cleanly."""
+        cleaned = re.sub(r"^\s*(?:[-*•]\s*)?\[[xX ]?\]\s*", "", raw_title or "")
+        cleaned = cleaned.replace("[ ]", "").replace("[x]", "").replace("[X]", "").replace("•", " ")
+        cleaned = " ".join(cleaned.splitlines()).strip()
+        cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+        return _clean_optional_str(cleaned, Topic.MAX_TITLE_LENGTH)
+
+    @classmethod
+    def _extracted_phase_items(cls, ext_phase: ExtractedPhaseSchema) -> list[dict[str, Any]]:
+        """Convert all extracted topics and projects of a phase into normalized item dicts."""
+        items: list[dict[str, Any]] = []
+        raw_entries: list[tuple[int, int, str, Any]] = []
+        for idx, topic in enumerate(ext_phase.topics, start=1):
+            raw_entries.append((topic.order or idx, 0, f"t_{idx}", topic))
+        base_proj_order = len(ext_phase.topics) + 1
+        for idx, proj in enumerate(ext_phase.projects, start=0):
+            raw_entries.append((proj.order or (base_proj_order + idx), 1, f"p_{idx}", proj))
+        raw_entries.sort(key=lambda tup: (tup[0], tup[1], tup[2]))
+
+        for item_order, (_, _, kind_tag, entry) in enumerate(raw_entries, start=1):
+            if kind_tag.startswith("t_"):
+                title = cls._sanitize_item_title(entry.title)
+                if not title or len(title) < 2 or is_placeholder_title(title):
+                    continue
+                item_type = entry.item_type if entry.item_type in ("topic", "module") else "module"
+                desc = _clean_optional_str(entry.description, Topic.MAX_DESCRIPTION_LENGTH)
+                obj_texts: list[str] = []
+                seen_obj: set[str] = set()
+                for raw_text in [*entry.learning_objectives, *(c.text for c in entry.checklist), *entry.subtopics]:
+                    cleaned = _clean_optional_str(raw_text, 1000)
+                    if cleaned and len(cleaned) >= 2 and cleaned.lower() not in seen_obj:
+                        seen_obj.add(cleaned.lower())
+                        obj_texts.append(cleaned)
+                items.append(
+                    {
+                        "title": title,
+                        "item_type": item_type,
+                        "order": item_order,
+                        "description": desc,
+                        "objectives": [
+                            {"description": text, "order": o_idx}
+                            for o_idx, text in enumerate(obj_texts, start=1)
+                        ],
+                        "project_details": None,
+                        "requirements": [],
+                    }
+                )
+            else:
+                title = cls._sanitize_item_title(entry.title)
+                if not title or len(title) < 2 or is_placeholder_title(title):
+                    continue
+                desc = _clean_optional_str(entry.description, Topic.MAX_DESCRIPTION_LENGTH)
+                pd_desc = _clean_optional_str(entry.description, 2000)
+                pd_deliverables = _clean_str_list(entry.deliverables)
+                pd_techs = _clean_str_list(entry.technologies, max_item_len=120)
+                req_entries: list[dict[str, Any]] = []
+                seen_req: set[str] = set()
+                req_idx = 1
+                for req_text in [*entry.requirements, *(c.text for c in entry.checklist)]:
+                    cleaned = _clean_optional_str(req_text, 1000)
+                    if cleaned and len(cleaned) >= 2 and cleaned.lower() not in seen_req:
+                        seen_req.add(cleaned.lower())
+                        req_entries.append(
+                            {"description": cleaned, "requirement_type": "requirement", "order": req_idx}
+                        )
+                        req_idx += 1
+                for deliv_text in pd_deliverables:
+                    cleaned = _clean_optional_str(deliv_text, 1000)
+                    if cleaned and len(cleaned) >= 2 and cleaned.lower() not in seen_req:
+                        seen_req.add(cleaned.lower())
+                        req_entries.append(
+                            {"description": cleaned, "requirement_type": "deliverable", "order": req_idx}
+                        )
+                        req_idx += 1
+                items.append(
+                    {
+                        "title": title,
+                        "item_type": "project",
+                        "order": item_order,
+                        "description": desc,
+                        "objectives": [],
+                        "project_details": {
+                            "description": pd_desc,
+                            "objectives": _clean_str_list(entry.requirements)[:6],
+                            "deliverables": pd_deliverables,
+                            "technologies": pd_techs,
+                        },
+                        "requirements": req_entries,
+                    }
+                )
+        return items
 
     def generate_from_document(
         self,
@@ -190,15 +290,29 @@ class JourneyGenerationService:
         else:
             raise JourneyGenerationError("Unsupported source input for journey generation.")
 
-        grounding_corpus = f"{raw_text}\n{extracted.model_dump_json()}".lower()
-        messages = self._build_prompt_messages(
-            extracted=extracted,
-            raw_text=raw_text,
-            filename=resolved_name,
-            extra_instructions=extra_instructions,
+        total_extracted_items = sum(len(p.topics) + len(p.projects) for p in extracted.phases)
+        use_enrichment_mode = (
+            len(extracted.phases) >= 1 and total_extracted_items >= self._ENRICHMENT_ITEM_THRESHOLD
         )
 
-        ai_response = self._ai_service.chat(messages, temperature=0.15)
+        grounding_corpus = f"{raw_text}\n{extracted.model_dump_json()}".lower()
+        if use_enrichment_mode:
+            messages = self._build_enrichment_prompt_messages(
+                extracted=extracted,
+                raw_text=raw_text,
+                filename=resolved_name,
+                extra_instructions=extra_instructions,
+            )
+            ai_response = self._ai_service.chat(messages, temperature=0.15, max_tokens=2600)
+        else:
+            messages = self._build_prompt_messages(
+                extracted=extracted,
+                raw_text=raw_text,
+                filename=resolved_name,
+                extra_instructions=extra_instructions,
+            )
+            ai_response = self._ai_service.chat(messages, temperature=0.15, max_tokens=3000)
+
         raw_payload = parse_structured_json_object(
             ai_response.content,
             empty_error="AI returned an empty response while generating structured journey.",
@@ -207,6 +321,7 @@ class JourneyGenerationService:
         normalized_payload = self._normalize_ai_payload(
             raw_payload,
             grounding_corpus=grounding_corpus,
+            extracted=extracted,
         )
 
         try:
@@ -222,6 +337,70 @@ class JourneyGenerationService:
             warnings=list(extracted.warnings),
         )
 
+    def _build_enrichment_prompt_messages(
+        self,
+        *,
+        extracted: ExtractedRoadmapDocumentSchema,
+        raw_text: str,
+        filename: str,
+        extra_instructions: str,
+    ) -> list[ChatMessage]:
+        """Build a compact metadata-only enrichment prompt for rich pre-extracted roadmaps."""
+        compact_overview = {
+            "title": extracted.title,
+            "description": extracted.description,
+            "goals": extracted.goals[:8],
+            "expected_outcomes": extracted.expected_outcomes[:6],
+            "estimated_duration": extracted.estimated_duration,
+            "weekly_study_schedule": extracted.weekly_study_schedule,
+            "technologies": extracted.technologies[:20],
+            "milestones": extracted.milestones[:8],
+            "phases": [
+                {
+                    "order": p.order or idx,
+                    "title": p.title,
+                    "duration": p.duration,
+                    "explanation": p.explanation,
+                    "learning_objectives": p.learning_objectives[:5],
+                    "priorities": p.priorities[:5],
+                    "topic_titles": [t.title for t in p.topics[:6]],
+                    "project_titles": [pr.title for pr in p.projects[:3]],
+                    "total_items": len(p.topics) + len(p.projects),
+                }
+                for idx, p in enumerate(extracted.phases, start=1)
+            ],
+        }
+        compact_json = json.dumps(compact_overview, separators=(",", ":"), ensure_ascii=False)
+        intro_excerpt = raw_text[: self._COMPACT_RAW_CHARS].strip()
+
+        system_prompt = (
+            "You are Masar's Curriculum Architect. Enrich the extracted roadmap outline into compact single-line JSON metadata.\n\n"
+            "STRICT RULES:\n"
+            "1. Output ONLY ONE valid minified JSON object on a single line (no indentation/pretty-printing, no markdown fences).\n"
+            "2. Keep text crisp and bounded: description <=280 chars, goals <=4 short items, expected_outcomes <=3 short items, "
+            "each phase why_it_matters <=180 chars, <=2 learning_objectives, <=2 recommended_priorities.\n"
+            "3. Do NOT repeat individual topics/projects arrays — Masar preserves all extracted modules, projects, objectives, and deliverables automatically.\n"
+            f"4. Return the EXACT same {len(extracted.phases)} phases with their exact `order` numbers and titles from ROADMAP OUTLINE JSON; do NOT split, merge, or add extra phases.\n\n"
+            'JSON KEYS: {"title":str,"description":str,"goals":[str],"expected_outcomes":[str],"estimated_duration":str,"weekly_study_schedule":str,"target_skills":[str],"phases":[{"order":int,"title":str,"duration":str,"why_it_matters":str,"learning_objectives":[str],"recommended_priorities":[str]}]}'
+        )
+
+        extra_block = (
+            f"\nADDITIONAL USER GUIDANCE:\n{extra_instructions.strip()}\n"
+            if extra_instructions and extra_instructions.strip()
+            else ""
+        )
+        source_label = filename or extracted.title
+        user_prompt = (
+            f"DOCUMENT SOURCE: {source_label}\n"
+            f"{extra_block}"
+            f"ROADMAP OUTLINE JSON:\n{compact_json}\n\n"
+            f"INTRO EXCERPT:\n{intro_excerpt}\n"
+        )
+        return [
+            ChatMessage(role="system", content=system_prompt),
+            ChatMessage(role="user", content=user_prompt),
+        ]
+
     def _build_prompt_messages(
         self,
         *,
@@ -230,10 +409,18 @@ class JourneyGenerationService:
         filename: str,
         extra_instructions: str,
     ) -> list[ChatMessage]:
-        structured_json = extracted.model_dump_json(indent=2)
-        trimmed_raw = raw_text[: self.MAX_SOURCE_CHARS]
-        if len(raw_text) > self.MAX_SOURCE_CHARS:
-            trimmed_raw += "\n\n[Source text truncated for context budget...]"
+        structured_json = json.dumps(
+            extracted.model_dump(exclude_defaults=True),
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        has_extracted_phases = len(extracted.phases) >= 1 and any(
+            p.topics or p.projects for p in extracted.phases
+        )
+        raw_limit = self._COMPACT_RAW_CHARS if has_extracted_phases else self.MAX_SOURCE_CHARS
+        trimmed_raw = raw_text[:raw_limit]
+        if len(raw_text) > raw_limit:
+            trimmed_raw += "\n\n[Source text trimmed cleanly...]"
 
         system_prompt = (
             "You are Masar's Curriculum Architect. Convert the provided extracted learning roadmap "
@@ -302,19 +489,28 @@ class JourneyGenerationService:
         raw: dict[str, Any],
         *,
         grounding_corpus: str,
+        extracted: ExtractedRoadmapDocumentSchema | None = None,
     ) -> dict[str, Any]:
-        """Sanitize lengths, strip filler, preserve order, and drop ungrounded fabricated tools."""
+        """Sanitize lengths, strip filler, preserve order, merge extracted items, and drop fabricated tools."""
         if not isinstance(raw.get("phases"), list) or not raw.get("phases"):
             raise JourneyGenerationError(
                 "AI output did not include any structured learning phases."
             )
 
         raw_skills = _clean_str_list(raw.get("target_skills"), max_item_len=120)
+        if not raw_skills and extracted is not None:
+            raw_skills = _clean_str_list(extracted.technologies, max_item_len=120)
         grounded_skills = [
             skill for skill in raw_skills if skill.lower() in grounding_corpus
         ]
 
+        ext_by_order: dict[int, tuple[int, ExtractedPhaseSchema]] = {}
+        if extracted is not None:
+            for e_idx, ext_p in enumerate(extracted.phases, start=1):
+                ext_by_order[ext_p.order or e_idx] = (e_idx, ext_p)
+
         normalized_phases: list[dict[str, Any]] = []
+        used_ext_indices: set[int] = set()
         for p_idx, phase_raw in enumerate(raw["phases"], start=1):
             if not isinstance(phase_raw, dict):
                 raise JourneyGenerationError("Each phase in AI output must be a JSON object.")
@@ -324,7 +520,43 @@ class JourneyGenerationService:
             if not isinstance(raw_items, list):
                 raise JourneyGenerationError("Phase items must be a list.")
 
-            normalized_items: list[dict[str, Any]] = []
+            p_order_val = phase_raw.get("order")
+            raw_p_title = str(phase_raw.get("title") or "").strip().lower()
+            matched_ext: ExtractedPhaseSchema | None = None
+            matched_ext_idx: int | None = None
+            if extracted is not None:
+                if raw_p_title:
+                    for e_idx, ext_p in enumerate(extracted.phases, start=1):
+                        if e_idx in used_ext_indices:
+                            continue
+                        ext_t = ext_p.title.strip().lower()
+                        if ext_t == raw_p_title or (len(ext_t) >= 4 and (ext_t in raw_p_title or raw_p_title in ext_t)):
+                            matched_ext = ext_p
+                            matched_ext_idx = e_idx
+                            break
+                if (
+                    matched_ext is None
+                    and isinstance(p_order_val, int)
+                    and not isinstance(p_order_val, bool)
+                    and p_order_val in ext_by_order
+                ):
+                    e_idx, ext_p = ext_by_order[p_order_val]
+                    if e_idx not in used_ext_indices:
+                        matched_ext = ext_p
+                        matched_ext_idx = e_idx
+                if matched_ext is None and len(raw["phases"]) == len(extracted.phases):
+                    if p_idx not in used_ext_indices and p_idx - 1 < len(extracted.phases):
+                        matched_ext = extracted.phases[p_idx - 1]
+                        matched_ext_idx = p_idx
+
+            if matched_ext_idx is not None:
+                used_ext_indices.add(matched_ext_idx)
+
+            used_enrichment = not raw_items and matched_ext is not None
+            if used_enrichment and matched_ext is not None:
+                normalized_items = self._extracted_phase_items(matched_ext)
+            else:
+                normalized_items = []
             for i_idx, item_raw in enumerate(raw_items, start=1):
                 if not isinstance(item_raw, dict):
                     raise JourneyGenerationError("Each learning item must be a JSON object.")
@@ -458,21 +690,61 @@ class JourneyGenerationService:
                 else p_idx
             )
 
+            p_duration = _clean_optional_str(
+                phase_raw.get("duration"), Section.MAX_DURATION_LENGTH
+            )
+            p_why = _clean_optional_str(
+                phase_raw.get("why_it_matters"), Section.MAX_WHY_LENGTH
+            )
+            p_objs = _clean_str_list(phase_raw.get("learning_objectives"))
+            p_priorities = _clean_str_list(phase_raw.get("recommended_priorities"))
+            if matched_ext is not None:
+                if not p_duration:
+                    p_duration = _clean_optional_str(
+                        matched_ext.duration, Section.MAX_DURATION_LENGTH
+                    )
+                if not p_why:
+                    p_why = _clean_optional_str(
+                        matched_ext.explanation, Section.MAX_WHY_LENGTH
+                    )
+                if not p_objs:
+                    p_objs = _clean_str_list(matched_ext.learning_objectives)
+                if not p_priorities:
+                    p_priorities = _clean_str_list(matched_ext.priorities)
+
             normalized_phases.append(
                 {
                     "title": phase_title,
                     "order": resolved_p_order,
-                    "duration": _clean_optional_str(
-                        phase_raw.get("duration"), Section.MAX_DURATION_LENGTH
-                    ),
-                    "why_it_matters": _clean_optional_str(
-                        phase_raw.get("why_it_matters"), Section.MAX_WHY_LENGTH
-                    ),
-                    "learning_objectives": _clean_str_list(phase_raw.get("learning_objectives")),
-                    "recommended_priorities": _clean_str_list(phase_raw.get("recommended_priorities")),
+                    "duration": p_duration,
+                    "why_it_matters": p_why,
+                    "learning_objectives": p_objs,
+                    "recommended_priorities": p_priorities,
                     "items": normalized_items,
                 }
             )
+
+        if extracted is not None and len(normalized_phases) < len(extracted.phases):
+            any_enrichment = all(not p_raw.get("items") for p_raw in raw["phases"] if isinstance(p_raw, dict))
+            if any_enrichment:
+                for e_idx, ext_p in enumerate(extracted.phases, start=1):
+                    if e_idx in used_ext_indices:
+                        continue
+                    ext_key = ext_p.order or e_idx
+                    ext_title = _clean_optional_str(ext_p.title, Section.MAX_TITLE_LENGTH)
+                    if not ext_title or is_placeholder_title(ext_title):
+                        continue
+                    normalized_phases.append(
+                        {
+                            "title": ext_title,
+                            "order": ext_key,
+                            "duration": _clean_optional_str(ext_p.duration, Section.MAX_DURATION_LENGTH),
+                            "why_it_matters": _clean_optional_str(ext_p.explanation, Section.MAX_WHY_LENGTH),
+                            "learning_objectives": _clean_str_list(ext_p.learning_objectives),
+                            "recommended_priorities": _clean_str_list(ext_p.priorities),
+                            "items": self._extracted_phase_items(ext_p),
+                        }
+                    )
 
         normalized_phases.sort(key=lambda entry: entry["order"])
 
@@ -482,17 +754,38 @@ class JourneyGenerationService:
                 f"AI generated an empty or placeholder journey title: {raw.get('title')!r}"
             )
 
+        j_desc = _clean_optional_str(raw.get("description"), Journey.MAX_DESCRIPTION_LENGTH)
+        j_goals = _clean_str_list(raw.get("goals"))
+        j_outcomes = _clean_str_list(raw.get("expected_outcomes"))
+        j_duration = _clean_optional_str(
+            raw.get("estimated_duration"), Journey.MAX_DURATION_LENGTH
+        )
+        j_schedule = _clean_optional_str(
+            raw.get("weekly_study_schedule"), Journey.MAX_SCHEDULE_LENGTH
+        )
+        if extracted is not None:
+            if not j_desc:
+                j_desc = _clean_optional_str(extracted.description, Journey.MAX_DESCRIPTION_LENGTH)
+            if not j_goals:
+                j_goals = _clean_str_list(extracted.goals)
+            if not j_outcomes:
+                j_outcomes = _clean_str_list(extracted.expected_outcomes)
+            if not j_duration:
+                j_duration = _clean_optional_str(
+                    extracted.estimated_duration, Journey.MAX_DURATION_LENGTH
+                )
+            if not j_schedule:
+                j_schedule = _clean_optional_str(
+                    extracted.weekly_study_schedule, Journey.MAX_SCHEDULE_LENGTH
+                )
+
         return {
             "title": j_title,
-            "description": _clean_optional_str(raw.get("description"), Journey.MAX_DESCRIPTION_LENGTH),
-            "goals": _clean_str_list(raw.get("goals")),
-            "expected_outcomes": _clean_str_list(raw.get("expected_outcomes")),
-            "estimated_duration": _clean_optional_str(
-                raw.get("estimated_duration"), Journey.MAX_DURATION_LENGTH
-            ),
-            "weekly_study_schedule": _clean_optional_str(
-                raw.get("weekly_study_schedule"), Journey.MAX_SCHEDULE_LENGTH
-            ),
+            "description": j_desc,
+            "goals": j_goals,
+            "expected_outcomes": j_outcomes,
+            "estimated_duration": j_duration,
+            "weekly_study_schedule": j_schedule,
             "target_skills": grounded_skills,
             "phases": normalized_phases,
         }

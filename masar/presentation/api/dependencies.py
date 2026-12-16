@@ -138,6 +138,7 @@ def get_conversation_service(request: Request) -> ConversationService:
         profile_service=get_profile_service(request),
         learning_objective_service=get_learning_objective_service(request),
         project_requirement_service=get_project_requirement_service(request),
+        journey_structure_service=get_journey_structure_service(request),
     )
     action_service = get_action_service(request)
     doc_service = get_document_service(request)
@@ -176,6 +177,7 @@ def get_action_service(request: Request) -> ActionService:
         profile_service=get_profile_service(request),
         learning_objective_service=get_learning_objective_service(request),
         project_requirement_service=get_project_requirement_service(request),
+        journey_structure_service=get_journey_structure_service(request),
     )
     service = build_action_service(settings=settings, services_bundle=bundle)
     request.app.state.action_service = service

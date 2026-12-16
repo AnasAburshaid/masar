@@ -32,7 +32,7 @@ const SKILL_LEVELS: { label: string; value: SkillLevel }[] = [
   { label: 'Expert', value: 'expert' },
 ];
 
-export default function ProfilePage() {
+function ProfileContent() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<LearningProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -339,9 +339,7 @@ export default function ProfilePage() {
     itemCategory === 'project' || itemCategory === 'experience';
 
   return (
-    <ProtectedRoute>
-      <AppLayout>
-        <div className="space-y-8">
+    <div className="space-y-8">
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[var(--border-subtle)]">
             <div>
@@ -1098,6 +1096,14 @@ export default function ProfilePage() {
             </div>
           )}
         </div>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <ProtectedRoute>
+      <AppLayout>
+        <ProfileContent />
       </AppLayout>
     </ProtectedRoute>
   );

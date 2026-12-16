@@ -45,6 +45,7 @@ class ServicesBundle(NamedTuple):
     profile_service: ProfileService | None = None
     learning_objective_service: LearningObjectiveService | None = None
     project_requirement_service: ProjectRequirementService | None = None
+    journey_structure_service: Any | None = None
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,58 @@ class ToolDefinition:
     required_parameters: list[str]
     is_destructive: bool
     handler: Callable[[ServicesBundle, int, dict[str, Any]], dict[str, Any]]
+
+
+def _handle_generate_journey_from_document(
+    s: ServicesBundle, u: int, p: dict[str, Any]
+) -> dict[str, Any]:
+    """Generate and persist a full structured journey from an uploaded document preserving all details."""
+    structure_svc = s.journey_structure_service
+    if structure_svc is None:
+        raise ActionExecutionError(
+            "Journey structure service is not configured for document-based generation."
+        )
+    doc_id = _parse_int_id(p["document_id"], "document_id")
+    extra_instructions = str(p.get("extra_instructions") or "").strip()
+    detail = structure_svc.generate_and_persist_from_document(
+        document_id=doc_id,
+        user_id=u,
+        extra_instructions=extra_instructions,
+    )
+    journey = detail.journey
+    return {
+        "id": journey.id,
+        "journey": {
+            "id": journey.id,
+            "user_id": journey.user_id,
+            "title": journey.title,
+            "description": journey.description,
+            "estimated_duration": journey.estimated_duration,
+            "weekly_study_schedule": journey.weekly_study_schedule,
+            "created_at": journey.created_at.isoformat(),
+        },
+        "sections": [
+            {
+                "id": sec.section.id,
+                "journey_id": sec.section.journey_id,
+                "title": sec.section.title,
+                "order": sec.section.order,
+                "duration": sec.section.duration,
+                "topics": [
+                    {
+                        "id": item.topic.id,
+                        "section_id": item.topic.section_id,
+                        "title": item.topic.title,
+                        "item_type": item.topic.item_type,
+                        "order": item.topic.order,
+                        "is_completed": item.topic.is_completed,
+                    }
+                    for item in sec.items
+                ],
+            }
+            for sec in detail.sections
+        ],
+    }
 
 
 def _handle_create_journey(s: ServicesBundle, u: int, p: dict[str, Any]) -> dict[str, Any]:
@@ -512,13 +565,18 @@ class ToolRegistry:
         self.register(
             ToolDefinition(
                 name="create_journey",
-                description="Create a new learning journey, optionally with full nested sections, topics, and notes.",
+                description="Create a new learning journey, optionally with full metadata, phases, modules, objectives, projects, requirements, and notes.",
                 parameters_schema={
                     "title": {"type": "string", "description": "Title of the learning roadmap"},
                     "description": {"type": "string", "description": "Detailed description of the roadmap"},
+                    "goals": {"type": "array", "description": "Optional list of learning goals"},
+                    "expected_outcomes": {"type": "array", "description": "Optional list of expected outcomes"},
+                    "estimated_duration": {"type": "string", "description": "Optional total timeline (e.g. '8 weeks')"},
+                    "weekly_study_schedule": {"type": "string", "description": "Optional study cadence (e.g. '10 hrs/week')"},
+                    "target_skills": {"type": "array", "description": "Optional list of target skills or technologies"},
                     "sections": {
                         "type": "array",
-                        "description": "Optional list of sections ({title, topics: [{title, note?}]}) to create inside the journey",
+                        "description": "Optional list of phases ({title, order?, duration?, why_it_matters?, learning_objectives?, recommended_priorities?, topics: [{title, item_type?, order?, description?, objectives?, project_details?, requirements?, note?}]})",
                     },
                 },
                 required_parameters=["title"],
@@ -1009,6 +1067,21 @@ class ToolRegistry:
                 required_parameters=["bio"],
                 is_destructive=False,
                 handler=_handle_update_profile_bio,
+            )
+        )
+
+        self.register(
+            ToolDefinition(
+                name="generate_journey_from_document",
+                description="Analyze an uploaded roadmap document with Masar's structured pipeline and create a complete journey preserving all phases, modules, objectives, projects, deliverables, and schedules.",
+                parameters_schema={
+                    "document_id": {"type": "integer", "description": "ID of the uploaded document to convert into a learning journey"},
+                    "title": {"type": "string", "description": "Optional preview title for the journey"},
+                    "extra_instructions": {"type": "string", "description": "Optional user tailoring guidance (timeline, preferences, or exclusions)"},
+                },
+                required_parameters=["document_id"],
+                is_destructive=False,
+                handler=_handle_generate_journey_from_document,
             )
         )
 

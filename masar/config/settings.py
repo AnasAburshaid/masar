@@ -78,7 +78,17 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = Field(
         default=30.0,
         validation_alias=AliasChoices("MASAR_AI_TIMEOUT_SECONDS", "AI_TIMEOUT_SECONDS"),
-        description="HTTP request timeout in seconds for AI completions",
+        description="Total wall-clock HTTP request timeout in seconds for AI completions",
+    )
+    ai_reasoning_enabled: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("MASAR_AI_REASONING_ENABLED", "AI_REASONING_ENABLED"),
+        description="Enable extended chain-of-thought reasoning tokens on OpenRouter reasoning models",
+    )
+    ai_fallback_models: list[str] = Field(
+        default=["nvidia/nemotron-3.5-lightning:free", "openrouter/free"],
+        validation_alias=AliasChoices("MASAR_AI_FALLBACK_MODELS", "AI_FALLBACK_MODELS"),
+        description="Ordered fallback models tried automatically on upstream 502/503/504/429/timeout",
     )
     ai_temperature: float = Field(
         default=0.7,

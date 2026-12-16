@@ -97,6 +97,44 @@ class TestJsonStorage(unittest.TestCase):
         storage.save({"journeys": [], "sections": [], "topics": [], "notes": []})
         self.assertTrue(nested_path.exists())
 
+    def test_concurrent_loads_and_saves_do_not_raise_winerror5(self) -> None:
+        import concurrent.futures
+
+        self.storage.save({"journeys": [], "sections": [], "topics": [], "notes": []})
+        errors: list[Exception] = []
+
+        def worker(idx: int) -> None:
+            try:
+                for step in range(5):
+                    loaded = self.storage.load()
+                    loaded["notes"].append({"id": idx * 10 + step})
+                    self.storage.save(loaded)
+            except Exception as exc:
+                errors.append(exc)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            futures = [pool.submit(worker, i) for i in range(6)]
+            for fut in concurrent.futures.as_completed(futures):
+                fut.result()
+
+        self.assertEqual(errors, [])
+        reloaded = self.storage.load()
+        self.assertGreater(len(reloaded["notes"]), 0)
+
+    def test_cache_returns_isolated_copies_and_invalidates_on_external_overwrite(self) -> None:
+        initial = {"journeys": [], "sections": [], "topics": [], "notes": []}
+        self.storage.save(initial)
+        first = self.storage.load()
+        first["journeys"].append({"id": 999, "title": "Mutated locally"})
+
+        second = self.storage.load()
+        self.assertEqual(second["journeys"], [])
+
+        # External write on disk invalidates cache transparently
+        self.file_path.write_text("{corrupt", encoding="utf-8")
+        with self.assertRaises(StorageError):
+            self.storage.load()
+
 
 if __name__ == "__main__":
     unittest.main()

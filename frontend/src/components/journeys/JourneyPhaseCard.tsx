@@ -17,6 +17,8 @@ interface JourneyPhaseCardProps {
   status: PhaseStatus;
   isExpanded: boolean;
   isLast: boolean;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
   topicFilter: 'all' | 'pending' | 'completed';
   expandedTopics: Record<number, boolean>;
   expandedNotes: Record<number, boolean>;
@@ -29,12 +31,14 @@ interface JourneyPhaseCardProps {
   onToggleSectionExpand: (sectionId: number) => void;
   onAddTopic: (sectionId: number) => void;
   onRenameSection: (section: FullSection) => void;
-  onDeleteSection: (sectionId: number) => void;
+  onDeleteSection: (section: FullSection) => void;
+  onMovePhase?: (phaseIndex: number, direction: 'up' | 'down') => void;
+  onMoveItem?: (section: FullSection, itemIndex: number, direction: 'up' | 'down') => void;
   onToggleTopicCompletion: (topic: Topic) => void;
   onToggleTopicPanel: (topic: FullTopicItem) => void;
   onToggleNotesCollapse: (topic: FullTopicItem) => void;
   onOpenRenameTopic: (topic: Topic) => void;
-  onDeleteTopic: (topicId: number) => void;
+  onDeleteTopic: (topic: FullTopicItem) => void;
   onSetOpenAddNote: (topicId: number, updater: (prev: boolean) => boolean) => void;
   onStartEditNote: (note: Note) => void;
   onCancelEditNote: () => void;
@@ -73,6 +77,8 @@ export function JourneyPhaseCard({
   status,
   isExpanded,
   isLast,
+  canMoveUp = false,
+  canMoveDown = false,
   topicFilter,
   expandedTopics,
   expandedNotes,
@@ -86,6 +92,8 @@ export function JourneyPhaseCard({
   onAddTopic,
   onRenameSection,
   onDeleteSection,
+  onMovePhase,
+  onMoveItem,
   onToggleTopicCompletion,
   onToggleTopicPanel,
   onToggleNotesCollapse,
@@ -217,11 +225,40 @@ export function JourneyPhaseCard({
                 <span>+ Add Topic</span>
               </button>
 
+              {onMovePhase && (
+                <div className="flex items-center border border-[var(--border-subtle)] rounded-lg bg-[var(--bg-page)]">
+                  <button
+                    type="button"
+                    disabled={!canMoveUp}
+                    onClick={() => onMovePhase(phaseIndex, 'up')}
+                    title="Move phase up"
+                    aria-label={`Move ${section.title} up`}
+                    className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canMoveDown}
+                    onClick={() => onMovePhase(phaseIndex, 'down')}
+                    title="Move phase down"
+                    aria-label={`Move ${section.title} down`}
+                    className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={() => onRenameSection(section)}
-                title="Rename phase"
-                aria-label={`Rename phase ${section.title}`}
+                title="Edit phase"
+                aria-label={`Edit phase ${section.title}`}
                 className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] rounded-lg transition-colors cursor-pointer"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -231,7 +268,7 @@ export function JourneyPhaseCard({
 
               <button
                 type="button"
-                onClick={() => onDeleteSection(section.id)}
+                onClick={() => onDeleteSection(section)}
                 title="Delete phase"
                 aria-label={`Delete phase ${section.title}`}
                 className="p-1.5 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
@@ -361,11 +398,39 @@ export function JourneyPhaseCard({
                         >
                           <span>Notes ({topicNotes.length})</span>
                         </button>
+                        {onMoveItem && topicFilter === 'all' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={section.items.indexOf(item) === 0}
+                              onClick={() => onMoveItem(section, section.items.indexOf(item), 'up')}
+                              title="Move item up"
+                              aria-label={`Move ${item.title} up`}
+                              className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={section.items.indexOf(item) === section.items.length - 1}
+                              onClick={() => onMoveItem(section, section.items.indexOf(item), 'down')}
+                              title="Move item down"
+                              aria-label={`Move ${item.title} down`}
+                              className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={() => onOpenRenameTopic(item)}
-                          title="Rename topic"
-                          aria-label={`Rename topic ${item.title}`}
+                          title="Edit learning item"
+                          aria-label={`Edit item ${item.title}`}
                           className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] rounded-lg transition-colors cursor-pointer"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -374,9 +439,9 @@ export function JourneyPhaseCard({
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeleteTopic(item.id)}
-                          title="Delete topic"
-                          aria-label={`Delete topic ${item.title}`}
+                          onClick={() => onDeleteTopic(item)}
+                          title="Delete item"
+                          aria-label={`Delete item ${item.title}`}
                           className="p-1.5 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">

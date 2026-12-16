@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { objectiveService } from '@/services/api/objectives';
 import { topicService } from '@/services/api/topics';
 import { ApiError } from '@/services/api/errors';
+import { computeReorderUpdates, getDestructiveConfirmMessage } from '@/lib/journeyEditHelpers';
 import { sortObjectives } from '@/lib/phaseWorkspaceHelpers';
-import { FullTopicItem } from '@/types/journey';
+import { FullTopicItem, LearningObjective } from '@/types/journey';
 import { TopicNotesPanel } from './TopicNotesPanel';
 
 interface LearningModuleWorkspaceProps {
@@ -14,6 +15,7 @@ interface LearningModuleWorkspaceProps {
   item: FullTopicItem;
   onRefresh: () => Promise<void>;
   onError: (msg: string) => void;
+  onEditItem?: () => void;
 }
 
 export function LearningModuleWorkspace({
@@ -21,10 +23,13 @@ export function LearningModuleWorkspace({
   item,
   onRefresh,
   onError,
+  onEditItem,
 }: LearningModuleWorkspaceProps) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [isAddingObjective, setIsAddingObjective] = useState(false);
   const [newObjectiveText, setNewObjectiveText] = useState('');
+  const [editingObjectiveId, setEditingObjectiveId] = useState<number | null>(null);
+  const [editingObjectiveText, setEditingObjectiveText] = useState('');
 
   const objectives = sortObjectives(item.objectives || []);
   const pct = Math.round(item.progress.percentage);
@@ -63,13 +68,53 @@ export function LearningModuleWorkspace({
     }
   };
 
-  const handleDeleteObjective = async (objectiveId: number) => {
-    setBusyKey(`del-obj-${objectiveId}`);
+  const handleDeleteObjective = async (obj: LearningObjective) => {
+    if (
+      obj.is_completed &&
+      !confirm(
+        getDestructiveConfirmMessage('completed objective', obj.description, 1, 'completed checkpoint')
+      )
+    ) {
+      return;
+    }
+    setBusyKey(`del-obj-${obj.id}`);
     try {
-      await objectiveService.delete(objectiveId);
+      await objectiveService.delete(obj.id);
       await onRefresh();
     } catch (err: unknown) {
       onError(err instanceof ApiError ? err.userMessage : 'Failed to remove objective.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleSaveObjectiveEdit = async (objectiveId: number) => {
+    const cleaned = editingObjectiveText.trim();
+    if (!cleaned) return;
+    setBusyKey(`edit-obj-${objectiveId}`);
+    try {
+      await objectiveService.update(objectiveId, { description: cleaned });
+      setEditingObjectiveId(null);
+      setEditingObjectiveText('');
+      await onRefresh();
+    } catch (err: unknown) {
+      onError(err instanceof ApiError ? err.userMessage : 'Failed to update objective.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleMoveObjective = async (idx: number, direction: 'up' | 'down') => {
+    const updates = computeReorderUpdates(objectives, idx, direction);
+    if (updates.length === 0) return;
+    setBusyKey('reorder-obj');
+    try {
+      for (const u of updates) {
+        await objectiveService.update(u.id, { order: u.order });
+      }
+      await onRefresh();
+    } catch (err: unknown) {
+      onError(err instanceof ApiError ? err.userMessage : 'Failed to reorder objectives.');
     } finally {
       setBusyKey(null);
     }
@@ -112,6 +157,15 @@ export function LearningModuleWorkspace({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onEditItem && (
+              <button
+                type="button"
+                onClick={onEditItem}
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
+              >
+                Edit
+              </button>
+            )}
             <Link
               href={`/topics/${item.id}/assessment?journeyId=${journeyId}`}
               className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-teal-500/50 text-xs font-medium text-[var(--text-main)] transition-colors"
@@ -200,46 +254,120 @@ export function LearningModuleWorkspace({
           </div>
         ) : (
           <ul className="space-y-2">
-            {objectives.map((obj) => (
+            {objectives.map((obj, idx) => (
               <li
                 key={obj.id}
-                className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
+                className={`rounded-xl border p-3.5 transition-colors ${
                   obj.is_completed
                     ? 'bg-emerald-500/6 border-emerald-500/25'
                     : 'bg-[var(--bg-page)]/60 border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
                 }`}
               >
-                <label className="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={obj.is_completed}
-                    disabled={busyKey === `obj-${obj.id}`}
-                    onChange={() => void handleToggleObjective(obj.id)}
-                    className="mt-0.5 w-4 h-4 rounded text-teal-600 bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-teal-500 cursor-pointer shrink-0"
-                  />
-                  <span
-                    className={`text-xs sm:text-sm leading-relaxed break-words ${
-                      obj.is_completed
-                        ? 'line-through text-[var(--text-muted)]'
-                        : 'text-[var(--text-main)]'
-                    }`}
-                  >
-                    {obj.description}
-                  </span>
-                </label>
+                {editingObjectiveId === obj.id ? (
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      maxLength={1000}
+                      value={editingObjectiveText}
+                      onChange={(e) => setEditingObjectiveText(e.target.value)}
+                      className="flex-1 px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)]"
+                    />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingObjectiveId(null);
+                          setEditingObjectiveText('');
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] text-xs text-[var(--text-muted)] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyKey === `edit-obj-${obj.id}` || !editingObjectiveText.trim()}
+                        onClick={() => void handleSaveObjectiveEdit(obj.id)}
+                        className="px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-start justify-between gap-2">
+                    <label className="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={obj.is_completed}
+                        disabled={busyKey === `obj-${obj.id}`}
+                        onChange={() => void handleToggleObjective(obj.id)}
+                        className="mt-0.5 w-4 h-4 rounded text-teal-600 bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-teal-500 cursor-pointer shrink-0"
+                      />
+                      <span
+                        className={`text-xs sm:text-sm leading-relaxed break-words ${
+                          obj.is_completed
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-main)]'
+                        }`}
+                      >
+                        {obj.description}
+                      </span>
+                    </label>
 
-                <button
-                  type="button"
-                  disabled={busyKey === `del-obj-${obj.id}`}
-                  onClick={() => void handleDeleteObjective(obj.id)}
-                  aria-label={`Delete objective "${obj.description}"`}
-                  title="Remove objective"
-                  className="p-1 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 rounded cursor-pointer shrink-0"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={idx === 0 || busyKey === 'reorder-obj'}
+                        onClick={() => void handleMoveObjective(idx, 'up')}
+                        aria-label={`Move objective up`}
+                        title="Move up"
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === objectives.length - 1 || busyKey === 'reorder-obj'}
+                        onClick={() => void handleMoveObjective(idx, 'down')}
+                        aria-label={`Move objective down`}
+                        title="Move down"
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingObjectiveId(obj.id);
+                          setEditingObjectiveText(obj.description);
+                        }}
+                        aria-label={`Edit objective "${obj.description}"`}
+                        title="Edit objective"
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyKey === `del-obj-${obj.id}`}
+                        onClick={() => void handleDeleteObjective(obj)}
+                        aria-label={`Delete objective "${obj.description}"`}
+                        title="Remove objective"
+                        className="p-1 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

@@ -147,6 +147,7 @@ class TestOpenRouterProvider(unittest.TestCase):
         self.assertEqual(body["messages"][0]["content"], "Be concise")
         self.assertEqual(body["messages"][1]["role"], "user")
         self.assertEqual(body["messages"][1]["content"], "Explain asyncio")
+        self.assertEqual(body["reasoning"], {"enabled": False})
 
     def test_chat_success(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
@@ -385,6 +386,109 @@ class TestOpenRouterProvider(unittest.TestCase):
         provider = OpenRouterProvider(api_key="test-key", http_client=client)
         resp = provider.complete("Structured parts check")
         self.assertEqual(resp.content, "Part 1. Part 2.")
+
+    def test_keepalive_whitespace_stream_enforces_wall_clock_deadline(self) -> None:
+        import time
+
+        class _SlowKeepaliveStream(httpx.SyncByteStream):
+            def __iter__(self):  # type: ignore[no-untyped-def]
+                for _ in range(10):
+                    time.sleep(0.05)
+                    yield b"   \n"
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(status_code=200, stream=_SlowKeepaliveStream())
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            http_client=client,
+            timeout_seconds=0.12,
+            max_retries=0,
+        )
+        t0 = time.monotonic()
+        with self.assertRaises(AITimeoutError):
+            provider.complete("Slow drip hang test")
+        elapsed = time.monotonic() - t0
+        self.assertLess(elapsed, 1.0)
+
+    def test_persistent_503_and_429_fail_over_to_fallback_models(self) -> None:
+        models_tried: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content.decode("utf-8"))
+            models_tried.append(body["model"])
+            if body["model"] == "nvidia/nemotron-3-ultra-550b-a55b:free":
+                return httpx.Response(
+                    status_code=503,
+                    headers={"Retry-After": "1"},
+                    json={
+                        "error": {
+                            "message": "Provider returned error",
+                            "code": 503,
+                            "metadata": {"provider_name": "Nvidia", "retry_after_seconds": 1},
+                        }
+                    },
+                )
+            if body["model"] == "nvidia/nemotron-3.5-lightning:free":
+                return httpx.Response(
+                    status_code=429,
+                    json={"error": {"message": "Rate limit exceeded"}},
+                )
+            return httpx.Response(
+                status_code=200,
+                json={
+                    "model": "openrouter/free",
+                    "choices": [
+                        {
+                            "message": {"role": "assistant", "content": "Recovered via fallback."},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                },
+            )
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            default_model="nvidia/nemotron-3-ultra-550b-a55b:free",
+            fallback_models=("nvidia/nemotron-3.5-lightning:free", "openrouter/free"),
+            http_client=client,
+            max_retries=1,
+            retry_delay_seconds=0.0,
+        )
+        resp = provider.complete("Resilient request")
+        self.assertEqual(resp.content, "Recovered via fallback.")
+        self.assertEqual(resp.model, "openrouter/free")
+        self.assertEqual(
+            models_tried,
+            [
+                "nvidia/nemotron-3-ultra-550b-a55b:free",
+                "nvidia/nemotron-3-ultra-550b-a55b:free",
+                "nvidia/nemotron-3.5-lightning:free",
+                "openrouter/free",
+            ],
+        )
+
+    def test_401_auth_error_does_not_try_fallback_models(self) -> None:
+        models_tried: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content.decode("utf-8"))
+            models_tried.append(body["model"])
+            return httpx.Response(status_code=401, json={"error": {"message": "Invalid API key"}})
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="bad-key",
+            default_model="nvidia/nemotron-3-ultra-550b-a55b:free",
+            fallback_models=("nvidia/nemotron-3.5-lightning:free",),
+            http_client=client,
+            retry_delay_seconds=0.0,
+        )
+        with self.assertRaises(AIAuthenticationError):
+            provider.complete("Auth failure test")
+        self.assertEqual(models_tried, ["nvidia/nemotron-3-ultra-550b-a55b:free"])
 
 
 if __name__ == "__main__":

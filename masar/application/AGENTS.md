@@ -68,13 +68,14 @@ masar/application/
 │   ├── progress_service.py     # Granular progress calculations (item/module/project/section/journey)
 │   ├── user_service.py         # User registration, authentication, JWT token issuance
 │   ├── ai_service.py           # AI prompt & chat orchestration and domain validation
-│   ├── conversation_service.py # Personal mentor workflows, step-by-step MCQ planning questionnaire parsing, profile & doc context injection, and proposal parsing
-│   ├── tool_registry.py        # Controlled tool catalog (journeys, sections, topics, notes, progress, and learning profile/document extraction) and execution routing
+│   ├── conversation_service.py # Personal mentor workflows, document-first planning readiness analysis, step-by-step MCQ planning questionnaire parsing, profile & doc context injection, and proposal parsing
+│   ├── _document_planning.py   # Deterministic structured document completeness & ambiguity analyzer for document-first journey generation
+│   ├── tool_registry.py        # Controlled tool catalog (journeys, document-based generation, sections, topics, notes, progress, and learning profile/document extraction) and execution routing
 │   ├── action_service.py       # Human-in-the-loop proposal validation, approval, and execution
 │   ├── document_extractor.py   # Multi-format layout/checkbox/table-aware text extraction (PDF, TXT, MD)
 │   ├── document_structure_extractor.py # Deterministic hierarchical roadmap parser preserving phases/projects/checklists/tables
 │   ├── document_service.py     # Document uploads, text extraction, AI summarization, and retrieval
-│   ├── journey_generation_service.py # Structured AI conversion of extracted roadmaps into validated journey plans
+│   ├── journey_generation_service.py # Structured AI conversion & compact enrichment of pre-extracted roadmaps preserving all phases/items/projects/objectives without truncation
 │   ├── journey_structure_service.py # Atomic full-tree journey persistence & hierarchical read aggregation
 │   ├── profile_service.py      # Personal knowledge profile, duplicate prevention, unknown-skill filtering, structured project/experience metadata, doc extraction
 │   ├── recommendation_service.py # Adaptive learning next-steps, knowledge gaps detection, journey improvement

@@ -6,7 +6,13 @@ import unittest
 from masar.application.services.ai_service import AIService
 from masar.application.services.assessment_service import AssessmentService
 from masar.application.services.journey_service import JourneyService
+from masar.application.services.learning_objective_service import (
+    LearningObjectiveService,
+)
 from masar.application.services.note_service import NoteService
+from masar.application.services.project_requirement_service import (
+    ProjectRequirementService,
+)
 from masar.application.services.revision_generation_service import RevisionGenerationService
 from masar.application.services.revision_service import RevisionService
 from masar.application.services.section_service import SectionService
@@ -21,7 +27,9 @@ from masar.infrastructure.ai.mock_provider import MockAIProvider
 from masar.infrastructure.repositories.in_memory import (
     InMemoryAssessmentRepository,
     InMemoryJourneyRepository,
+    InMemoryLearningObjectiveRepository,
     InMemoryNoteRepository,
+    InMemoryProjectRequirementRepository,
     InMemoryRevisionRepository,
     InMemorySectionRepository,
     InMemoryTopicRepository,
@@ -72,6 +80,8 @@ class TestRevisionGenerationService(unittest.TestCase):
         self.note_repo = InMemoryNoteRepository()
         self.assessment_repo = InMemoryAssessmentRepository()
         self.revision_repo = InMemoryRevisionRepository()
+        self.objective_repo = InMemoryLearningObjectiveRepository()
+        self.requirement_repo = InMemoryProjectRequirementRepository()
 
         self.revision_service = RevisionService(
             revision_repository=self.revision_repo,
@@ -95,6 +105,18 @@ class TestRevisionGenerationService(unittest.TestCase):
             self.section_repo,
             self.journey_repo,
         )
+        self.learning_objective_service = LearningObjectiveService(
+            self.objective_repo,
+            self.topic_repo,
+            section_repository=self.section_repo,
+            journey_repository=self.journey_repo,
+        )
+        self.project_requirement_service = ProjectRequirementService(
+            self.requirement_repo,
+            self.topic_repo,
+            section_repository=self.section_repo,
+            journey_repository=self.journey_repo,
+        )
         self.assessment_service = AssessmentService(self.assessment_repo, self.topic_service)
         self.rev_gen_service = RevisionGenerationService(
             ai_service=self.ai_service,
@@ -104,6 +126,8 @@ class TestRevisionGenerationService(unittest.TestCase):
             section_service=self.section_service,
             topic_service=self.topic_service,
             note_service=self.note_service,
+            learning_objective_service=self.learning_objective_service,
+            project_requirement_service=self.project_requirement_service,
         )
 
     def _create_completed_target(
@@ -345,6 +369,73 @@ class TestRevisionGenerationService(unittest.TestCase):
 
         with self.assertRaises(AccessDeniedError):
             self.rev_gen_service.generate_flashcards(2, "topic", uncompleted.id, flashcard_count=1)
+
+    def test_roadmap_module_without_notes_receives_rich_curriculum_context(self) -> None:
+        journey = self.journey_service.create_journey(
+            "AI Engineer Roadmap",
+            "Build and evaluate production LLM applications.",
+            user_id=1,
+            goals=["Ship reliable LLM workflows"],
+            target_skills=["Token budgeting", "Streaming"],
+        )
+        assert journey.id is not None
+        section = self.section_service.create_section(
+            journey.id,
+            "Weeks 3-4",
+            user_id=1,
+            duration="2 weeks",
+            why_it_matters="Understand LLM token mechanics before building multi-step agents.",
+            learning_objectives=["Temperature and model parameters"],
+        )
+        assert section.id is not None
+        self.topic_service.create_topic(
+            section.id,
+            "Tokens and tokenization",
+            user_id=1,
+            item_type="module",
+            description="Subword chunking and context windows",
+        )
+        cost_mod = self.topic_service.create_topic(
+            section.id,
+            "Cost management",
+            user_id=1,
+            item_type="module",
+            description="Estimate and control token usage",
+        )
+        assert cost_mod.id is not None
+        self.learning_objective_service.create_objective(
+            cost_mod.id,
+            "Compare cached vs uncached input token cost",
+            user_id=1,
+        )
+        self.topic_service.set_topic_completion(cost_mod.id, True, user_id=1)
+
+        self.mock_provider.enqueue_response(
+            _flashcards_json(
+                [("How do cached prompts cut LLM cost?", "Reduced per-token input rate.", cost_mod.id)]
+            )
+        )
+        cards = self.rev_gen_service.generate_flashcards(
+            1, "topic", cost_mod.id, flashcard_count=1
+        )
+        self.assertEqual(len(cards), 1)
+        flashcard_prompt = self.mock_provider.recorded_calls[0]["messages"][1].content
+        self.assertIn("Topic Description: Estimate and control token usage", flashcard_prompt)
+        self.assertIn("Compare cached vs uncached input token cost", flashcard_prompt)
+        self.assertIn("Why This Section Matters: Understand LLM token mechanics", flashcard_prompt)
+        self.assertIn("Other Items in Same Section", flashcard_prompt)
+        self.assertIn("Tokens and tokenization", flashcard_prompt)
+        self.assertIn("Journey Goals: Ship reliable LLM workflows", flashcard_prompt)
+
+        self.mock_provider.enqueue_response(
+            _quiz_json("Cost Management Revision Quiz", [("Token Cost Control", "Token Budgeting")])
+        )
+        quiz = self.rev_gen_service.generate_revision_quiz(
+            1, "topic", cost_mod.id, question_count=1
+        )
+        self.assertEqual(quiz.title, "Cost Management Revision Quiz")
+        quiz_prompt = self.mock_provider.recorded_calls[1]["messages"][1].content
+        self.assertIn("Topic Description: Estimate and control token usage", quiz_prompt)
 
 
 if __name__ == "__main__":

@@ -309,6 +309,8 @@ def build_ai_service(
             timeout_seconds=resolved_timeout,
             default_temperature=active_settings.ai_temperature,
             default_max_tokens=active_settings.ai_max_tokens,
+            reasoning_enabled=active_settings.ai_reasoning_enabled,
+            fallback_models=active_settings.ai_fallback_models,
         )
     elif resolved_provider == "mock":
         ai_provider = MockAIProvider(default_model=resolved_model)
@@ -873,6 +875,50 @@ def build_revision_service(
     return services_tuple[2]._revision_service
 
 
+def _resolve_topic_detail_services(
+    *,
+    bundle: ServicesBundle,
+    has_external_bundle: bool,
+    storage_type: str | None,
+    data_file: str | Path | None,
+    database_url: str | None,
+    settings: Settings,
+) -> tuple[LearningObjectiveService, ProjectRequirementService]:
+    """Resolve LearningObjectiveService and ProjectRequirementService from a bundle or build them."""
+    services_tuple = (
+        None
+        if has_external_bundle
+        else (
+            bundle.journey_service,
+            bundle.section_service,
+            bundle.topic_service,
+            bundle.note_service,
+            bundle.progress_service,
+        )
+    )
+    objective_service = (
+        bundle.learning_objective_service
+        or build_learning_objective_service(
+            storage_type=storage_type,
+            data_file=data_file,
+            database_url=database_url,
+            settings=settings,
+            services_tuple=services_tuple,
+        )
+    )
+    requirement_service = (
+        bundle.project_requirement_service
+        or build_project_requirement_service(
+            storage_type=storage_type,
+            data_file=data_file,
+            database_url=database_url,
+            settings=settings,
+            services_tuple=services_tuple,
+        )
+    )
+    return objective_service, requirement_service
+
+
 def build_revision_generation_service(
     storage_type: str | None = None,
     data_file: str | Path | None = None,
@@ -928,6 +974,15 @@ def build_revision_generation_service(
             progress_service=services_tuple[4],
         )
 
+    objective_service, requirement_service = _resolve_topic_detail_services(
+        bundle=bundle,
+        has_external_bundle=services_bundle is not None,
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+    )
+
     return RevisionGenerationService(
         ai_service=resolved_ai,
         revision_repository=rev_repo,
@@ -936,6 +991,8 @@ def build_revision_generation_service(
         section_service=bundle.section_service,
         topic_service=bundle.topic_service,
         note_service=bundle.note_service,
+        learning_objective_service=objective_service,
+        project_requirement_service=requirement_service,
     )
 
 
@@ -1195,6 +1252,15 @@ def build_assessment_generation_service(
             progress_service=services_tuple[4],
         )
 
+    objective_service, requirement_service = _resolve_topic_detail_services(
+        bundle=bundle,
+        has_external_bundle=services_bundle is not None,
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+    )
+
     return AssessmentGenerationService(
         ai_service=resolved_ai,
         journey_service=bundle.journey_service,
@@ -1202,6 +1268,8 @@ def build_assessment_generation_service(
         topic_service=bundle.topic_service,
         note_service=bundle.note_service,
         assessment_repository=repo,
+        learning_objective_service=objective_service,
+        project_requirement_service=requirement_service,
     )
 
 

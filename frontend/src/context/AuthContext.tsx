@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { AuthState, LoginCredentials, RegisterCredentials, User } from '@/types/auth';
 import { authService } from '@/services/api/auth';
 import { apiClient } from '@/services/api/client';
@@ -18,18 +18,23 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
+  const tokenRef = useRef<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Synchronize token provider with API client
+  // Keep API client token provider synchronized immediately via ref + sessionStorage fallback
   useEffect(() => {
-    apiClient.setTokenProvider(() => token);
+    tokenRef.current = token;
+    apiClient.setTokenProvider(
+      () => tokenRef.current ?? (typeof window !== 'undefined' ? sessionStorage.getItem(STORAGE_KEY) : null)
+    );
   }, [token]);
 
   const logout = useCallback(() => {
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem(STORAGE_KEY);
     }
+    tokenRef.current = null;
     setToken(null);
     setUser(null);
   }, []);
@@ -58,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
+        tokenRef.current = savedToken;
         setToken(savedToken);
         const profile = await authService.getCurrentUser(savedToken);
         if (!isCancelled) {
@@ -68,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (typeof window !== 'undefined') {
             sessionStorage.removeItem(STORAGE_KEY);
           }
+          tokenRef.current = null;
           setToken(null);
           setUser(null);
         }
@@ -93,6 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.setItem(STORAGE_KEY, accessToken);
     }
 
+    tokenRef.current = accessToken;
     setToken(accessToken);
     await fetchProfile(accessToken);
   };

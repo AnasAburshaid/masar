@@ -996,7 +996,7 @@ function ChatWorkspace() {
         onSelectDocument={(doc) => setActiveDocument(doc)}
         onAttachAndPlan={(doc) => {
           setActiveDocument(doc);
-          const prompt = `I have attached my document '${doc.filename}'. Please analyze my current technical skills and gaps based on this document, and build a tailored learning roadmap with concrete sections and topics.`;
+          const prompt = `I have attached '${doc.filename}'. Please analyze its goals, phases, durations, topics, projects, and schedules first, and generate a complete structured learning roadmap in Masar preserving what is already specified.`;
           setInputContent(prompt);
           setTimeout(() => textareaRef.current?.focus(), 50);
         }}

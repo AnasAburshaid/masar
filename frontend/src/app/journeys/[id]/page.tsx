@@ -7,6 +7,9 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { JourneyOverviewHero } from '@/components/journeys/JourneyOverviewHero';
 import { JourneyPhaseCard } from '@/components/journeys/JourneyPhaseCard';
+import { EditJourneyModal } from '@/components/journeys/EditJourneyModal';
+import { EditPhaseModal } from '@/components/journeys/EditPhaseModal';
+import { EditLearningItemModal } from '@/components/journeys/EditLearningItemModal';
 import { journeyService } from '@/services/api/journeys';
 import { sectionService } from '@/services/api/sections';
 import { topicService } from '@/services/api/topics';
@@ -17,10 +20,13 @@ import {
   extractProjectHighlights,
 } from '@/lib/journeyOverviewHelpers';
 import {
+  computeReorderUpdates,
+  getDestructiveConfirmMessage,
+} from '@/lib/journeyEditHelpers';
+import {
   FullJourney,
   FullSection,
   FullTopicItem,
-  LearningItemType,
   Note,
   Topic,
 } from '@/types/journey';
@@ -38,12 +44,10 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // Expanded phase & item drawer states
   const [expandedPhases, setExpandedPhases] = useState<Record<number, boolean>>({});
   const [hasInitializedExpansion, setHasInitializedExpansion] = useState(false);
   const [expandedTopics, setExpandedTopics] = useState<Record<number, boolean>>({});
   const [expandedNotes, setExpandedNotes] = useState<Record<number, boolean>>({});
-  const [loadingNotesTopicIds, setLoadingNotesTopicIds] = useState<Record<number, boolean>>({});
   const [topicFilter, setTopicFilter] = useState<TopicFilter>('all');
 
   // Inline note creation & editing
@@ -53,37 +57,21 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
   const [editingNoteContent, setEditingNoteContent] = useState('');
 
-  // Journey Edit Modal state
+  // Modal states
   const [isJourneyEditOpen, setIsJourneyEditOpen] = useState(false);
-  const [journeyTitleInput, setJourneyTitleInput] = useState('');
-  const [journeyDescInput, setJourneyDescInput] = useState('');
-  const [journeyDurationInput, setJourneyDurationInput] = useState('');
-  const [journeyScheduleInput, setJourneyScheduleInput] = useState('');
-
-  // Phase / Section Modal & Form states
-  const [isSectionModalOpen, setIsSectionModalOpen] = useState(false);
-  const [editingSection, setEditingSection] = useState<FullSection | null>(null);
-  const [sectionTitleInput, setSectionTitleInput] = useState('');
-  const [sectionDurationInput, setSectionDurationInput] = useState('');
-  const [sectionWhyInput, setSectionWhyInput] = useState('');
-
-  // Learning Item / Topic Modal & Form states
+  const [isPhaseModalOpen, setIsPhaseModalOpen] = useState(false);
+  const [editingPhase, setEditingPhase] = useState<FullSection | null>(null);
   const [targetSectionIdForTopic, setTargetSectionIdForTopic] = useState<number | null>(null);
   const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
-  const [topicTitleInput, setTopicTitleInput] = useState('');
-  const [topicTypeInput, setTopicTypeInput] = useState<LearningItemType>('module');
-
-  const [isActionLoading, setIsActionLoading] = useState(false);
 
   const applyDefaultPhaseExpansion = useCallback(
-    (data: FullJourney, forceReset = false) => {
-      if (hasInitializedExpansion && !forceReset) return;
+    (data: FullJourney) => {
+      if (hasInitializedExpansion) return;
       const statuses = classifyPhaseStatuses(data.sections);
       const next: Record<number, boolean> = {};
       for (const sec of data.sections) {
         next[sec.id] = statuses[sec.id] === 'current';
       }
-      // If all phases completed or no current exists, expand the first phase so content isn't hidden
       if (data.sections.length > 0 && !Object.values(next).some(Boolean)) {
         next[data.sections[0].id] = true;
       }
@@ -155,11 +143,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
   const sections = useMemo(() => fullJourney?.sections ?? [], [fullJourney]);
   const phaseStatuses = useMemo(() => classifyPhaseStatuses(sections), [sections]);
   const projectHighlights = useMemo(() => extractProjectHighlights(sections), [sections]);
-
-  const allItems = useMemo(
-    () => sections.flatMap((sec) => sec.items),
-    [sections]
-  );
+  const allItems = useMemo(() => sections.flatMap((sec) => sec.items), [sections]);
 
   const togglePhaseExpand = (sectionId: number) => {
     setExpandedPhases((prev) => ({
@@ -187,54 +171,22 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
   };
 
   const toggleTopicPanel = (topic: FullTopicItem) => {
-    setExpandedTopics((prev) => ({
-      ...prev,
-      [topic.id]: !prev[topic.id],
-    }));
+    setExpandedTopics((prev) => ({ ...prev, [topic.id]: !prev[topic.id] }));
   };
 
   const toggleNotesCollapse = (topic: FullTopicItem) => {
-    const willOpen = !expandedNotes[topic.id];
-    setExpandedNotes((prev) => ({ ...prev, [topic.id]: willOpen }));
-    if (willOpen && topic.notes.length === 0) {
-      setLoadingNotesTopicIds((prev) => ({ ...prev, [topic.id]: true }));
-      void noteService
-        .listNotes(topic.id)
-        .then(() => refreshJourneyData())
-        .finally(() =>
-          setLoadingNotesTopicIds((prev) => ({ ...prev, [topic.id]: false }))
-        );
-    }
-  };
-
-  // ==================== JOURNEY ACTIONS ====================
-
-  const handleSaveJourneyEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!fullJourney || !journeyTitleInput.trim()) return;
-    setIsActionLoading(true);
-    try {
-      await journeyService.updateJourney(fullJourney.id, {
-        title: journeyTitleInput.trim(),
-        description: journeyDescInput.trim(),
-        estimated_duration: journeyDurationInput.trim(),
-        weekly_study_schedule: journeyScheduleInput.trim(),
-      });
-      setIsJourneyEditOpen(false);
-      await refreshJourneyData();
-    } catch (err: unknown) {
-      setErrorBanner(
-        err instanceof ApiError ? err.userMessage : 'Failed to update journey.'
-      );
-    } finally {
-      setIsActionLoading(false);
-    }
+    setExpandedNotes((prev) => ({ ...prev, [topic.id]: !prev[topic.id] }));
   };
 
   const handleDeleteJourney = async () => {
     if (!fullJourney) return;
-    if (!confirm(`Delete "${fullJourney.title}" and all its phases, modules, and notes?`)) return;
-    setIsActionLoading(true);
+    const msg = getDestructiveConfirmMessage(
+      'learning journey',
+      fullJourney.title,
+      fullJourney.progress.completed_topics,
+      'completed modules/projects'
+    );
+    if (!confirm(msg)) return;
     try {
       await journeyService.deleteJourney(fullJourney.id);
       router.push('/journeys');
@@ -242,52 +194,34 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
       setErrorBanner(
         err instanceof ApiError ? err.userMessage : 'Failed to delete journey.'
       );
-      setIsActionLoading(false);
     }
   };
 
-  // ==================== PHASE / SECTION ACTIONS ====================
-
-  const handleSaveSection = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!sectionTitleInput.trim()) return;
-    setIsActionLoading(true);
+  const handleMovePhase = async (phaseIdx: number, direction: 'up' | 'down') => {
+    const updates = computeReorderUpdates(sections, phaseIdx, direction);
+    if (updates.length === 0) return;
     try {
-      if (editingSection) {
-        await sectionService.updateSection(editingSection.id, {
-          title: sectionTitleInput.trim(),
-          duration: sectionDurationInput.trim(),
-          why_it_matters: sectionWhyInput.trim(),
-        });
-      } else {
-        const created = await sectionService.createSection({
-          journey_id: journeyId,
-          title: sectionTitleInput.trim(),
-          order: sections.length + 1,
-          duration: sectionDurationInput.trim(),
-          why_it_matters: sectionWhyInput.trim(),
-        });
-        setExpandedPhases((prev) => ({ ...prev, [created.id]: true }));
+      for (const u of updates) {
+        await sectionService.updateSection(u.id, { order: u.order });
       }
-      setIsSectionModalOpen(false);
-      setEditingSection(null);
-      setSectionTitleInput('');
-      setSectionDurationInput('');
-      setSectionWhyInput('');
       await refreshJourneyData();
     } catch (err: unknown) {
       setErrorBanner(
-        err instanceof ApiError ? err.userMessage : 'Failed to save phase.'
+        err instanceof ApiError ? err.userMessage : 'Failed to reorder phases.'
       );
-    } finally {
-      setIsActionLoading(false);
     }
   };
 
-  const handleDeleteSection = async (sectionId: number) => {
-    if (!confirm('Delete this phase and all items inside it?')) return;
+  const handleDeleteSection = async (section: FullSection) => {
+    const msg = getDestructiveConfirmMessage(
+      'phase',
+      section.title,
+      section.progress.completed_topics,
+      'completed learning items'
+    );
+    if (!confirm(msg)) return;
     try {
-      await sectionService.deleteSection(sectionId);
+      await sectionService.deleteSection(section.id);
       await refreshJourneyData();
     } catch (err: unknown) {
       setErrorBanner(
@@ -296,39 +230,22 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     }
   };
 
-  // ==================== TOPIC / MODULE / PROJECT ACTIONS ====================
-
-  const handleSaveTopic = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!topicTitleInput.trim()) return;
-    setIsActionLoading(true);
+  const handleMoveItem = async (
+    section: FullSection,
+    itemIdx: number,
+    direction: 'up' | 'down'
+  ) => {
+    const updates = computeReorderUpdates(section.items, itemIdx, direction);
+    if (updates.length === 0) return;
     try {
-      if (editingTopic) {
-        await topicService.updateTopic(editingTopic.id, {
-          title: topicTitleInput.trim(),
-          item_type: topicTypeInput,
-        });
-      } else if (targetSectionIdForTopic) {
-        const targetSec = sections.find((s) => s.id === targetSectionIdForTopic);
-        const nextOrder = (targetSec?.items.length ?? 0) + 1;
-        await topicService.createTopic({
-          section_id: targetSectionIdForTopic,
-          title: topicTitleInput.trim(),
-          item_type: topicTypeInput,
-          order: nextOrder,
-        });
-        setExpandedPhases((prev) => ({ ...prev, [targetSectionIdForTopic]: true }));
+      for (const u of updates) {
+        await topicService.updateTopic(u.id, { order: u.order });
       }
-      setTargetSectionIdForTopic(null);
-      setEditingTopic(null);
-      setTopicTitleInput('');
       await refreshJourneyData();
     } catch (err: unknown) {
       setErrorBanner(
-        err instanceof ApiError ? err.userMessage : 'Failed to save learning item.'
+        err instanceof ApiError ? err.userMessage : 'Failed to reorder learning items.'
       );
-    } finally {
-      setIsActionLoading(false);
     }
   };
 
@@ -347,10 +264,21 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     }
   };
 
-  const handleDeleteTopic = async (topicId: number) => {
-    if (!confirm('Delete this learning item and its notes?')) return;
+  const handleDeleteTopic = async (item: FullTopicItem) => {
+    const completedSub =
+      item.item_type === 'project'
+        ? item.requirements.filter((r) => r.is_completed).length
+        : item.objectives.filter((o) => o.is_completed).length;
+    const affected = completedSub > 0 ? completedSub : item.is_completed ? 1 : 0;
+    const msg = getDestructiveConfirmMessage(
+      item.item_type === 'project' ? 'project' : 'learning module',
+      item.title,
+      affected,
+      completedSub > 0 ? 'completed checkpoints' : 'completed item'
+    );
+    if (!confirm(msg)) return;
     try {
-      await topicService.deleteTopic(topicId);
+      await topicService.deleteTopic(item.id);
       await refreshJourneyData();
     } catch (err: unknown) {
       setErrorBanner(
@@ -374,9 +302,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
       setExpandedNotes((prev) => ({ ...prev, [topicId]: true }));
       await refreshJourneyData();
     } catch (err: unknown) {
-      setErrorBanner(
-        err instanceof ApiError ? err.userMessage : 'Failed to save note.'
-      );
+      setErrorBanner(err instanceof ApiError ? err.userMessage : 'Failed to save note.');
     } finally {
       setSavingNoteTopicId(null);
     }
@@ -391,9 +317,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
       setEditingNoteContent('');
       await refreshJourneyData();
     } catch (err: unknown) {
-      setErrorBanner(
-        err instanceof ApiError ? err.userMessage : 'Failed to update note.'
-      );
+      setErrorBanner(err instanceof ApiError ? err.userMessage : 'Failed to update note.');
     } finally {
       setSavingNoteTopicId(null);
     }
@@ -408,13 +332,9 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
       }
       await refreshJourneyData();
     } catch (err: unknown) {
-      setErrorBanner(
-        err instanceof ApiError ? err.userMessage : 'Failed to delete note.'
-      );
+      setErrorBanner(err instanceof ApiError ? err.userMessage : 'Failed to delete note.');
     }
   };
-
-  // ==================== RENDER ====================
 
   if (isLoading) {
     return (
@@ -447,7 +367,6 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
 
   return (
     <div className="max-w-5xl mx-auto space-y-7 pb-12">
-      {/* Top Breadcrumb & Title Header */}
       <header className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
         <div className="space-y-2 min-w-0 max-w-3xl">
           <nav
@@ -477,13 +396,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => {
-              setJourneyTitleInput(fullJourney.title);
-              setJourneyDescInput(fullJourney.description || '');
-              setJourneyDurationInput(fullJourney.estimated_duration || '');
-              setJourneyScheduleInput(fullJourney.weekly_study_schedule || '');
-              setIsJourneyEditOpen(true);
-            }}
+            onClick={() => setIsJourneyEditOpen(true)}
             className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
           >
             Edit Journey
@@ -491,11 +404,8 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
           <button
             type="button"
             onClick={() => {
-              setSectionTitleInput('');
-              setSectionDurationInput('');
-              setSectionWhyInput('');
-              setEditingSection(null);
-              setIsSectionModalOpen(true);
+              setEditingPhase(null);
+              setIsPhaseModalOpen(true);
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
           >
@@ -514,7 +424,6 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
         </div>
       </header>
 
-      {/* Error Banner */}
       {errorBanner && (
         <div
           role="alert"
@@ -531,14 +440,12 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
         </div>
       )}
 
-      {/* Journey Overview Hero Dashboard */}
       <JourneyOverviewHero
         journey={fullJourney}
         projectHighlights={projectHighlights}
         onJumpToPhase={handleJumpToPhase}
       />
 
-      {/* Ordered Phase Controls & Filter */}
       {sections.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -594,7 +501,6 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
         </div>
       )}
 
-      {/* Ordered Phase Timeline */}
       {sections.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] py-14 px-6 text-center space-y-3">
           <h3 className="text-base font-semibold text-[var(--text-main)]">
@@ -606,11 +512,8 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
           <button
             type="button"
             onClick={() => {
-              setSectionTitleInput('');
-              setSectionDurationInput('');
-              setSectionWhyInput('');
-              setEditingSection(null);
-              setIsSectionModalOpen(true);
+              setEditingPhase(null);
+              setIsPhaseModalOpen(true);
             }}
             className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
           >
@@ -628,10 +531,12 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
               status={phaseStatuses[section.id] ?? 'upcoming'}
               isExpanded={Boolean(expandedPhases[section.id])}
               isLast={idx === sections.length - 1}
+              canMoveUp={idx > 0}
+              canMoveDown={idx < sections.length - 1}
               topicFilter={topicFilter}
               expandedTopics={expandedTopics}
               expandedNotes={expandedNotes}
-              loadingNotesTopicIds={loadingNotesTopicIds}
+              loadingNotesTopicIds={{}}
               openAddNoteByTopic={openAddNoteByTopic}
               noteDraftByTopic={noteDraftByTopic}
               savingNoteTopicId={savingNoteTopicId}
@@ -641,26 +546,22 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
               onAddTopic={(secId) => {
                 setTargetSectionIdForTopic(secId);
                 setEditingTopic(null);
-                setTopicTitleInput('');
-                setTopicTypeInput('module');
               }}
               onRenameSection={(sec) => {
-                setEditingSection(sec);
-                setSectionTitleInput(sec.title);
-                setSectionDurationInput(sec.duration || '');
-                setSectionWhyInput(sec.why_it_matters || '');
-                setIsSectionModalOpen(true);
+                setEditingPhase(sec);
+                setIsPhaseModalOpen(true);
               }}
-              onDeleteSection={(secId) => void handleDeleteSection(secId)}
+              onDeleteSection={(sec) => void handleDeleteSection(sec)}
+              onMovePhase={(pIdx, dir) => void handleMovePhase(pIdx, dir)}
+              onMoveItem={(sec, iIdx, dir) => void handleMoveItem(sec, iIdx, dir)}
               onToggleTopicCompletion={(topic) => void handleToggleTopicCompletion(topic)}
               onToggleTopicPanel={toggleTopicPanel}
               onToggleNotesCollapse={toggleNotesCollapse}
               onOpenRenameTopic={(topic) => {
                 setEditingTopic(topic);
-                setTopicTitleInput(topic.title);
-                setTopicTypeInput(topic.item_type || 'module');
+                setTargetSectionIdForTopic(topic.section_id);
               }}
-              onDeleteTopic={(topicId) => void handleDeleteTopic(topicId)}
+              onDeleteTopic={(item) => void handleDeleteTopic(item)}
               onSetOpenAddNote={(topicId, updater) =>
                 setOpenAddNoteByTopic((prev) => ({
                   ...prev,
@@ -687,285 +588,50 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
         </div>
       )}
 
-      {/* Edit Journey Modal */}
       {isJourneyEditOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsJourneyEditOpen(false);
-          }}
-        >
-          <div className="w-full max-w-md max-h-[85dvh] flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
-            <div className="shrink-0 px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-              <h3 className="text-base font-semibold text-[var(--text-main)]">Edit Journey</h3>
-              <button
-                type="button"
-                onClick={() => setIsJourneyEditOpen(false)}
-                aria-label="Close modal"
-                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[var(--text-main)] cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <form onSubmit={handleSaveJourneyEdit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Journey Title *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={journeyTitleInput}
-                    onChange={(e) => setJourneyTitleInput(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Description
-                  </label>
-                  <textarea
-                    rows={3}
-                    maxLength={1000}
-                    value={journeyDescInput}
-                    onChange={(e) => setJourneyDescInput(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-sm resize-none"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                      Estimated Duration
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={150}
-                      placeholder="e.g. 8 weeks"
-                      value={journeyDurationInput}
-                      onChange={(e) => setJourneyDurationInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                      Weekly Schedule
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={500}
-                      placeholder="e.g. 6 hrs/week"
-                      value={journeyScheduleInput}
-                      onChange={(e) => setJourneyScheduleInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs"
-                    />
-                  </div>
-                </div>
-              </div>
-              <div className="shrink-0 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)] flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsJourneyEditOpen(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isActionLoading || !journeyTitleInput.trim()}
-                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                >
-                  {isActionLoading ? 'Saving...' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <EditJourneyModal
+          journey={fullJourney}
+          onClose={() => setIsJourneyEditOpen(false)}
+          onSaved={refreshJourneyData}
+        />
       )}
 
-      {/* Add / Edit Phase Modal */}
-      {isSectionModalOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setIsSectionModalOpen(false);
-              setEditingSection(null);
-            }
+      {isPhaseModalOpen && (
+        <EditPhaseModal
+          journeyId={journeyId}
+          defaultOrder={sections.length + 1}
+          section={editingPhase}
+          onClose={() => {
+            setIsPhaseModalOpen(false);
+            setEditingPhase(null);
           }}
-        >
-          <div className="w-full max-w-md max-h-[85dvh] flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
-            <div className="shrink-0 px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-              <h3 className="text-base font-semibold text-[var(--text-main)]">
-                {editingSection ? 'Edit Phase' : 'Create Phase'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSectionModalOpen(false);
-                  setEditingSection(null);
-                }}
-                aria-label="Close modal"
-                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-main)] cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <form onSubmit={handleSaveSection} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Phase Title *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={sectionTitleInput}
-                    onChange={(e) => setSectionTitleInput(e.target.value)}
-                    placeholder="e.g. Phase 1: Core Foundations"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Duration or Week Range
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={150}
-                    value={sectionDurationInput}
-                    onChange={(e) => setSectionDurationInput(e.target.value)}
-                    placeholder="e.g. Weeks 1-3"
-                    className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Why It Matters / Focus
-                  </label>
-                  <textarea
-                    rows={3}
-                    maxLength={2000}
-                    value={sectionWhyInput}
-                    onChange={(e) => setSectionWhyInput(e.target.value)}
-                    placeholder="Short explanation of what this phase unlocks..."
-                    className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs resize-none"
-                  />
-                </div>
-              </div>
-              <div className="shrink-0 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)] flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSectionModalOpen(false);
-                    setEditingSection(null);
-                  }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isActionLoading || !sectionTitleInput.trim()}
-                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                >
-                  {isActionLoading ? 'Saving...' : editingSection ? 'Save Phase' : 'Add Phase'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          onSaved={async (createdSectionId) => {
+            if (createdSectionId) {
+              setExpandedPhases((prev) => ({ ...prev, [createdSectionId]: true }));
+            }
+            await refreshJourneyData();
+          }}
+        />
       )}
 
-      {/* Add / Edit Topic / Module / Project Modal */}
-      {(targetSectionIdForTopic || editingTopic) && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setTargetSectionIdForTopic(null);
-              setEditingTopic(null);
-            }
+      {(targetSectionIdForTopic !== null || editingTopic !== null) && (
+        <EditLearningItemModal
+          sectionId={targetSectionIdForTopic ?? editingTopic?.section_id ?? 1}
+          defaultOrder={
+            (sections.find((s) => s.id === (targetSectionIdForTopic ?? editingTopic?.section_id))?.items.length ?? 0) + 1
+          }
+          item={editingTopic}
+          onClose={() => {
+            setTargetSectionIdForTopic(null);
+            setEditingTopic(null);
           }}
-        >
-          <div className="w-full max-w-md max-h-[85dvh] flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
-            <div className="shrink-0 px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-              <h3 className="text-base font-semibold text-[var(--text-main)]">
-                {editingTopic ? 'Edit Learning Item' : 'Add Learning Item'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setTargetSectionIdForTopic(null);
-                  setEditingTopic(null);
-                }}
-                aria-label="Close modal"
-                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-main)] cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <form onSubmit={handleSaveTopic} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Item Type
-                  </label>
-                  <select
-                    value={topicTypeInput}
-                    onChange={(e) => setTopicTypeInput(e.target.value as LearningItemType)}
-                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs"
-                  >
-                    <option value="module">Learning Module</option>
-                    <option value="project">Practical Project</option>
-                    <option value="topic">Topic</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Title *
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    maxLength={100}
-                    value={topicTitleInput}
-                    onChange={(e) => setTopicTitleInput(e.target.value)}
-                    placeholder="e.g. Coroutines, Tasks, and Event Loops"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-sm resize-none"
-                  />
-                </div>
-              </div>
-              <div className="shrink-0 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)] flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTargetSectionIdForTopic(null);
-                    setEditingTopic(null);
-                  }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isActionLoading || !topicTitleInput.trim()}
-                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                >
-                  {isActionLoading ? 'Saving...' : editingTopic ? 'Save Item' : 'Add Item'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          onSaved={async () => {
+            if (targetSectionIdForTopic) {
+              setExpandedPhases((prev) => ({ ...prev, [targetSectionIdForTopic]: true }));
+            }
+            await refreshJourneyData();
+          }}
+        />
       )}
     </div>
   );

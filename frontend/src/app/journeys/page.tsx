@@ -2,8 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { documentService } from '@/services/api/documents';
 import { journeyService } from '@/services/api/journeys';
 import { progressService } from '@/services/api/progress';
 import { Journey } from '@/types/journey';
@@ -11,6 +13,7 @@ import { JourneyProgress } from '@/types/progress';
 import { ApiError } from '@/services/api/errors';
 
 function JourneysContent() {
+  const router = useRouter();
   const [journeys, setJourneys] = useState<Journey[]>([]);
   const [progressByJourney, setProgressByJourney] = useState<Record<number, JourneyProgress>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -18,6 +21,11 @@ function JourneysContent() {
 
   // Modal states
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importInstructions, setImportInstructions] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const [editingJourney, setEditingJourney] = useState<Journey | null>(null);
   const [deletingJourney, setDeletingJourney] = useState<Journey | null>(null);
 
@@ -177,7 +185,22 @@ function JourneysContent() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setImportFile(null);
+              setImportInstructions('');
+              setImportError(null);
+              setIsImportOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Import PDF</span>
+          </button>
           <Link
             href="/chat"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-colors"
@@ -565,6 +588,115 @@ function JourneysContent() {
                 {isSubmitting ? 'Deleting...' : 'Delete Permanently'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Roadmap PDF / Document Modal */}
+      {isImportOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isImporting) setIsImportOpen(false);
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
+              <h3 className="text-base font-semibold text-[var(--text-main)]">
+                Import Roadmap Document
+              </h3>
+              <button
+                type="button"
+                disabled={isImporting}
+                onClick={() => setIsImportOpen(false)}
+                aria-label="Close modal"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-main)] cursor-pointer disabled:opacity-50"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!importFile) {
+                  setImportError('Please select a PDF, TXT, or Markdown roadmap file.');
+                  return;
+                }
+                setIsImporting(true);
+                setImportError(null);
+                try {
+                  const uploaded = await documentService.uploadDocument(importFile);
+                  const created = await journeyService.generateFromDocument(
+                    uploaded.id,
+                    importInstructions.trim()
+                  );
+                  setIsImportOpen(false);
+                  router.push(`/journeys/${created.id}`);
+                } catch (err: unknown) {
+                  setImportError(
+                    err instanceof ApiError
+                      ? err.userMessage
+                      : 'Failed to import and generate journey from document.'
+                  );
+                } finally {
+                  setIsImporting(false);
+                }
+              }}
+              className="p-6 space-y-4"
+            >
+              {importError && (
+                <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300">
+                  {importError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
+                  Roadmap File (.pdf, .md, .txt) *
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,.md,.markdown,.txt"
+                  onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+                  className="w-full text-xs text-[var(--text-muted)] file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-600 file:text-white hover:file:bg-teal-700 cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                  Optional Guidance
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={importInstructions}
+                  onChange={(e) => setImportInstructions(e.target.value)}
+                  placeholder="e.g. Keep weekly pacing and emphasize practical capstone deliverables"
+                  className="w-full px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)] resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isImporting}
+                  onClick={() => setIsImportOpen(false)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isImporting || !importFile}
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {isImporting ? 'Generating Journey...' : 'Generate Journey'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

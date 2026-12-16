@@ -18,13 +18,18 @@ from masar.application.services._generation_helpers import (
     ensure_sufficient_section_context,
     ensure_sufficient_topic_context,
     fit_generated_text,
+    format_secondary_parent_context,
+    format_section_item_entry,
+    format_topic_primary_lines,
     parse_structured_json_object,
     raise_if_insufficient_context,
     validate_generated_assessment_payload,
 )
 from masar.application.services.ai_service import AIService
 from masar.application.services.journey_service import JourneyService
+from masar.application.services.learning_objective_service import LearningObjectiveService
 from masar.application.services.note_service import NoteService
+from masar.application.services.project_requirement_service import ProjectRequirementService
 from masar.application.services.section_service import SectionService
 from masar.application.services.topic_service import TopicService
 from masar.domain.exceptions.base import InvalidIdError
@@ -35,7 +40,9 @@ from masar.domain.exceptions.revision import (
 from masar.domain.models.ai import ChatMessage
 from masar.domain.models.assessment import Assessment, AssessmentQuestion
 from masar.domain.models.journey import Journey
+from masar.domain.models.learning_objective import LearningObjective
 from masar.domain.models.note import Note
+from masar.domain.models.project_requirement import ProjectRequirement
 from masar.domain.models.revision import (
     TARGET_TYPE_SECTION,
     TARGET_TYPE_TOPIC,
@@ -64,6 +71,8 @@ class RevisionGenerationService:
         topic_service: TopicService,
         note_service: NoteService,
         scheduler: SpacedRepetitionEngine | None = None,
+        learning_objective_service: LearningObjectiveService | None = None,
+        project_requirement_service: ProjectRequirementService | None = None,
     ) -> None:
         self._ai_service = ai_service
         self._revision_repo = revision_repository
@@ -73,6 +82,8 @@ class RevisionGenerationService:
         self._topic_service = topic_service
         self._note_service = note_service
         self._scheduler = scheduler or SpacedRepetitionEngine()
+        self._learning_objective_service = learning_objective_service
+        self._project_requirement_service = project_requirement_service
 
     @staticmethod
     def _validate_positive_id(value: int, label: str) -> None:
@@ -146,6 +157,41 @@ class RevisionGenerationService:
             )
         )
 
+    def _load_rich_topic_metadata(
+        self,
+        *,
+        user_id: int,
+        section: Section,
+        topics: list[Topic],
+    ) -> tuple[
+        dict[int, list[LearningObjective]],
+        dict[int, list[ProjectRequirement]],
+        list[Topic],
+    ]:
+        objectives_by_topic: dict[int, list[LearningObjective]] = {}
+        requirements_by_topic: dict[int, list[ProjectRequirement]] = {}
+        for item in topics:
+            if item.id is None:
+                continue
+            if not item.is_project and self._learning_objective_service is not None:
+                objectives_by_topic[item.id] = (
+                    self._learning_objective_service.list_objectives(
+                        item.id, user_id=user_id
+                    )
+                )
+            elif item.is_project and self._project_requirement_service is not None:
+                requirements_by_topic[item.id] = (
+                    self._project_requirement_service.list_requirements(
+                        item.id, user_id=user_id
+                    )
+                )
+        sibling_topics = (
+            self._topic_service.list_topics(section.id, user_id=user_id)
+            if section.id is not None
+            else []
+        )
+        return objectives_by_topic, requirements_by_topic, sibling_topics
+
     @staticmethod
     def _ensure_sufficient_context(
         *,
@@ -153,13 +199,25 @@ class RevisionGenerationService:
         section: Section,
         topic: Topic | None,
         topics_with_notes: list[tuple[Topic, list[Note]]],
+        objectives_by_topic: dict[int, list[LearningObjective]] | None = None,
+        requirements_by_topic: dict[int, list[ProjectRequirement]] | None = None,
     ) -> None:
         if target_type == TARGET_TYPE_TOPIC and topic is not None:
             notes = topics_with_notes[0][1] if topics_with_notes else []
-            ensure_sufficient_topic_context(topic=topic, notes=notes)
+            objs = (objectives_by_topic or {}).get(topic.id, []) if topic.id else []
+            reqs = (requirements_by_topic or {}).get(topic.id, []) if topic.id else []
+            ensure_sufficient_topic_context(
+                topic=topic,
+                notes=notes,
+                learning_objectives=objs,
+                project_requirements=reqs,
+            )
             return
         ensure_sufficient_section_context(
-            section=section, topics_with_notes=topics_with_notes
+            section=section,
+            topics_with_notes=topics_with_notes,
+            objectives_by_topic=objectives_by_topic,
+            requirements_by_topic=requirements_by_topic,
         )
 
     @staticmethod
@@ -170,45 +228,76 @@ class RevisionGenerationService:
         section: Section,
         topic: Topic | None,
         topics_with_notes: list[tuple[Topic, list[Note]]],
+        objectives_by_topic: dict[int, list[LearningObjective]] | None = None,
+        requirements_by_topic: dict[int, list[ProjectRequirement]] | None = None,
+        sibling_topics: list[Topic] | None = None,
     ) -> str:
-        journey_desc = journey.description.strip() if journey.description else "None provided"
         if target_type == TARGET_TYPE_TOPIC and topic is not None:
             notes = topics_with_notes[0][1] if topics_with_notes else []
-            notes_text = (
-                "\n".join(f"- {n.content}" for n in notes)
-                if notes
-                else "(No study notes recorded for this topic yet.)"
+            objs = (objectives_by_topic or {}).get(topic.id, []) if topic.id else []
+            reqs = (requirements_by_topic or {}).get(topic.id, []) if topic.id else []
+            primary_block = format_topic_primary_lines(
+                topic=topic,
+                notes=notes,
+                learning_objectives=objs,
+                project_requirements=reqs,
+                include_target_type_header=True,
+            )
+            secondary_block = format_secondary_parent_context(
+                journey=journey,
+                section=section,
+                sibling_topics=sibling_topics or (),
+                exclude_topic_id=topic.id,
             )
             return (
                 "Primary Revision Target (Authoritative):\n"
-                f"- Target Type: Topic\n"
-                f"- Topic Title: {topic.title}\n"
-                f"- Topic Study Notes:\n{notes_text}\n\n"
-                "Secondary Parent Context (Supporting only - NEVER override Topic Title or Notes):\n"
-                f"- Section Title: {section.title}\n"
-                f"- Journey Title: {journey.title}\n"
-                f"- Journey Description: {journey_desc}\n"
+                f"{primary_block}\n\n"
+                "Secondary Parent Context (Supporting only - NEVER override Topic Title, Description, or Notes):\n"
+                f"{secondary_block}\n"
             )
 
-        topic_blocks: list[str] = []
-        for idx, (sec_topic, sec_notes) in enumerate(topics_with_notes, start=1):
-            notes_str = (
-                "\n".join(f"  * {n.content}" for n in sec_notes)
-                if sec_notes
-                else "  * (No study notes)"
+        topic_blocks = [
+            format_section_item_entry(
+                index=idx,
+                topic=sec_topic,
+                notes=sec_notes,
+                learning_objectives=(
+                    (objectives_by_topic or {}).get(sec_topic.id, [])
+                    if sec_topic.id
+                    else []
+                ),
+                project_requirements=(
+                    (requirements_by_topic or {}).get(sec_topic.id, [])
+                    if sec_topic.id
+                    else []
+                ),
             )
-            topic_blocks.append(
-                f"{idx}. [Topic ID: {sec_topic.id}] {sec_topic.title}\n{notes_str}"
-            )
+            for idx, (sec_topic, sec_notes) in enumerate(topics_with_notes, start=1)
+        ]
         topics_text = "\n".join(topic_blocks) if topic_blocks else "(No topics)"
+        section_lines = [
+            "Primary Revision Target (Authoritative):",
+            "- Target Type: Section",
+            f"- Section Title: {section.title}",
+        ]
+        if section.why_it_matters.strip():
+            section_lines.append(
+                f"- Section Explanation (Why It Matters): {section.why_it_matters.strip()}"
+            )
+        if section.learning_objectives:
+            section_lines.append(
+                f"- Section Learning Objectives: {'; '.join(section.learning_objectives)}"
+            )
+        section_lines.append(f"- Topics and Study Notes in this Section:\n{topics_text}")
+        secondary_block = format_secondary_parent_context(
+            journey=journey,
+            section=section,
+            include_section=False,
+        )
         return (
-            "Primary Revision Target (Authoritative):\n"
-            f"- Target Type: Section\n"
-            f"- Section Title: {section.title}\n"
-            f"- Topics and Study Notes in this Section:\n{topics_text}\n\n"
-            "Secondary Parent Context (Supporting only - NEVER override Section Topics or Notes):\n"
-            f"- Journey Title: {journey.title}\n"
-            f"- Journey Description: {journey_desc}\n"
+            "\n".join(section_lines)
+            + "\n\nSecondary Parent Context (Supporting only - NEVER override Section Topics or Notes):\n"
+            + f"{secondary_block}\n"
         )
 
     @classmethod
@@ -221,17 +310,22 @@ class RevisionGenerationService:
         topic: Topic | None,
         topics_with_notes: list[tuple[Topic, list[Note]]],
         flashcard_count: int,
+        objectives_by_topic: dict[int, list[LearningObjective]] | None = None,
+        requirements_by_topic: dict[int, list[ProjectRequirement]] | None = None,
+        sibling_topics: list[Topic] | None = None,
     ) -> list[ChatMessage]:
         system_prompt = (
             "You are an expert spaced-repetition tutor creating concise, high-signal flashcards "
             "strictly focused on the learner's selected revision target.\n\n"
             "Subject Priority Rules:\n"
-            "1. The Primary Revision Target (Topic Title/Notes for topic targets, or Section Title "
-            "and its Topics/Notes for section targets) is the AUTHORITATIVE subject.\n"
-            "2. Secondary Parent Context is supporting only and MUST NEVER override, replace, or "
+            "1. The Primary Revision Target (Topic Title/Description/Objectives/Project Scope/Notes for topic targets, "
+            "or Section Title/Explanation and its Topics/Notes for section targets) is the AUTHORITATIVE subject.\n"
+            "2. Secondary Parent Context is supporting curriculum context only and MUST NEVER override, replace, or "
             "steer content away from a clearly different selected topic.\n"
-            "3. If the target is ambiguous, underspecified, or conflicts with parent context without "
-            "clarifying study notes, do NOT invent unrelated flashcards or fall back to parent context.\n\n"
+            "3. Empty Study Notes alone does NOT make context insufficient when Topic Description, Objectives/Project Scope, "
+            "or aligned Section/Journey roadmap context defines a clear subject.\n"
+            "4. Only return Schema B when the target is ambiguous/underspecified without descriptions/notes/objectives, or "
+            "clearly conflicts with parent context without clarifying details.\n\n"
             "Output Contract:\n"
             "Return ONLY a single valid JSON object matching ONE of these schemas:\n\n"
             "Schema A - Sufficient context:\n"
@@ -259,6 +353,9 @@ class RevisionGenerationService:
             section=section,
             topic=topic,
             topics_with_notes=topics_with_notes,
+            objectives_by_topic=objectives_by_topic,
+            requirements_by_topic=requirements_by_topic,
+            sibling_topics=sibling_topics,
         )
         user_prompt = (
             f"{context_block}\n"
@@ -281,17 +378,22 @@ class RevisionGenerationService:
         topics_with_notes: list[tuple[Topic, list[Note]]],
         question_count: int,
         difficulty: str,
+        objectives_by_topic: dict[int, list[LearningObjective]] | None = None,
+        requirements_by_topic: dict[int, list[ProjectRequirement]] | None = None,
+        sibling_topics: list[Topic] | None = None,
     ) -> list[ChatMessage]:
         system_prompt = (
             "You are an expert assessment designer creating a short MCQ revision quiz "
             "strictly focused on the learner's selected revision target.\n\n"
             "Subject Priority Rules:\n"
-            "1. The Primary Revision Target (Topic Title/Notes for topic targets, or Section Title "
-            "and its Topics/Notes for section targets) is the AUTHORITATIVE subject.\n"
-            "2. Secondary Parent Context is supporting only and MUST NEVER override, replace, or "
+            "1. The Primary Revision Target (Topic Title/Description/Objectives/Project Scope/Notes for topic targets, "
+            "or Section Title/Explanation and its Topics/Notes for section targets) is the AUTHORITATIVE subject.\n"
+            "2. Secondary Parent Context is supporting curriculum context only and MUST NEVER override, replace, or "
             "steer questions away from an explicitly different selected topic.\n"
-            "3. If the target is ambiguous, underspecified, or conflicts with parent context without "
-            "clarifying study notes, do NOT invent unrelated questions or fall back to parent context.\n\n"
+            "3. Empty Study Notes alone does NOT make context insufficient when Topic Description, Objectives/Project Scope, "
+            "or aligned Section/Journey roadmap context defines a clear subject.\n"
+            "4. Only return Schema B when the target is ambiguous/underspecified without descriptions/notes/objectives, or "
+            "clearly conflicts with parent context without clarifying details.\n\n"
             "Output Contract:\n"
             "Return ONLY a single valid JSON object matching ONE of these schemas:\n\n"
             "Schema A - Sufficient context:\n"
@@ -325,6 +427,9 @@ class RevisionGenerationService:
             section=section,
             topic=topic,
             topics_with_notes=topics_with_notes,
+            objectives_by_topic=objectives_by_topic,
+            requirements_by_topic=requirements_by_topic,
+            sibling_topics=sibling_topics,
         )
         user_prompt = (
             f"{context_block}\n"
@@ -436,11 +541,21 @@ class RevisionGenerationService:
         if existing and not params.regenerate:
             return existing
 
+        objectives_by_topic, requirements_by_topic, sibling_topics = (
+            self._load_rich_topic_metadata(
+                user_id=user_id,
+                section=section,
+                topics=[t for t, _ in topics_with_notes],
+            )
+        )
+
         self._ensure_sufficient_context(
             target_type=clean_type,
             section=section,
             topic=topic,
             topics_with_notes=topics_with_notes,
+            objectives_by_topic=objectives_by_topic,
+            requirements_by_topic=requirements_by_topic,
         )
 
         messages = self._build_flashcard_prompt_messages(
@@ -450,6 +565,9 @@ class RevisionGenerationService:
             topic=topic,
             topics_with_notes=topics_with_notes,
             flashcard_count=params.flashcard_count,
+            objectives_by_topic=objectives_by_topic,
+            requirements_by_topic=requirements_by_topic,
+            sibling_topics=sibling_topics,
         )
         ai_response = self._ai_service.chat(messages, temperature=0.3)
         parsed = parse_structured_json_object(
@@ -546,11 +664,21 @@ class RevisionGenerationService:
             if existing is not None and existing.user_id == user_id:
                 return existing
 
+        objectives_by_topic, requirements_by_topic, sibling_topics = (
+            self._load_rich_topic_metadata(
+                user_id=user_id,
+                section=section,
+                topics=[t for t, _ in topics_with_notes],
+            )
+        )
+
         self._ensure_sufficient_context(
             target_type=clean_type,
             section=section,
             topic=topic,
             topics_with_notes=topics_with_notes,
+            objectives_by_topic=objectives_by_topic,
+            requirements_by_topic=requirements_by_topic,
         )
 
         messages = self._build_quiz_prompt_messages(
@@ -561,6 +689,9 @@ class RevisionGenerationService:
             topics_with_notes=topics_with_notes,
             question_count=params.question_count,
             difficulty=params.difficulty,
+            objectives_by_topic=objectives_by_topic,
+            requirements_by_topic=requirements_by_topic,
+            sibling_topics=sibling_topics,
         )
         ai_response = self._ai_service.chat(messages, temperature=0.3)
         parsed = parse_structured_json_object(
