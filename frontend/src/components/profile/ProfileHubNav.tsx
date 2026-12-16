@@ -12,6 +12,12 @@ interface ProfileHubNavProps {
   onReviewPending?: () => void;
 }
 
+const WORKSPACE_SECTIONS = new Set<ProfileHubSectionId>([
+  'overview',
+  'documents',
+  'activity',
+]);
+
 function SectionIcon({ id }: { id: ProfileHubSectionId }) {
   const cls = 'w-4 h-4 shrink-0';
   switch (id) {
@@ -114,6 +120,17 @@ function SectionIcon({ id }: { id: ProfileHubSectionId }) {
           />
         </svg>
       );
+    case 'activity':
+      return (
+        <svg className={cls} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.8}
+            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+      );
   }
 }
 
@@ -125,9 +142,44 @@ export function ProfileHubNav({
   inferredCount,
   onReviewPending,
 }: ProfileHubNavProps) {
+  const workspaceItems = sections.filter((s) => WORKSPACE_SECTIONS.has(s.id));
+  const recordItems = sections.filter((s) => !WORKSPACE_SECTIONS.has(s.id));
+
+  const renderDesktopButton = (section: VisibleHubSection) => {
+    const isActive = activeSection === section.id;
+    return (
+      <button
+        key={section.id}
+        type="button"
+        onClick={() => onSelectSection(section.id)}
+        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+          isActive
+            ? 'bg-teal-600/12 text-teal-800 dark:bg-teal-500/18 dark:text-teal-200 font-semibold'
+            : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]'
+        }`}
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <SectionIcon id={section.id} />
+          <span className="truncate">{section.label}</span>
+        </span>
+        {section.count > 0 && (
+          <span
+            className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
+              isActive
+                ? 'bg-teal-600/15 text-teal-800 dark:bg-teal-400/20 dark:text-teal-100'
+                : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+            }`}
+          >
+            {section.count}
+          </span>
+        )}
+      </button>
+    );
+  };
+
   return (
     <aside aria-label="Profile sections" className="w-full lg:w-60 shrink-0">
-      {/* Mobile / Tablet wrapped grid navigation (zero horizontal scroll) */}
+      {/* Mobile / Tablet wrapped navigation (zero horizontal scroll) */}
       <div className="lg:hidden flex flex-wrap gap-2">
         {sections.map((section) => {
           const isActive = activeSection === section.id;
@@ -144,15 +196,17 @@ export function ProfileHubNav({
             >
               <SectionIcon id={section.id} />
               <span>{section.shortLabel}</span>
-              <span
-                className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded-md ${
-                  isActive
-                    ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                }`}
-              >
-                {section.count}
-              </span>
+              {section.count > 0 && (
+                <span
+                  className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded-md ${
+                    isActive
+                      ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {section.count}
+                </span>
+              )}
             </button>
           );
         })}
@@ -160,48 +214,31 @@ export function ProfileHubNav({
 
       {/* Desktop vertical navigation rail */}
       <div className="hidden lg:block sticky top-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 space-y-4">
-        <nav className="space-y-1">
-          {sections.map((section) => {
-            const isActive = activeSection === section.id;
-            return (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => onSelectSection(section.id)}
-                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-teal-600/12 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
-                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]'
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <SectionIcon id={section.id} />
-                  <span className="truncate">{section.label}</span>
-                </span>
-                <span
-                  className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
-                    isActive
-                      ? 'bg-teal-600/15 text-teal-800 dark:bg-teal-400/20 dark:text-teal-200'
-                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {section.count}
-                </span>
-              </button>
-            );
-          })}
+        <nav className="space-y-4">
+          <div className="space-y-1">
+            {workspaceItems.map(renderDesktopButton)}
+          </div>
+
+          {recordItems.length > 0 && (
+            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-1">
+              <p className="px-3 pb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                Profile Records
+              </p>
+              {recordItems.map(renderDesktopButton)}
+            </div>
+          )}
         </nav>
 
         <div className="pt-3 border-t border-[var(--border-subtle)] px-2 space-y-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-[var(--text-muted)] font-medium">Completeness</span>
-            <span className="font-semibold tabular-nums text-[var(--text-main)]">
+            <span className="text-[var(--text-muted)] font-medium">Readiness</span>
+            <span className="font-semibold tabular-nums text-teal-700 dark:text-teal-300">
               {completenessScore}%
             </span>
           </div>
           <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-teal-600 dark:bg-teal-400 transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300"
               style={{ width: `${completenessScore}%` }}
             />
           </div>
@@ -210,7 +247,7 @@ export function ProfileHubNav({
             <button
               type="button"
               onClick={onReviewPending}
-              className="w-full mt-1 px-2.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-medium text-left hover:bg-amber-500/15 transition-colors cursor-pointer"
+              className="w-full mt-1 px-2.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 text-xs font-medium text-left hover:bg-amber-500/15 transition-colors cursor-pointer"
             >
               {inferredCount} pending review
             </button>

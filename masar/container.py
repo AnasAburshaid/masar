@@ -554,6 +554,7 @@ def build_document_service(
     settings: Settings | None = None,
     ai_service: AIService | None = None,
     document_repository: DocumentRepository | None = None,
+    profile_repository: ProfileRepository | None = None,
 ) -> DocumentService:
     """Instantiate and wire up DocumentRepository, AIService, and DocumentService."""
     active_settings = settings or get_settings()
@@ -563,6 +564,7 @@ def build_document_service(
         return DocumentService(
             document_repository=document_repository,
             ai_service=resolved_ai,
+            profile_repository=profile_repository,
         )
 
     resolved_storage = (
@@ -570,10 +572,14 @@ def build_document_service(
     )
 
     doc_repo: DocumentRepository
+    prof_repo: ProfileRepository | None = profile_repository
     if resolved_storage in ("database", "postgres"):
         from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database.document_repository import (
             SqlDocumentRepository,
+        )
+        from masar.infrastructure.repositories.database.profile_repository import (
+            SqlProfileRepository,
         )
 
         resolved_db_url = (
@@ -584,9 +590,14 @@ def build_document_service(
         session_factory = get_session_factory(resolved_db_url)
         db_session = session_factory()
         doc_repo = SqlDocumentRepository(db_session)
+        if prof_repo is None:
+            prof_repo = SqlProfileRepository(db_session)
     elif resolved_storage == "json":
         from masar.infrastructure.repositories.json.document_repository import (
             JsonDocumentRepository,
+        )
+        from masar.infrastructure.repositories.json.profile_repository import (
+            JsonProfileRepository,
         )
 
         resolved_data_file = (
@@ -594,6 +605,8 @@ def build_document_service(
         )
         storage = JsonStorage(resolved_data_file)
         doc_repo = JsonDocumentRepository(storage)
+        if prof_repo is None:
+            prof_repo = JsonProfileRepository(storage)
     elif resolved_storage == "in_memory":
         from masar.infrastructure.repositories.in_memory.document_repository import (
             InMemoryDocumentRepository,
@@ -606,6 +619,7 @@ def build_document_service(
     return DocumentService(
         document_repository=doc_repo,
         ai_service=resolved_ai,
+        profile_repository=prof_repo,
     )
 
 

@@ -9,8 +9,10 @@ import {
   formatDateRangeLabel,
   formatRelativeDateLabel,
   formatStatusLabel,
+  isProfileItemCurrent,
   type ProfileHubSectionDef,
   type ProfileSortMode,
+  type ProfileTimelineFilter,
 } from '@/lib/profileHubHelpers';
 import { ProfileSourceBadge } from '@/components/profile/ProfileSourceBadge';
 
@@ -71,14 +73,18 @@ export function ProfileSectionList({
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<SkillLevel | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<ProfileCategory | 'all'>('all');
-  const [currentOnly, setCurrentOnly] = useState(false);
+  const [timelineFilter, setTimelineFilter] = useState<ProfileTimelineFilter>('all');
   const [sortBy, setSortBy] = useState<ProfileSortMode>('recent');
 
   const isSkillsSection = section.id === 'skills';
   const showsLevelFilter = section.id === 'skills' || section.id === 'languages';
-  const showsCurrentToggle = ['experience', 'projects', 'education', 'goals'].includes(
-    section.id
-  );
+  const showsCurrentToggle = [
+    'skills',
+    'experience',
+    'projects',
+    'education',
+    'goals',
+  ].includes(section.id);
 
   const visibleItems = useMemo(
     () =>
@@ -86,7 +92,7 @@ export function ProfileSectionList({
         query: searchQuery,
         level: showsLevelFilter ? levelFilter : 'all',
         categoryFilter: isSkillsSection ? categoryFilter : 'all',
-        currentOnly: showsCurrentToggle ? currentOnly : false,
+        timeline: showsCurrentToggle ? timelineFilter : 'all',
         sortBy,
       }),
     [
@@ -97,7 +103,7 @@ export function ProfileSectionList({
       isSkillsSection,
       categoryFilter,
       showsCurrentToggle,
-      currentOnly,
+      timelineFilter,
       sortBy,
     ]
   );
@@ -106,7 +112,7 @@ export function ProfileSectionList({
     Boolean(searchQuery.trim()) ||
     levelFilter !== 'all' ||
     categoryFilter !== 'all' ||
-    currentOnly;
+    timelineFilter !== 'all';
 
   return (
     <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
@@ -181,17 +187,16 @@ export function ProfileSectionList({
           )}
 
           {showsCurrentToggle && (
-            <button
-              type="button"
-              onClick={() => setCurrentOnly((prev) => !prev)}
-              className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
-                currentOnly
-                  ? 'bg-teal-600/12 border-teal-600/40 text-teal-800 dark:text-teal-200'
-                  : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
+            <select
+              value={timelineFilter}
+              onChange={(e) => setTimelineFilter(e.target.value as ProfileTimelineFilter)}
+              aria-label="Filter timeline status"
+              className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
             >
-              Active / Current only
-            </button>
+              <option value="all">All timelines</option>
+              <option value="current">Current / Active</option>
+              <option value="historical">Historical / Past</option>
+            </select>
           )}
 
           <select
@@ -213,7 +218,7 @@ export function ProfileSectionList({
                 setSearchQuery('');
                 setLevelFilter('all');
                 setCategoryFilter('all');
-                setCurrentOnly(false);
+                setTimelineFilter('all');
               }}
               className="text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline px-1 cursor-pointer"
             >
@@ -280,6 +285,14 @@ export function ProfileSectionList({
                         Current
                       </span>
                     )}
+
+                    {!item.is_current &&
+                      !isProfileItemCurrent(item) &&
+                      ['experience', 'project', 'education', 'goal'].includes(item.category) && (
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                          Historical
+                        </span>
+                      )}
 
                     {statusLabel && (
                       <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300">

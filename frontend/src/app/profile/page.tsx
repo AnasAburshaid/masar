@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { ProfileActivityPanel } from '@/components/profile/ProfileActivityPanel';
 import { ProfileDeleteConfirmModal } from '@/components/profile/ProfileDeleteConfirmModal';
 import { ProfileDocumentDeleteModal } from '@/components/profile/ProfileDocumentDeleteModal';
 import { ProfileDocumentDetailModal } from '@/components/profile/ProfileDocumentDetailModal';
@@ -34,12 +35,14 @@ import type {
   LearningProfile,
   ProfileCategory,
   ProfileExtractionConflict,
+  ProfileIntelligenceResponse,
   ProfileItem,
 } from '@/types/profile';
 
 function ProfileContent() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<LearningProfile | null>(null);
+  const [intelligence, setIntelligence] = useState<ProfileIntelligenceResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -118,9 +121,15 @@ function ProfileContent() {
 
   const refreshProfile = useCallback(async () => {
     try {
-      const data = await profileService.getProfile();
+      const [data, intel] = await Promise.all([
+        profileService.getProfile(),
+        profileService.getIntelligence().catch(() => null),
+      ]);
       setProfile(data);
       setBioInput(data.bio || '');
+      if (intel) {
+        setIntelligence(intel);
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMsg(err.detail || err.message);
@@ -138,7 +147,8 @@ function ProfileContent() {
     Promise.allSettled([
       profileService.getProfile(),
       documentService.listDocuments(),
-    ]).then(([profileResult, docsResult]) => {
+      profileService.getIntelligence(),
+    ]).then(([profileResult, docsResult, intelResult]) => {
       if (!isMounted) return;
       if (profileResult.status === 'fulfilled') {
         setProfile(profileResult.value);
@@ -159,6 +169,10 @@ function ProfileContent() {
         if (docsResult.value.length > 0) {
           setSelectedDocId(docsResult.value[0].id);
         }
+      }
+
+      if (intelResult.status === 'fulfilled') {
+        setIntelligence(intelResult.value);
       }
 
       setIsLoading(false);
@@ -182,8 +196,14 @@ function ProfileContent() {
   }, [documents]);
 
   const visibleSections = useMemo(
-    () => getVisibleHubSections(confirmedList, activeSection, documents.length),
-    [confirmedList, activeSection, documents.length]
+    () =>
+      getVisibleHubSections(
+        confirmedList,
+        activeSection,
+        documents.length,
+        intelligence?.suggestions.length ?? 0
+      ),
+    [confirmedList, activeSection, documents.length, intelligence]
   );
 
   const activeSectionDef = useMemo(
@@ -269,6 +289,8 @@ function ProfileContent() {
       setProfile(updated);
       setIsEditingBio(false);
       setSuccessMsg('Professional summary updated.');
+      const intel = await profileService.getIntelligence().catch(() => null);
+      if (intel) setIntelligence(intel);
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.detail || err.message : 'Failed to update bio.');
     } finally {
@@ -433,7 +455,7 @@ function ProfileContent() {
       if (autoExtract) {
         await runExtractionForDocument(uploaded.id, uploaded.filename);
       } else {
-        await refreshDocuments();
+        await Promise.all([refreshDocuments(), refreshProfile()]);
       }
     } catch (err) {
       setErrorMsg(
@@ -527,23 +549,23 @@ function ProfileContent() {
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-16">
       {/* Page Header */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-main)]">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-main)]">
             Knowledge Profile
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Your structured technical identity, experience, projects, education, and learning direction.
+            Skills, experience, projects, documents, and career direction in one place.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={openExtractModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 dark:text-sky-300 border border-sky-200/80 dark:border-sky-500/30 transition-colors cursor-pointer"
           >
-            <svg className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
             <span>Extract from Document</span>
@@ -554,6 +576,9 @@ function ProfileContent() {
             onClick={() => openAddModal(activeSectionDef?.defaultAddCategory || 'skill')}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
           >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 4v16m8-8H4" />
+            </svg>
             <span>Add to profile</span>
           </button>
         </div>
@@ -661,7 +686,7 @@ function ProfileContent() {
             sections={visibleSections}
             activeSection={activeSection}
             onSelectSection={setActiveSection}
-            completenessScore={completeness.score}
+            completenessScore={intelligence?.completeness.score ?? completeness.score}
             inferredCount={inferredList.length}
             onReviewPending={() => handleJumpToPendingReview()}
           />
@@ -683,6 +708,7 @@ function ProfileContent() {
                 onSaveBio={handleSaveBio}
                 confirmedItems={confirmedList}
                 completeness={completeness}
+                intelligence={intelligence}
                 onNavigateSection={setActiveSection}
                 onOpenAddModal={openAddModal}
                 onOpenEditModal={openEditModal}
@@ -702,6 +728,16 @@ function ProfileContent() {
                 onInspectDocument={(doc) => setInspectingDocument(doc)}
                 onRequestDeleteDocument={(doc) => setPendingDeleteDocument(doc)}
                 onJumpToReview={(docId) => handleJumpToPendingReview(docId)}
+              />
+            ) : activeSection === 'activity' ? (
+              <ProfileActivityPanel
+                activities={intelligence?.activities || []}
+                suggestions={intelligence?.suggestions || []}
+                timeline={intelligence?.timeline}
+                allItems={[...confirmedList, ...inferredList]}
+                onInspectItem={(item) => setInspectingItem(item)}
+                onEditItem={openEditModal}
+                onJumpToPendingReview={() => handleJumpToPendingReview()}
               />
             ) : (
               activeSectionDef && (

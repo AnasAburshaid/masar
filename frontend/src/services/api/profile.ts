@@ -2,6 +2,7 @@ import { apiClient } from './client';
 import {
   LearningProfile,
   ProfileExtractionResponse,
+  ProfileIntelligenceResponse,
   ProfileItem,
   ProfileItemCreatePayload,
   ProfileItemUpdatePayload,
@@ -62,5 +63,12 @@ export const profileService = {
     return apiClient.post<ProfileExtractionResponse>(
       `/profile/extract/document/${documentId}`
     );
+  },
+
+  /**
+   * Fetch profile completeness, maintenance checks, timeline stats, and activity history (GET /profile/intelligence).
+   */
+  async getIntelligence(): Promise<ProfileIntelligenceResponse> {
+    return apiClient.get<ProfileIntelligenceResponse>('/profile/intelligence');
   },
 };

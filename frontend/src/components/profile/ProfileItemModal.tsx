@@ -311,27 +311,52 @@ export function ProfileItemModal({
             )}
 
             {(category === 'project' || category === 'experience' || isSkillLike) && (
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                  {category === 'project'
-                    ? 'Your Role'
-                    : category === 'experience'
-                      ? 'Team / Specialization (Optional)'
-                      : 'Related Area / Category Context (Optional)'}
-                </label>
-                <input
-                  type="text"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  placeholder={
-                    category === 'project'
-                      ? 'e.g. Backend Architect, Solo Builder'
+              <div className={isSkillLike ? 'grid grid-cols-1 sm:grid-cols-2 gap-3.5' : ''}>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                    {category === 'project'
+                      ? 'Your Role'
                       : category === 'experience'
-                        ? 'e.g. Platform Team'
-                        : 'e.g. Backend APIs, Database Tuning'
-                  }
-                  className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
-                />
+                        ? 'Team / Specialization (Optional)'
+                        : 'Related Area / Category Context (Optional)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value)}
+                    placeholder={
+                      category === 'project'
+                        ? 'e.g. Backend Architect, Solo Builder'
+                        : category === 'experience'
+                          ? 'e.g. Platform Team'
+                          : 'e.g. Backend APIs, Database Tuning'
+                    }
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  />
+                </div>
+
+                {isSkillLike && (
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
+                      Usage Timeline / Status (Optional)
+                    </label>
+                    <select
+                      value={status}
+                      onChange={(e) => {
+                        const nextVal = e.target.value as ProfileItemStatus | '';
+                        setStatus(nextVal);
+                        setIsCurrent(nextVal === 'active' || nextVal === 'in_progress');
+                      }}
+                      className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    >
+                      <option value="">Default (Ongoing)</option>
+                      <option value="active">Active / Primary focus</option>
+                      <option value="in_progress">Currently learning</option>
+                      <option value="completed">Historical / Previously used</option>
+                      <option value="paused">Paused</option>
+                    </select>
+                  </div>
+                )}
               </div>
             )}
 

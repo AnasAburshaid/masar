@@ -351,9 +351,17 @@ class TestProfileAPI(unittest.TestCase):
                 ["Dean's Honor List", "Capstone: Distributed Tracker"],
             )
 
+            sql_client.get("/profile", headers=hdrs).json()
             fetched = sql_client.get("/profile", headers=hdrs).json()
             self.assertEqual(len(fetched["confirmed_items"]), 1)
             self.assertEqual(fetched["confirmed_items"][0]["role"], "Bachelor Degree")
+
+            intel_res = sql_client.get("/profile/intelligence", headers=hdrs)
+            self.assertEqual(intel_res.status_code, 200)
+            intel_data = intel_res.json()
+            self.assertEqual(intel_data["completeness"]["total_sections"], 6)
+            self.assertGreaterEqual(len(intel_data["activities"]), 1)
+            self.assertEqual(intel_data["activities"][0]["event_type"], "item_added")
 
     def test_legacy_json_profile_data_loads_without_new_columns(self) -> None:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

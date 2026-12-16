@@ -28,7 +28,7 @@ masar/domain/
 │   ├── revision.py             # RevisionSchedule (topic/section target, scheduling state), ReviewRecord (append-only history), Flashcard entities
 │   ├── revision_session.py     # RevisionSession entity tracking in-progress flashcard ratings and quiz attempts
 │   ├── notification.py         # Notification entity with due-cycle deduplication key and ownership rules
-│   ├── profile.py              # ProfileItem entity (categories incl. education; organization, role, start/end dates, is_current, highlights, status, tools_used) and LearningProfile aggregate
+│   ├── profile.py              # ProfileItem, LearningProfile aggregate, and ProfileActivity history event entities
 │   ├── recommendation.py       # Recommendation, KnowledgeGap, and AdaptiveLearningSummary domain models
 │   └── __init__.py             # Re-exports of all domain models
 ├── exceptions/                 # Granular domain exception hierarchy

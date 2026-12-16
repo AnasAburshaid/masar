@@ -402,6 +402,136 @@ class TestProfileService(unittest.TestCase):
         confirmed_python = self.service.get_profile(1).confirmed_items[0]
         self.assertEqual(confirmed_python.level, "beginner")
 
+    def test_profile_intelligence_completeness_quality_and_activity_tracking(self) -> None:
+        self.service.update_bio(1, "Backend software engineer specializing in resilient APIs.")
+        # Adding redundant skills must not artificially inflate section-based completeness
+        for idx, tech in enumerate(["FastAPI", "Flask", "Django"]):
+            self.service.add_item(
+                user_id=1,
+                name=tech,
+                category="technology",
+                level="advanced",
+                is_confirmed=True,
+            )
+        # Historical completed experience (not flagged outdated) + current role + past-due goal + unconfirmed conflicting draft
+        self.service.add_item(
+            user_id=1,
+            name="Intern Developer",
+            category="experience",
+            organization="OldCorp",
+            start_date="2020-06",
+            end_date="2020-09",
+            is_current=False,
+            description="Built internal CLI tools.",
+            status="completed",
+            is_confirmed=True,
+        )
+        self.service.add_item(
+            user_id=1,
+            name="Staff Engineer",
+            category="experience",
+            organization="Acme",
+            start_date="2025-01",
+            is_current=True,
+            description="Lead core APIs.",
+            is_confirmed=True,
+        )
+        self.service.add_item(
+            user_id=1,
+            name="Pass CKA Exam",
+            category="goal",
+            status="active",
+            end_date="2024-12",
+            is_confirmed=True,
+        )
+        # Unconfirmed item using alias ('Postgres' vs confirmed 'PostgreSQL') with differing level
+        self.service.add_item(
+            user_id=1,
+            name="PostgreSQL",
+            category="technology",
+            level="advanced",
+            is_confirmed=True,
+        )
+        self.service.add_item(
+            user_id=1,
+            name="Postgres",
+            category="skill",
+            level="beginner",
+            is_confirmed=False,
+            source_type="document",
+            source_id=1,
+        )
+
+        intel = self.service.get_intelligence(user_id=1)
+        # Summary, Skills, Experience, Goals covered (Projects & Education missing -> 4/6 = 67%)
+        self.assertEqual(intel.completeness.total_sections, 6)
+        self.assertEqual(intel.completeness.strong_sections, 4)
+        self.assertEqual(intel.completeness.missing_sections, 2)
+        self.assertEqual(intel.completeness.score, 67)
+
+        # Past historical experience vs current roles tracked separately
+        self.assertGreaterEqual(intel.timeline.historical_count, 1)
+        self.assertGreaterEqual(intel.timeline.current_count, 1)
+
+        kinds = {s.kind for s in intel.suggestions}
+        self.assertIn("conflict", kinds)
+        self.assertIn("needs_update", kinds)
+        # Ensure historical completed internship itself is NOT flagged as needs_update
+        update_titles = [s.title for s in intel.suggestions if s.kind == "needs_update"]
+        self.assertFalse(any("Intern Developer" in t for t in update_titles))
+        self.assertTrue(any("Pass CKA Exam" in t for t in update_titles))
+
+        # Meaningful user-facing activities logged cleanly
+        event_types = {a.event_type for a in intel.activities}
+        self.assertIn("bio_updated", event_types)
+        self.assertIn("item_added", event_types)
+
+    def test_ai_mentor_context_separates_current_historical_confirmed_and_goals(self) -> None:
+        from masar.container import build_conversation_service
+
+        self.service.add_item(1, "Python", "language", level="expert", is_confirmed=True)
+        self.service.add_item(
+            1,
+            "Current Role",
+            "experience",
+            organization="NowCo",
+            is_current=True,
+            is_confirmed=True,
+        )
+        self.service.add_item(
+            1,
+            "Past Internship",
+            "experience",
+            organization="ThenCo",
+            start_date="2021-01",
+            end_date="2021-06",
+            is_current=False,
+            status="completed",
+            is_confirmed=True,
+        )
+        self.service.add_item(1, "Learn Rust", "goal", status="active", is_confirmed=True)
+        self.service.add_item(
+            1,
+            "Terraform",
+            "technology",
+            level="beginner",
+            is_confirmed=False,
+            source_type="document",
+            source_id=1,
+        )
+
+        conv_service = build_conversation_service(
+            storage_type="in_memory",
+            ai_service=self.ai_service,
+            document_repository=self.doc_repo,
+            profile_repository=self.profile_repo,
+        )
+        ctx = conv_service._build_user_context(user_id=1)
+        self.assertIn("Current Roles, Active Projects & Ongoing Education (Confirmed):", ctx)
+        self.assertIn("Previous Experience & Completed Projects / Education (Confirmed Historical Background):", ctx)
+        self.assertIn("Confirmed Active Career & Learning Goals", ctx)
+        self.assertIn("Pending User Confirmation — do NOT treat as confirmed facts", ctx)
+
 
 if __name__ == "__main__":
     unittest.main()

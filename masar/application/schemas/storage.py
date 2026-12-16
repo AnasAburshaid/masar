@@ -216,6 +216,19 @@ class StorageProjectRequirementRecord(StorageRecordBase):
     created_at: str | None = Field(default=None)
 
 
+class StorageProfileActivityRecord(StorageRecordBase):
+    """Schema validating a persisted ProfileActivity record."""
+
+    id: int = Field(..., gt=0)
+    user_id: int = Field(..., gt=0)
+    event_type: str = Field(..., min_length=1, max_length=50)
+    description: str = Field(..., min_length=1, max_length=500)
+    category: str | None = Field(default=None)
+    item_id: int | None = Field(default=None)
+    document_id: int | None = Field(default=None)
+    created_at: str | None = Field(default=None)
+
+
 class StorageDataSchema(BaseModel):
     """Schema validating the full top-level JSON storage structure."""
 
@@ -228,6 +241,7 @@ class StorageDataSchema(BaseModel):
     notes: list[StorageNoteRecord] = Field(default_factory=list)
     documents: list[StorageDocumentRecord] = Field(default_factory=list)
     profile_items: list[StorageProfileItemRecord] = Field(default_factory=list)
+    profile_activities: list[StorageProfileActivityRecord] = Field(default_factory=list)
     conversations: list[StorageConversationRecord] = Field(default_factory=list)
     conversation_messages: list[StorageConversationMessageRecord] = Field(default_factory=list)
     action_proposals: list[StorageActionProposalRecord] = Field(default_factory=list)

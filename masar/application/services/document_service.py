@@ -5,6 +5,9 @@ from typing import Optional
 from masar.application.interfaces.repositories.document_repository import (
     DocumentRepository,
 )
+from masar.application.interfaces.repositories.profile_repository import (
+    ProfileRepository,
+)
 from masar.application.schemas.document_extraction import ExtractedRoadmapDocumentSchema
 from masar.application.services.ai_service import AIService
 from masar.application.services.document_extractor import (
@@ -21,6 +24,7 @@ from masar.domain.exceptions.document import (
 )
 from masar.domain.models.ai import ChatMessage
 from masar.domain.models.document import Document
+from masar.domain.models.profile import ProfileActivity
 
 
 class DocumentService:
@@ -30,9 +34,11 @@ class DocumentService:
         self,
         document_repository: DocumentRepository,
         ai_service: Optional[AIService] = None,
+        profile_repository: Optional[ProfileRepository] = None,
     ) -> None:
         self._repo = document_repository
         self._ai = ai_service
+        self._profile_repo = profile_repository
 
     def upload_document(
         self,
@@ -54,7 +60,17 @@ class DocumentService:
             file_size_bytes=len(content_bytes),
             extracted_text=extracted_text,
         )
-        return self._repo.add(document)
+        saved = self._repo.add(document)
+        if self._profile_repo is not None:
+            self._profile_repo.record_activity(
+                ProfileActivity(
+                    user_id=user_id,
+                    event_type="document_uploaded",
+                    description=f"Uploaded document '{saved.filename}' ({saved.file_type})",
+                    document_id=saved.id,
+                )
+            )
+        return saved
 
     def get_document(self, document_id: int, user_id: int) -> Document:
         """Retrieve a specific document by ID, enforcing user ownership."""

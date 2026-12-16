@@ -99,3 +99,61 @@ export interface ProfileExtractionResponse {
   ignored_unknown?: string[];
   potential_conflicts?: ProfileExtractionConflict[];
 }
+
+export type CompletenessStatus = 'complete' | 'partial' | 'missing';
+
+export interface CompletenessSection {
+  id: string;
+  label: string;
+  status: CompletenessStatus;
+  summary: string;
+  detail: string;
+  action_label?: string | null;
+  action_section?: string | null;
+}
+
+export interface ProfileCompletenessReport {
+  score: number;
+  strong_sections: number;
+  partial_sections: number;
+  missing_sections: number;
+  total_sections: number;
+  sections: CompletenessSection[];
+}
+
+export type MaintenanceKind = 'duplicate' | 'missing_details' | 'needs_update' | 'conflict';
+
+export interface ProfileMaintenanceSuggestion {
+  id: string;
+  kind: MaintenanceKind;
+  severity: 'info' | 'warning';
+  title: string;
+  description: string;
+  item_ids: number[];
+  recommended_action: string;
+}
+
+export interface ProfileTimelineSummary {
+  current_count: number;
+  historical_count: number;
+  confirmed_count: number;
+  pending_count: number;
+}
+
+export interface ProfileActivityItem {
+  id?: number | null;
+  user_id: number;
+  event_type: string;
+  description: string;
+  category?: ProfileCategory | null;
+  item_id?: number | null;
+  document_id?: number | null;
+  created_at: string;
+}
+
+export interface ProfileIntelligenceResponse {
+  completeness: ProfileCompletenessReport;
+  suggestions: ProfileMaintenanceSuggestion[];
+  timeline: ProfileTimelineSummary;
+  activities: ProfileActivityItem[];
+}

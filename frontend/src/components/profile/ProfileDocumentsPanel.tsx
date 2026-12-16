@@ -125,10 +125,10 @@ export function ProfileDocumentsPanel({
             setIsDragging(false);
             void handleFiles(e.dataTransfer.files);
           }}
-          className={`rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
+          className={`rounded-xl border border-dashed p-5 text-center transition-colors ${
             isDragging
-              ? 'border-teal-500 bg-teal-500/5'
-              : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)] bg-[var(--bg-surface)]'
+              ? 'border-sky-500 bg-sky-500/8'
+              : 'border-[var(--border-strong)] hover:border-sky-500/60 bg-[var(--bg-surface)]'
           }`}
         >
           <input
@@ -141,7 +141,7 @@ export function ProfileDocumentsPanel({
           />
 
           <div className="space-y-2">
-            <div className="mx-auto w-9 h-9 rounded-lg bg-[var(--bg-subtle)] text-teal-700 dark:text-teal-300 flex items-center justify-center">
+            <div className="mx-auto w-9 h-9 rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300 flex items-center justify-center">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
               </svg>

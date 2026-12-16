@@ -7,7 +7,7 @@ from typing import Any, Optional
 from masar.application.interfaces.repositories.profile_repository import (
     ProfileRepository,
 )
-from masar.domain.models.profile import LearningProfile, ProfileItem
+from masar.domain.models.profile import LearningProfile, ProfileActivity, ProfileItem
 from masar.infrastructure.storage.json_storage import JsonStorage
 
 
@@ -158,3 +158,63 @@ class JsonProfileRepository(ProfileRepository):
                 break
         data["users"] = users
         self._storage.save(data)
+
+    @staticmethod
+    def _activity_to_entity(raw: dict[str, Any]) -> ProfileActivity:
+        created_at = raw.get("created_at")
+        if isinstance(created_at, str):
+            try:
+                created_dt = datetime.fromisoformat(created_at)
+            except ValueError:
+                created_dt = datetime.now(timezone.utc)
+        elif isinstance(created_at, datetime):
+            created_dt = created_at
+        else:
+            created_dt = datetime.now(timezone.utc)
+
+        return ProfileActivity(
+            id=raw.get("id"),
+            user_id=raw["user_id"],
+            event_type=raw["event_type"],
+            description=raw["description"],
+            category=raw.get("category"),
+            item_id=raw.get("item_id"),
+            document_id=raw.get("document_id"),
+            created_at=created_dt,
+        )
+
+    @staticmethod
+    def _activity_to_dict(activity: ProfileActivity) -> dict[str, Any]:
+        return {
+            "id": activity.id,
+            "user_id": activity.user_id,
+            "event_type": activity.event_type,
+            "description": activity.description,
+            "category": activity.category,
+            "item_id": activity.item_id,
+            "document_id": activity.document_id,
+            "created_at": activity.created_at.isoformat() if activity.created_at else None,
+        }
+
+    def record_activity(self, activity: ProfileActivity) -> ProfileActivity:
+        data = self._storage.load()
+        activities = data.get("profile_activities", [])
+        if activity.id is None:
+            max_id = max((a["id"] for a in activities), default=0)
+            activity.id = max_id + 1
+        activities.append(self._activity_to_dict(activity))
+        # Keep recent bounded log per storage cleanly without dropping older recent entries
+        data["profile_activities"] = activities
+        self._storage.save(data)
+        return activity
+
+    def list_activities(self, user_id: int, limit: int = 50) -> list[ProfileActivity]:
+        data = self._storage.load()
+        raw_list = data.get("profile_activities", [])
+        entries = [
+            self._activity_to_entity(raw)
+            for raw in raw_list
+            if raw.get("user_id") == user_id
+        ]
+        ordered = sorted(entries, key=lambda a: (a.created_at, a.id or 0), reverse=True)
+        return ordered[: max(1, limit)]

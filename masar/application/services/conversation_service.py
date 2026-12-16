@@ -298,6 +298,28 @@ class ConversationService:
 
                 confirmed = profile.confirmed_items
                 if confirmed:
+                    current_exp = [
+                        format_item(i)
+                        for i in confirmed
+                        if i.category in {"project", "experience", "education"}
+                        and (i.is_current or i.status in {"active", "in_progress"})
+                    ]
+                    if current_exp:
+                        lines.append("- Current Roles, Active Projects & Ongoing Education (Confirmed):")
+                        for p_str in current_exp:
+                            lines.append(f"  * {p_str}")
+
+                    past_exp = [
+                        format_item(i)
+                        for i in confirmed
+                        if i.category in {"project", "experience", "education"}
+                        and not (i.is_current or i.status in {"active", "in_progress"})
+                    ]
+                    if past_exp:
+                        lines.append("- Previous Experience & Completed Projects / Education (Confirmed Historical Background):")
+                        for p_str in past_exp:
+                            lines.append(f"  * {p_str}")
+
                     skills_and_tech = [
                         format_item(i)
                         for i in confirmed
@@ -305,29 +327,31 @@ class ConversationService:
                     ]
                     if skills_and_tech:
                         lines.append(
-                            f"- User-Confirmed Skills & Technologies (Proven): {', '.join(skills_and_tech)}"
+                            f"- Proven Confirmed Skills, Technologies & Languages: {', '.join(skills_and_tech)}"
                         )
 
-                    projects_and_exp = [
+                    active_goals = [
                         format_item(i)
                         for i in confirmed
-                        if i.category in {"project", "experience", "education"}
+                        if i.category == "goal" and i.status not in {"completed", "paused"}
                     ]
-                    if projects_and_exp:
-                        lines.append("- Experience, Projects & Education:")
-                        for p_str in projects_and_exp:
-                            lines.append(f"  * {p_str}")
+                    if active_goals:
+                        lines.append(f"- Confirmed Active Career & Learning Goals (Desired targets, NOT existing proven skills): {', '.join(active_goals)}")
+
+                    past_goals = [
+                        format_item(i)
+                        for i in confirmed
+                        if i.category == "goal" and i.status in {"completed", "paused"}
+                    ]
+                    if past_goals:
+                        lines.append(f"- Past / Paused Goals: {', '.join(past_goals)}")
 
                 inferred = profile.inferred_items
                 if inferred:
                     inferred_parts = [format_item(i) for i in inferred]
                     lines.append(
-                        f"- AI-Inferred Profile Items (Awaiting Confirmation): {', '.join(inferred_parts)}"
+                        f"- AI-Inferred Profile Items (Pending User Confirmation — do NOT treat as confirmed facts): {', '.join(inferred_parts)}"
                     )
-
-                goals = [format_item(i) for i in profile.items if i.category == "goal"]
-                if goals:
-                    lines.append(f"- Stated Learning Goals & Focus: {', '.join(goals)}")
 
         if self._document_repo:
             docs = self._document_repo.list_by_user_id(user_id)
