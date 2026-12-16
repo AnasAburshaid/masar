@@ -18,7 +18,7 @@ frontend/
 │   │   ├── login/page.tsx      # Sign-in page with centered Masar identity and atmospheric dual-theme backdrop
 │   │   ├── register/page.tsx   # Sign-up page matching centered Masar identity & atmospheric dual-theme backdrop
 │   │   ├── dashboard/page.tsx  # Progress dashboard, KPI grid, roadmap distribution meter
-│   │   ├── profile/page.tsx    # Knowledge profile (scrollable modals with pinned headers/X close, duplicate & unknown skill reporting)
+│   │   ├── profile/page.tsx    # Knowledge profile hub (overview, completeness, populated section nav, review banner, modals)
 │   │   ├── journeys/
 │   │   │   ├── page.tsx        # Journeys grid with inline progress bars, durations, target skills, Import PDF modal, & pinned modals
 │   │   │   ├── [id]/page.tsx   # Learning Journey Overview dashboard (metadata hero, full edit modal, phase/item reordering, & destructive confirmation)
@@ -37,10 +37,11 @@ frontend/
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
 │   │   ├── journeys/           # JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal
+│   │   ├── profile/            # ProfileHubNav, ProfileOverviewPanel, ProfileReviewBanner, ProfileSectionList, ProfileItemModal, ProfileExtractModal
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
 │   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList
 │   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget
-│   ├── lib/                    # Shared pure frontend helpers & validators (journeyEditHelpers.ts, etc.)
+│   ├── lib/                    # Shared pure frontend helpers & validators (journeyEditHelpers.ts, profileHubHelpers.ts, etc.)
 │   ├── context/                # Global React context providers
 │   │   ├── AuthContext.tsx     # Session state, JWT token storage, login/logout actions
 │   │   └── ThemeContext.tsx    # Light/Dark/System theme management with persistence
