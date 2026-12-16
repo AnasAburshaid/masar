@@ -24,7 +24,7 @@ type ActivityFilter = 'all' | 'documents' | 'items' | 'confirmations';
 function formatEventLabel(eventType: string): string {
   switch (eventType) {
     case 'document_uploaded':
-      return 'Document Upload';
+      return 'Uploaded';
     case 'document_extracted':
       return 'AI Extraction';
     case 'document_extraction_failed':
@@ -44,6 +44,24 @@ function formatEventLabel(eventType: string): string {
   }
 }
 
+function getEventDotColor(eventType: string): string {
+  switch (eventType) {
+    case 'document_extraction_failed':
+    case 'item_removed':
+      return 'bg-rose-500';
+    case 'document_uploaded':
+    case 'document_extracted':
+      return 'bg-sky-500';
+    case 'bio_updated':
+      return 'bg-indigo-500';
+    case 'item_confirmed':
+    case 'item_added':
+    case 'item_updated':
+    default:
+      return 'bg-teal-500';
+  }
+}
+
 function getKindBadge(kind: ProfileMaintenanceSuggestion['kind']): {
   label: string;
   badgeClass: string;
@@ -52,27 +70,23 @@ function getKindBadge(kind: ProfileMaintenanceSuggestion['kind']): {
     case 'conflict':
       return {
         label: 'Conflict',
-        badgeClass:
-          'bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25',
+        badgeClass: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
       };
     case 'duplicate':
       return {
-        label: 'Possible Duplicate',
-        badgeClass:
-          'bg-amber-500/12 text-amber-800 dark:text-amber-300 border border-amber-500/25',
+        label: 'Duplicate',
+        badgeClass: 'bg-amber-500/12 text-amber-800 dark:text-amber-200',
       };
     case 'needs_update':
       return {
-        label: 'Review Needed',
-        badgeClass:
-          'bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20',
+        label: 'Review',
+        badgeClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
       };
     case 'missing_details':
     default:
       return {
-        label: 'Missing Details',
-        badgeClass:
-          'bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]',
+        label: 'Missing detail',
+        badgeClass: 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
       };
   }
 }
@@ -115,200 +129,202 @@ export function ProfileActivityPanel({
 
   return (
     <div className="space-y-6">
-      {/* Timeline Balance Strip */}
+      {/* Compact Inline Timeline Bar (instead of 4 separate loud boxes) */}
       {timeline && (
-        <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div>
+        <section className="rounded-2xl bg-gradient-to-r from-sky-50/70 via-[var(--bg-surface)] to-teal-50/60 dark:from-sky-950/20 dark:via-[var(--bg-surface)] dark:to-teal-950/20 border border-[var(--border-subtle)] px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+          <div className="pt-1 sm:pt-0">
             <p className="text-[11px] font-medium text-[var(--text-muted)]">Current / Active</p>
-            <p className="text-xl font-bold tabular-nums text-[var(--text-main)] mt-1">
+            <p className="text-xl font-semibold tabular-nums text-[var(--text-main)] mt-0.5">
               {timeline.current_count}
             </p>
           </div>
-          <div>
+          <div className="pt-2 sm:pt-0 sm:pl-4">
             <p className="text-[11px] font-medium text-[var(--text-muted)]">Historical / Past</p>
-            <p className="text-xl font-bold tabular-nums text-[var(--text-main)] mt-1">
+            <p className="text-xl font-semibold tabular-nums text-[var(--text-main)] mt-0.5">
               {timeline.historical_count}
             </p>
           </div>
-          <div>
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">Confirmed Entries</p>
-            <p className="text-xl font-bold tabular-nums text-teal-700 dark:text-teal-300 mt-1">
+          <div className="pt-2 sm:pt-0 sm:pl-4">
+            <p className="text-[11px] font-medium text-[var(--text-muted)]">Confirmed</p>
+            <p className="text-xl font-semibold tabular-nums text-teal-700 dark:text-teal-300 mt-0.5">
               {timeline.confirmed_count}
             </p>
           </div>
-          <div>
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">Pending Review</p>
-            <p className="text-xl font-bold tabular-nums text-amber-700 dark:text-amber-300 mt-1">
+          <div className="pt-2 sm:pt-0 sm:pl-4">
+            <p className="text-[11px] font-medium text-[var(--text-muted)]">Pending review</p>
+            <p className="text-xl font-semibold tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
               {timeline.pending_count}
             </p>
           </div>
         </section>
       )}
 
-      {/* Profile Quality & Maintenance Checks */}
-      <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[var(--border-subtle)]">
-          <h2 className="text-base font-semibold text-[var(--text-main)]">
-            Quality &amp; Maintenance Suggestions ({suggestions.length})
-          </h2>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Review potential duplicates, missing details, or differing facts across sources. Confirmed profile entries are never modified automatically.
-          </p>
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Visual Activity Timeline */}
+        <section className="lg:col-span-7 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
+          <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-main)]">
+                Activity Timeline ({filteredActivities.length})
+              </h2>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                Significant uploads, extractions, confirmations, and profile updates
+              </p>
+            </div>
 
-        {suggestions.length === 0 ? (
-          <div className="p-6 text-xs text-[var(--text-muted)]">
-            No duplicates, conflicts, or missing-detail warnings detected in your profile.
-          </div>
-        ) : (
-          <div className="divide-y divide-[var(--border-subtle)]">
-            {suggestions.map((sug) => {
-              const badge = getKindBadge(sug.kind);
-              const linkedItems = sug.item_ids
-                .map((id) => itemsById[id])
-                .filter((x): x is ProfileItem => Boolean(x));
-
-              return (
-                <div
-                  key={sug.id}
-                  className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  ['all', 'All'],
+                  ['documents', 'Docs'],
+                  ['confirmations', 'Approved'],
+                  ['items', 'Edits'],
+                ] as const
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setActivityFilter(val)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                    activityFilter === val
+                      ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
                 >
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${badge.badgeClass}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredActivities.length === 0 ? (
+            <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+              No events match the selected filter yet.
+            </div>
+          ) : (
+            <div className="p-6">
+              <ol className="relative border-l border-[var(--border-subtle)] ml-2 space-y-5">
+                {filteredActivities.map((act, index) => {
+                  const linked = act.item_id ? itemsById[act.item_id] : undefined;
+                  return (
+                    <li
+                      key={act.id ? `act-${act.id}` : `synth-${act.event_type}-${index}`}
+                      className="pl-5 relative"
+                    >
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full ring-4 ring-[var(--bg-surface)] absolute -left-[5.5px] top-1 ${getEventDotColor(act.event_type)}`}
+                        aria-hidden="true"
+                      />
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                              {formatEventLabel(act.event_type)}
+                            </span>
+                            <span className="text-[11px] text-[var(--text-muted)]">
+                              {formatRelativeDateLabel(act.created_at)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[var(--text-main)] leading-relaxed">
+                            {act.description}
+                          </p>
+                        </div>
+
+                        {linked && (
+                          <button
+                            type="button"
+                            onClick={() => onInspectItem(linked)}
+                            className="text-[11px] font-medium text-teal-700 dark:text-teal-300 hover:underline shrink-0 cursor-pointer"
+                          >
+                            View
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+        </section>
+
+        {/* Reviewable Quality & Maintenance Audit */}
+        <section className="lg:col-span-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--border-subtle)]">
+            <h2 className="text-sm font-semibold text-[var(--text-main)]">
+              Quality Audit ({suggestions.length})
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              Reviewable suggestions — confirmed data is never auto-overwritten
+            </p>
+          </div>
+
+          {suggestions.length === 0 ? (
+            <div className="p-6 text-xs text-[var(--text-muted)]">
+              Your profile looks clean — no duplicates, conflicts, or missing-detail warnings detected.
+            </div>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {suggestions.map((sug) => {
+                const badge = getKindBadge(sug.kind);
+                const linkedItems = sug.item_ids
+                  .map((id) => itemsById[id])
+                  .filter((x): x is ProfileItem => Boolean(x));
+
+                return (
+                  <li key={sug.id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${badge.badgeClass}`}>
                         {badge.label}
                       </span>
-                      <h3 className="text-sm font-semibold text-[var(--text-main)]">
-                        {sug.title}
-                      </h3>
+
+                      {sug.id === 'pending-review-queue' ? (
+                        <button
+                          type="button"
+                          onClick={onJumpToPendingReview}
+                          className="text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+                        >
+                          Review
+                        </button>
+                      ) : linkedItems[0] ? (
+                        <button
+                          type="button"
+                          onClick={() => onEditItem(linkedItems[0])}
+                          className="text-[11px] font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      ) : null}
                     </div>
 
-                    <p className="text-xs text-[var(--text-muted)] leading-relaxed max-w-[75ch]">
+                    <p className="text-xs font-semibold text-[var(--text-main)]">
+                      {sug.title}
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                       {sug.description}
                     </p>
 
                     {linkedItems.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
                         {linkedItems.map((linked) => (
                           <button
                             key={linked.id}
                             type="button"
                             onClick={() => onInspectItem(linked)}
-                            className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-subtle)] text-[var(--text-main)] hover:text-teal-700 dark:hover:text-teal-300 border border-[var(--border-subtle)] cursor-pointer"
+                            className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:border-teal-500/50 cursor-pointer"
                           >
-                            {linked.name} ({formatCategoryLabel(linked.category)}
-                            {!linked.is_confirmed ? ' · Pending' : ''})
+                            {linked.name} ({formatCategoryLabel(linked.category)})
                           </button>
                         ))}
                       </div>
                     )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {sug.id === 'pending-review-queue' ? (
-                      <button
-                        type="button"
-                        onClick={onJumpToPendingReview}
-                        className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--border-subtle)] text-teal-700 dark:text-teal-300 hover:bg-[var(--bg-subtle)] cursor-pointer"
-                      >
-                        Review queue
-                      </button>
-                    ) : linkedItems[0] ? (
-                      <button
-                        type="button"
-                        onClick={() => onEditItem(linkedItems[0])}
-                        className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                      >
-                        Edit entry
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Activity Timeline */}
-      <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-[var(--text-main)]">
-              Profile Activity History ({filteredActivities.length})
-            </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Chronological record of document uploads, extractions, confirmations, goal updates, and key profile edits.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ['all', 'All'],
-                ['documents', 'Documents'],
-                ['confirmations', 'Confirmations'],
-                ['items', 'Profile edits'],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setActivityFilter(val)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
-                  activityFilter === val
-                    ? 'bg-teal-600 text-white border-teal-600 dark:bg-teal-500 dark:text-slate-950 dark:border-teal-500'
-                    : 'bg-[var(--bg-page)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-main)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {filteredActivities.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-            No activity matches the selected filter yet.
-          </div>
-        ) : (
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {filteredActivities.map((act, index) => {
-              const linked = act.item_id ? itemsById[act.item_id] : undefined;
-              return (
-                <li
-                  key={act.id ? `act-${act.id}` : `synth-${act.event_type}-${index}`}
-                  className="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                        {formatEventLabel(act.event_type)}
-                      </span>
-                      <span className="text-xs font-medium text-[var(--text-main)]">
-                        {act.description}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      {formatRelativeDateLabel(act.created_at)}
-                    </p>
-                  </div>
-
-                  {linked && (
-                    <button
-                      type="button"
-                      onClick={() => onInspectItem(linked)}
-                      className="self-start sm:self-auto text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline shrink-0 cursor-pointer"
-                    >
-                      Inspect
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
