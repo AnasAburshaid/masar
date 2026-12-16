@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProfileItemSchema(BaseModel):
-    """Schema representing an individual skill, experience, or goal."""
+    """Schema representing an individual skill, experience, project, education, or goal."""
 
     model_config = ConfigDict(from_attributes=True, extra="forbid")
 
@@ -18,6 +18,13 @@ class ProfileItemSchema(BaseModel):
     description: Optional[str] = None
     duration: Optional[str] = None
     tools_used: list[str] = Field(default_factory=list)
+    organization: Optional[str] = None
+    role: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    is_current: bool = False
+    highlights: list[str] = Field(default_factory=list)
+    status: Optional[str] = None
     is_confirmed: bool
     source_type: str
     source_id: Optional[int] = None
@@ -32,7 +39,7 @@ class ProfileItemCreateSchema(BaseModel):
 
     category: str = Field(
         ...,
-        description="Category: 'skill', 'technology', 'language', 'experience', 'project', 'knowledge', or 'goal'",
+        description="Category: 'skill', 'technology', 'language', 'experience', 'project', 'education', 'knowledge', or 'goal'",
     )
     name: str = Field(..., min_length=1, max_length=200, description="Name or title of the item")
     level: Optional[str] = Field(
@@ -42,7 +49,7 @@ class ProfileItemCreateSchema(BaseModel):
     description: Optional[str] = Field(
         default=None,
         max_length=1000,
-        description="Optional project/experience summary or learning goal context",
+        description="Optional project/experience/education summary or learning goal context",
     )
     duration: Optional[str] = Field(
         default=None,
@@ -51,7 +58,40 @@ class ProfileItemCreateSchema(BaseModel):
     )
     tools_used: list[str] = Field(
         default_factory=list,
-        description="Optional tools, frameworks, or skills applied in this project/experience",
+        description="Optional tools, frameworks, or skills applied in this item",
+    )
+    organization: Optional[str] = Field(
+        default=None,
+        max_length=200,
+        description="Optional company, institution, issuer, or client",
+    )
+    role: Optional[str] = Field(
+        default=None,
+        max_length=200,
+        description="Optional role, qualification/degree, or domain context",
+    )
+    start_date: Optional[str] = Field(
+        default=None,
+        max_length=60,
+        description="Optional start date or period",
+    )
+    end_date: Optional[str] = Field(
+        default=None,
+        max_length=60,
+        description="Optional end date or goal target timeframe",
+    )
+    is_current: bool = Field(
+        default=False,
+        description="Whether this role, project, education, or goal is currently active",
+    )
+    highlights: list[str] = Field(
+        default_factory=list,
+        description="Optional key responsibilities, achievements, contributions, or milestones",
+    )
+    status: Optional[str] = Field(
+        default=None,
+        max_length=40,
+        description="Optional status (e.g. 'active', 'in_progress', 'completed', 'paused')",
     )
     is_confirmed: bool = Field(
         default=True,
@@ -70,6 +110,13 @@ class ProfileItemUpdateSchema(BaseModel):
     description: Optional[str] = Field(default=None, max_length=1000)
     duration: Optional[str] = Field(default=None, max_length=100)
     tools_used: Optional[list[str]] = Field(default=None)
+    organization: Optional[str] = Field(default=None, max_length=200)
+    role: Optional[str] = Field(default=None, max_length=200)
+    start_date: Optional[str] = Field(default=None, max_length=60)
+    end_date: Optional[str] = Field(default=None, max_length=60)
+    is_current: Optional[bool] = Field(default=None)
+    highlights: Optional[list[str]] = Field(default=None)
+    status: Optional[str] = Field(default=None, max_length=40)
     is_confirmed: Optional[bool] = Field(default=None)
 
 

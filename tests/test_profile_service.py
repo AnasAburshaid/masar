@@ -284,6 +284,62 @@ class TestProfileService(unittest.TestCase):
         self.assertIn("FakeTech99", report.ignored_unknown)
         self.assertIn("QwertyTech", report.ignored_unknown)
 
+    def test_structured_experience_education_and_goal_fields_and_json_compat(self) -> None:
+        exp = self.service.add_item(
+            user_id=1,
+            name="Backend Engineer",
+            category="experience",
+            organization="Acme Cloud",
+            role="Senior Backend Engineer",
+            start_date="2024-02",
+            is_current=True,
+            highlights=["Cut p99 API latency by 45%", "Led database migration to PostgreSQL"],
+            tools_used=["Python", "FastAPI", "PostgreSQL"],
+            is_confirmed=True,
+        )
+        self.assertEqual(exp.organization, "Acme Cloud")
+        self.assertEqual(exp.role, "Senior Backend Engineer")
+        self.assertTrue(exp.is_current)
+        self.assertEqual(len(exp.highlights), 2)
+
+        edu = self.service.add_item(
+            user_id=1,
+            name="B.Sc. Computer Science",
+            category="education",
+            organization="University of Jordan",
+            role="Bachelor of Science",
+            start_date="2021-09",
+            end_date="2025-06",
+            highlights=["Distributed Systems Track"],
+            status="completed",
+            is_confirmed=True,
+        )
+        self.assertEqual(edu.category, "education")
+        self.assertEqual(edu.status, "completed")
+
+        goal = self.service.add_item(
+            user_id=1,
+            name="Pass AWS Solutions Architect",
+            category="goal",
+            status="in_progress",
+            end_date="Q3 2026",
+            is_confirmed=True,
+        )
+        self.assertEqual(goal.status, "in_progress")
+        self.assertEqual(goal.end_date, "Q3 2026")
+
+        # Clearing optional fields with empty string resets them to None cleanly
+        updated_exp = self.service.update_item(
+            user_id=1,
+            item_id=exp.id or 1,
+            end_date="2026-12",
+            is_current=False,
+            organization="",
+        )
+        self.assertFalse(updated_exp.is_current)
+        self.assertIsNone(updated_exp.organization)
+        self.assertEqual(updated_exp.end_date, "2026-12")
+
 
 if __name__ == "__main__":
     unittest.main()

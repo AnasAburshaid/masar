@@ -43,6 +43,8 @@ class JsonProfileRepository(ProfileRepository):
 
         raw_tools = item.get("tools_used")
         tools_used = [str(t) for t in raw_tools] if isinstance(raw_tools, list) else []
+        raw_highlights = item.get("highlights")
+        highlights = [str(h) for h in raw_highlights] if isinstance(raw_highlights, list) else []
 
         return ProfileItem(
             id=item["id"],
@@ -53,6 +55,13 @@ class JsonProfileRepository(ProfileRepository):
             description=item.get("description"),
             duration=item.get("duration"),
             tools_used=tools_used,
+            organization=item.get("organization"),
+            role=item.get("role"),
+            start_date=item.get("start_date"),
+            end_date=item.get("end_date"),
+            is_current=bool(item.get("is_current", False)),
+            highlights=highlights,
+            status=item.get("status"),
             is_confirmed=item.get("is_confirmed", False),
             source_type=item.get("source_type", "manual"),
             source_id=item.get("source_id"),
@@ -70,6 +79,13 @@ class JsonProfileRepository(ProfileRepository):
             "description": item.description,
             "duration": item.duration,
             "tools_used": item.tools_used,
+            "organization": item.organization,
+            "role": item.role,
+            "start_date": item.start_date,
+            "end_date": item.end_date,
+            "is_current": item.is_current,
+            "highlights": item.highlights,
+            "status": item.status,
             "is_confirmed": item.is_confirmed,
             "source_type": item.source_type,
             "source_id": item.source_id,

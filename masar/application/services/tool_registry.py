@@ -396,6 +396,8 @@ def _handle_add_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> di
         source_type = raw_source.lower()
     else:
         source_type = "document" if source_id is not None else "conversation"
+    highlights_raw = p.get("highlights")
+    highlights = _coerce_str_list(highlights_raw) if highlights_raw is not None else []
     item = ps.add_item(
         user_id=u,
         name=str(p["name"]).strip(),
@@ -404,6 +406,13 @@ def _handle_add_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> di
         description=_optional_trimmed(p.get("description")),
         duration=_optional_trimmed(p.get("duration")),
         tools_used=_coerce_str_list(p.get("tools_used")),
+        organization=_optional_trimmed(p.get("organization")),
+        role=_optional_trimmed(p.get("role")),
+        start_date=_optional_trimmed(p.get("start_date")),
+        end_date=_optional_trimmed(p.get("end_date")),
+        is_current=bool(p.get("is_current", False)),
+        highlights=highlights,
+        status=_optional_trimmed(p.get("status")),
         is_confirmed=bool(p.get("is_confirmed", True)),
         source_type=source_type,
         source_id=source_id,
@@ -417,6 +426,13 @@ def _handle_add_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) -> di
             "description": item.description,
             "duration": item.duration,
             "tools_used": list(item.tools_used),
+            "organization": item.organization,
+            "role": item.role,
+            "start_date": item.start_date,
+            "end_date": item.end_date,
+            "is_current": item.is_current,
+            "highlights": list(item.highlights),
+            "status": item.status,
             "is_confirmed": item.is_confirmed,
         }
     }
@@ -428,6 +444,10 @@ def _handle_update_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) ->
     raw_category = _optional_trimmed(p.get("category"))
     is_confirmed_raw = p.get("is_confirmed")
     is_confirmed = bool(is_confirmed_raw) if is_confirmed_raw is not None else None
+    is_current_raw = p.get("is_current")
+    is_current = bool(is_current_raw) if is_current_raw is not None else None
+    highlights_raw = p.get("highlights")
+    highlights = _coerce_str_list(highlights_raw) if highlights_raw is not None else None
     item = ps.update_item(
         user_id=u,
         item_id=_parse_int_id(p["item_id"], "item_id"),
@@ -436,7 +456,14 @@ def _handle_update_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) ->
         level=raw_level.lower() if raw_level else None,
         description=_optional_trimmed(p.get("description")),
         duration=_optional_trimmed(p.get("duration")),
-        tools_used=_coerce_str_list(p.get("tools_used")),
+        tools_used=_coerce_str_list(p.get("tools_used")) if p.get("tools_used") is not None else None,
+        organization=_optional_trimmed(p.get("organization")),
+        role=_optional_trimmed(p.get("role")),
+        start_date=_optional_trimmed(p.get("start_date")),
+        end_date=_optional_trimmed(p.get("end_date")),
+        is_current=is_current,
+        highlights=highlights,
+        status=_optional_trimmed(p.get("status")),
         is_confirmed=is_confirmed,
     )
     return {
@@ -448,6 +475,13 @@ def _handle_update_profile_item(s: ServicesBundle, u: int, p: dict[str, Any]) ->
             "description": item.description,
             "duration": item.duration,
             "tools_used": list(item.tools_used),
+            "organization": item.organization,
+            "role": item.role,
+            "start_date": item.start_date,
+            "end_date": item.end_date,
+            "is_current": item.is_current,
+            "highlights": list(item.highlights),
+            "status": item.status,
             "is_confirmed": item.is_confirmed,
         }
     }
@@ -992,10 +1026,10 @@ class ToolRegistry:
                 name="add_profile_item",
                 description="Add a skill, technology, language, experience, project, knowledge, or goal item to the user's Learning Profile.",
                 parameters_schema={
-                    "name": {"type": "string", "description": "Name of the skill, project, experience, or goal"},
+                    "name": {"type": "string", "description": "Name of the skill, project, experience, education, or goal"},
                     "category": {
                         "type": "string",
-                        "description": "One of: skill, technology, language, experience, project, knowledge, goal",
+                        "description": "One of: skill, technology, language, experience, project, education, knowledge, goal",
                     },
                     "level": {
                         "type": "string",
@@ -1007,6 +1041,13 @@ class ToolRegistry:
                         "type": "array",
                         "description": "Optional list of tools/technologies used",
                     },
+                    "organization": {"type": "string", "description": "Optional company, institution, issuer, or client"},
+                    "role": {"type": "string", "description": "Optional job role, project role, or qualification"},
+                    "start_date": {"type": "string", "description": "Optional start date"},
+                    "end_date": {"type": "string", "description": "Optional end date or goal target timeframe"},
+                    "is_current": {"type": "boolean", "description": "Whether currently active"},
+                    "highlights": {"type": "array", "description": "Optional key responsibilities, achievements, or milestones"},
+                    "status": {"type": "string", "description": "Optional status (active, in_progress, completed, paused)"},
                     "is_confirmed": {"type": "boolean", "description": "Whether item is confirmed (default true)"},
                     "source_type": {"type": "string", "description": "Optional source type (e.g. document, chat)"},
                     "source_id": {"type": "integer", "description": "Optional source document ID"},
@@ -1029,6 +1070,13 @@ class ToolRegistry:
                     "description": {"type": "string", "description": "Updated description"},
                     "duration": {"type": "string", "description": "Updated duration"},
                     "tools_used": {"type": "array", "description": "Updated list of tools used"},
+                    "organization": {"type": "string", "description": "Updated company/institution"},
+                    "role": {"type": "string", "description": "Updated role or qualification"},
+                    "start_date": {"type": "string", "description": "Updated start date"},
+                    "end_date": {"type": "string", "description": "Updated end date or target timeframe"},
+                    "is_current": {"type": "boolean", "description": "Updated active flag"},
+                    "highlights": {"type": "array", "description": "Updated list of highlights"},
+                    "status": {"type": "string", "description": "Updated status"},
                     "is_confirmed": {"type": "boolean", "description": "Updated confirmation flag"},
                 },
                 required_parameters=["item_id"],

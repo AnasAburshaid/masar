@@ -17,17 +17,19 @@ VALID_CATEGORIES = {
     "language",
     "experience",
     "project",
+    "education",
     "knowledge",
     "goal",
 }
 
 VALID_LEVELS = {"beginner", "intermediate", "advanced", "expert"}
+VALID_STATUSES = {"active", "in_progress", "completed", "paused"}
 VALID_SOURCES = {"document", "conversation", "manual"}
 
 
 @dataclass
 class ProfileItem:
-    """Represents a discrete skill, experience, project, goal, or knowledge entry in a user's profile."""
+    """Represents a structured skill, experience, project, education, goal, or knowledge entry."""
 
     user_id: int
     category: str
@@ -36,6 +38,13 @@ class ProfileItem:
     description: Optional[str] = None
     duration: Optional[str] = None
     tools_used: list[str] = field(default_factory=list)
+    organization: Optional[str] = None
+    role: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    is_current: bool = False
+    highlights: list[str] = field(default_factory=list)
+    status: Optional[str] = None
     is_confirmed: bool = False
     source_type: str = "manual"
     source_id: Optional[int] = None
@@ -46,9 +55,43 @@ class ProfileItem:
     MAX_NAME_LENGTH: int = 200
     MAX_DESCRIPTION_LENGTH: int = 1000
     MAX_DURATION_LENGTH: int = 100
+    MAX_ORGANIZATION_LENGTH: int = 200
+    MAX_ROLE_LENGTH: int = 200
+    MAX_DATE_LENGTH: int = 60
 
     def __post_init__(self) -> None:
         self.validate()
+
+    @staticmethod
+    def _clean_optional_text(
+        value: Optional[str],
+        *,
+        field_label: str,
+        max_length: int,
+    ) -> Optional[str]:
+        if value is None:
+            return None
+        clean = value.strip()
+        if not clean:
+            return None
+        if len(clean) > max_length:
+            raise FieldLengthError(
+                f"Profile item {field_label} cannot exceed {max_length} characters."
+            )
+        return clean
+
+    @staticmethod
+    def _clean_string_list(values: list[str], *, max_item_length: int, max_items: int = 30) -> list[str]:
+        seen: set[str] = set()
+        normalized: list[str] = []
+        for entry in values:
+            clean = str(entry).strip()
+            if clean and clean.lower() not in seen:
+                seen.add(clean.lower())
+                normalized.append(clean[:max_item_length])
+                if len(normalized) >= max_items:
+                    break
+        return normalized
 
     def validate(self) -> None:
         """Validate profile item invariants."""
@@ -77,42 +120,62 @@ class ProfileItem:
 
         if self.level is not None:
             clean_level = self.level.strip().lower()
-            if clean_level not in VALID_LEVELS:
+            if not clean_level:
+                self.level = None
+            elif clean_level not in VALID_LEVELS:
                 raise ValidationError(
                     f"Invalid skill level '{self.level}'. Allowed levels: {', '.join(sorted(VALID_LEVELS))}."
                 )
-            self.level = clean_level
+            else:
+                self.level = clean_level
 
-        if self.description is not None:
-            clean_desc = self.description.strip()
-            if not clean_desc:
-                self.description = None
-            elif len(clean_desc) > self.MAX_DESCRIPTION_LENGTH:
-                raise FieldLengthError(
-                    f"Profile item description cannot exceed {self.MAX_DESCRIPTION_LENGTH} characters."
+        self.description = self._clean_optional_text(
+            self.description,
+            field_label="description",
+            max_length=self.MAX_DESCRIPTION_LENGTH,
+        )
+        self.duration = self._clean_optional_text(
+            self.duration,
+            field_label="duration",
+            max_length=self.MAX_DURATION_LENGTH,
+        )
+        self.organization = self._clean_optional_text(
+            self.organization,
+            field_label="organization",
+            max_length=self.MAX_ORGANIZATION_LENGTH,
+        )
+        self.role = self._clean_optional_text(
+            self.role,
+            field_label="role",
+            max_length=self.MAX_ROLE_LENGTH,
+        )
+        self.start_date = self._clean_optional_text(
+            self.start_date,
+            field_label="start_date",
+            max_length=self.MAX_DATE_LENGTH,
+        )
+        self.end_date = self._clean_optional_text(
+            self.end_date,
+            field_label="end_date",
+            max_length=self.MAX_DATE_LENGTH,
+        )
+        self.is_current = bool(self.is_current)
+
+        if self.status is not None:
+            clean_status = self.status.strip().lower().replace(" ", "_")
+            if not clean_status:
+                self.status = None
+            elif clean_status not in VALID_STATUSES:
+                raise ValidationError(
+                    f"Invalid status '{self.status}'. Allowed statuses: {', '.join(sorted(VALID_STATUSES))}."
                 )
             else:
-                self.description = clean_desc
+                self.status = clean_status
 
-        if self.duration is not None:
-            clean_dur = self.duration.strip()
-            if not clean_dur:
-                self.duration = None
-            elif len(clean_dur) > self.MAX_DURATION_LENGTH:
-                raise FieldLengthError(
-                    f"Profile item duration cannot exceed {self.MAX_DURATION_LENGTH} characters."
-                )
-            else:
-                self.duration = clean_dur
-
-        seen_tools: set[str] = set()
-        normalized_tools: list[str] = []
-        for tool in self.tools_used:
-            clean_tool = str(tool).strip()
-            if clean_tool and clean_tool.lower() not in seen_tools:
-                seen_tools.add(clean_tool.lower())
-                normalized_tools.append(clean_tool[:80])
-        self.tools_used = normalized_tools
+        self.tools_used = self._clean_string_list(self.tools_used, max_item_length=80)
+        self.highlights = self._clean_string_list(
+            self.highlights, max_item_length=300, max_items=20
+        )
 
         clean_source = self.source_type.strip().lower()
         if clean_source not in VALID_SOURCES:
@@ -137,6 +200,13 @@ class ProfileItem:
         description: Optional[str] = None,
         duration: Optional[str] = None,
         tools_used: Optional[list[str]] = None,
+        organization: Optional[str] = None,
+        role: Optional[str] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        is_current: Optional[bool] = None,
+        highlights: Optional[list[str]] = None,
+        status: Optional[str] = None,
         is_confirmed: Optional[bool] = None,
     ) -> None:
         """Update profile item attributes."""
@@ -152,6 +222,20 @@ class ProfileItem:
             self.duration = duration
         if tools_used is not None:
             self.tools_used = tools_used
+        if organization is not None:
+            self.organization = organization
+        if role is not None:
+            self.role = role
+        if start_date is not None:
+            self.start_date = start_date
+        if end_date is not None:
+            self.end_date = end_date
+        if is_current is not None:
+            self.is_current = is_current
+        if highlights is not None:
+            self.highlights = highlights
+        if status is not None:
+            self.status = status
         if is_confirmed is not None:
             self.is_confirmed = is_confirmed
         self.validate()

@@ -4,10 +4,13 @@ export type ProfileCategory =
   | 'language'
   | 'experience'
   | 'project'
+  | 'education'
   | 'knowledge'
   | 'goal';
 
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
+
+export type ProfileItemStatus = 'active' | 'in_progress' | 'completed' | 'paused';
 
 export type ProfileSourceType = 'manual' | 'document' | 'conversation';
 
@@ -20,6 +23,13 @@ export interface ProfileItem {
   description?: string | null;
   duration?: string | null;
   tools_used?: string[];
+  organization?: string | null;
+  role?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  is_current?: boolean;
+  highlights?: string[];
+  status?: ProfileItemStatus | null;
   is_confirmed: boolean;
   source_type: ProfileSourceType;
   source_id?: number | null;
@@ -42,6 +52,13 @@ export interface ProfileItemCreatePayload {
   description?: string | null;
   duration?: string | null;
   tools_used?: string[];
+  organization?: string | null;
+  role?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  is_current?: boolean;
+  highlights?: string[];
+  status?: ProfileItemStatus | null;
   is_confirmed?: boolean;
 }
 
@@ -52,6 +69,13 @@ export interface ProfileItemUpdatePayload {
   description?: string | null;
   duration?: string | null;
   tools_used?: string[];
+  organization?: string | null;
+  role?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  is_current?: boolean;
+  highlights?: string[];
+  status?: ProfileItemStatus | null;
   is_confirmed?: boolean;
 }
 

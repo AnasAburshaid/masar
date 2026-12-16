@@ -2,6 +2,7 @@ import type {
   LearningProfile,
   ProfileCategory,
   ProfileItem,
+  ProfileItemStatus,
   SkillLevel,
 } from '../types/profile';
 
@@ -58,6 +59,14 @@ export const HUB_SECTIONS: ProfileHubSectionDef[] = [
     defaultAddCategory: 'project',
   },
   {
+    id: 'education',
+    label: 'Education & Certifications',
+    shortLabel: 'Education',
+    description: 'Degrees, diplomas, certifications, and formal academic coursework.',
+    categories: ['education'],
+    defaultAddCategory: 'education',
+  },
+  {
     id: 'languages',
     label: 'Languages',
     shortLabel: 'Languages',
@@ -88,6 +97,7 @@ export const SECTION_BY_CATEGORY: Record<ProfileCategory, ProfileHubSectionId> =
   technology: 'skills',
   experience: 'experience',
   project: 'projects',
+  education: 'education',
   language: 'languages',
   goal: 'goals',
   knowledge: 'knowledge',
@@ -279,6 +289,8 @@ export function formatCategoryLabel(category: ProfileCategory): string {
       return 'Experience';
     case 'project':
       return 'Project';
+    case 'education':
+      return 'Education';
     case 'knowledge':
       return 'Knowledge';
     case 'goal':
@@ -286,6 +298,104 @@ export function formatCategoryLabel(category: ProfileCategory): string {
     default:
       return category;
   }
+}
+
+export function formatStatusLabel(status?: ProfileItemStatus | null): string {
+  switch (status) {
+    case 'active':
+      return 'Active';
+    case 'in_progress':
+      return 'In Progress';
+    case 'completed':
+      return 'Completed';
+    case 'paused':
+      return 'Paused';
+    default:
+      return '';
+  }
+}
+
+export function formatDateRangeLabel(item: ProfileItem): string {
+  const start = item.start_date?.trim() || '';
+  const end = item.is_current ? 'Present' : item.end_date?.trim() || '';
+  const range = start && end ? `${start} - ${end}` : start || end;
+  if (range && item.duration?.trim()) {
+    return `${range} (${item.duration.trim()})`;
+  }
+  return range || item.duration?.trim() || '';
+}
+
+export type ProfileSortMode = 'recent' | 'name_asc' | 'proficiency' | 'current_first';
+
+export interface ProfileFilterOptions {
+  query?: string;
+  level?: SkillLevel | 'all';
+  categoryFilter?: ProfileCategory | 'all';
+  currentOnly?: boolean;
+  sortBy?: ProfileSortMode;
+}
+
+export function filterAndSortProfileItems(
+  items: ProfileItem[],
+  options: ProfileFilterOptions = {}
+): ProfileItem[] {
+  const cleanQuery = (options.query || '').trim().toLowerCase();
+  const levelFilter = options.level && options.level !== 'all' ? options.level : null;
+  const catFilter =
+    options.categoryFilter && options.categoryFilter !== 'all'
+      ? options.categoryFilter
+      : null;
+  const currentOnly = Boolean(options.currentOnly);
+  const sortBy = options.sortBy || 'recent';
+
+  const filtered = items.filter((item) => {
+    if (catFilter && item.category !== catFilter) return false;
+    if (levelFilter && item.level !== levelFilter) return false;
+    if (
+      currentOnly &&
+      !item.is_current &&
+      item.status !== 'active' &&
+      item.status !== 'in_progress'
+    ) {
+      return false;
+    }
+    if (cleanQuery) {
+      const haystack = [
+        item.name,
+        item.organization || '',
+        item.role || '',
+        item.description || '',
+        item.duration || '',
+        ...(item.tools_used || []),
+        ...(item.highlights || []),
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(cleanQuery)) return false;
+    }
+    return true;
+  });
+
+  return [...filtered].sort((a, b) => {
+    if (sortBy === 'name_asc') {
+      return a.name.localeCompare(b.name);
+    }
+    if (sortBy === 'proficiency') {
+      const rankA = a.level ? (LEVEL_RANK[a.level] ?? 0) : 0;
+      const rankB = b.level ? (LEVEL_RANK[b.level] ?? 0) : 0;
+      if (rankB !== rankA) return rankB - rankA;
+      return a.name.localeCompare(b.name);
+    }
+    if (sortBy === 'current_first') {
+      const curA = a.is_current || a.status === 'active' ? 1 : 0;
+      const curB = b.is_current || b.status === 'active' ? 1 : 0;
+      if (curB !== curA) return curB - curA;
+    }
+    const timeA = Date.parse(a.updated_at || a.created_at) || 0;
+    const timeB = Date.parse(b.updated_at || b.created_at) || 0;
+    if (timeB !== timeA) return timeB - timeA;
+    return a.name.localeCompare(b.name);
+  });
 }
 
 export function formatRelativeDateLabel(isoString?: string | null): string {

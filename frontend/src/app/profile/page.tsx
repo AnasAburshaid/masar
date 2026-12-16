@@ -3,8 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { ProfileDeleteConfirmModal } from '@/components/profile/ProfileDeleteConfirmModal';
 import { ProfileExtractModal } from '@/components/profile/ProfileExtractModal';
 import { ProfileHubNav } from '@/components/profile/ProfileHubNav';
+import { ProfileItemDetailModal } from '@/components/profile/ProfileItemDetailModal';
 import {
   ProfileItemModal,
   type ProfileItemFormValues,
@@ -13,6 +15,7 @@ import { ProfileOverviewPanel } from '@/components/profile/ProfileOverviewPanel'
 import { ProfileReviewBanner } from '@/components/profile/ProfileReviewBanner';
 import { ProfileSectionList } from '@/components/profile/ProfileSectionList';
 import { useAuth } from '@/context/AuthContext';
+import { parseLinesToList } from '@/lib/journeyEditHelpers';
 import {
   computeProfileCompleteness,
   getItemsForHubSection,
@@ -45,6 +48,10 @@ function ProfileContent() {
   const [bioInput, setBioInput] = useState('');
   const [isSavingBio, setIsSavingBio] = useState(false);
 
+  // Inspect / Delete Confirmation state
+  const [inspectingItem, setInspectingItem] = useState<ProfileItem | null>(null);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState<ProfileItem | null>(null);
+
   // Add / Edit Item Modal state
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [modalSeedCount, setModalSeedCount] = useState(0);
@@ -56,6 +63,13 @@ function ProfileContent() {
     description: '',
     duration: '',
     tools_used: [],
+    organization: '',
+    role: '',
+    start_date: '',
+    end_date: '',
+    is_current: false,
+    highlights_text: '',
+    status: '',
   });
   const [isSavingItem, setIsSavingItem] = useState(false);
 
@@ -156,14 +170,23 @@ function ProfileContent() {
   }, [confirmedList, inferredList]);
 
   const openAddModal = (defaultCat: ProfileCategory = 'skill') => {
+    setInspectingItem(null);
     setEditingItem(null);
+    const isSkillDefault = ['skill', 'technology', 'language', 'knowledge'].includes(defaultCat);
     setModalInitialValues({
       name: '',
       category: defaultCat,
-      level: defaultCat === 'project' || defaultCat === 'experience' ? '' : 'intermediate',
+      level: isSkillDefault ? 'intermediate' : '',
       description: '',
       duration: '',
       tools_used: [],
+      organization: '',
+      role: '',
+      start_date: '',
+      end_date: '',
+      is_current: false,
+      highlights_text: '',
+      status: defaultCat === 'goal' ? 'active' : '',
     });
     setModalSeedCount((c) => c + 1);
     setModalError(null);
@@ -171,6 +194,7 @@ function ProfileContent() {
   };
 
   const openEditModal = (item: ProfileItem) => {
+    setInspectingItem(null);
     setEditingItem(item);
     setModalInitialValues({
       name: item.name,
@@ -179,6 +203,13 @@ function ProfileContent() {
       description: item.description || '',
       duration: item.duration || '',
       tools_used: item.tools_used || [],
+      organization: item.organization || '',
+      role: item.role || '',
+      start_date: item.start_date || '',
+      end_date: item.end_date || '',
+      is_current: Boolean(item.is_current),
+      highlights_text: (item.highlights || []).join('\n'),
+      status: item.status || '',
     });
     setModalSeedCount((c) => c + 1);
     setModalError(null);
@@ -206,17 +237,26 @@ function ProfileContent() {
     setIsSavingItem(true);
     setModalError(null);
     setErrorMsg(null);
-    const isDetailed = values.category === 'project' || values.category === 'experience';
+    const showsTools = ['project', 'experience', 'education'].includes(values.category);
+    const highlightsList = parseLinesToList(values.highlights_text);
 
     try {
       if (editingItem) {
+        // Send empty string for optional text fields when cleared so backend normalizes them to None.
         await profileService.updateItem(editingItem.id, {
           name: values.name.trim(),
           category: values.category,
-          level: values.level || null,
-          description: values.description.trim() || null,
-          duration: values.duration.trim() || null,
-          tools_used: isDetailed ? values.tools_used : [],
+          level: (values.level || '') as unknown as null,
+          description: values.description.trim(),
+          duration: values.duration.trim(),
+          tools_used: showsTools ? values.tools_used : [],
+          organization: values.organization.trim(),
+          role: values.role.trim(),
+          start_date: values.start_date.trim(),
+          end_date: values.end_date.trim(),
+          is_current: values.is_current,
+          highlights: highlightsList,
+          status: (values.status || '') as unknown as null,
         });
         setSuccessMsg(`Updated '${values.name.trim()}'.`);
       } else {
@@ -226,7 +266,14 @@ function ProfileContent() {
           level: values.level || null,
           description: values.description.trim() || null,
           duration: values.duration.trim() || null,
-          tools_used: isDetailed ? values.tools_used : [],
+          tools_used: showsTools ? values.tools_used : [],
+          organization: values.organization.trim() || null,
+          role: values.role.trim() || null,
+          start_date: values.start_date.trim() || null,
+          end_date: values.end_date.trim() || null,
+          is_current: values.is_current,
+          highlights: highlightsList,
+          status: values.status || null,
           is_confirmed: true,
         });
         setSuccessMsg(`Added '${values.name.trim()}' to your profile.`);
@@ -261,11 +308,13 @@ function ProfileContent() {
     }
   };
 
-  const handleDeleteItem = async (item: ProfileItem) => {
+  const executeDeleteItem = async (item: ProfileItem) => {
     setActionInProgressId(item.id);
     setErrorMsg(null);
     try {
       await profileService.deleteItem(item.id);
+      setPendingDeleteItem(null);
+      setInspectingItem(null);
       setSuccessMsg(`Removed '${item.name}'.`);
       await refreshProfile();
     } catch (err) {
@@ -335,7 +384,7 @@ function ProfileContent() {
             Knowledge Profile
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Your structured technical identity, experience, projects, and learning direction.
+            Your structured technical identity, experience, projects, education, and learning direction.
           </p>
         </div>
 
@@ -424,7 +473,7 @@ function ProfileContent() {
         isExpanded={isReviewExpanded}
         onToggleExpand={() => setIsReviewExpanded((prev) => !prev)}
         onEdit={openEditModal}
-        onDismiss={handleDeleteItem}
+        onDismiss={(item) => setPendingDeleteItem(item)}
         onConfirm={handleConfirmItem}
       />
 
@@ -464,23 +513,46 @@ function ProfileContent() {
                 onNavigateSection={setActiveSection}
                 onOpenAddModal={openAddModal}
                 onOpenEditModal={openEditModal}
+                onInspectItem={(item) => setInspectingItem(item)}
                 onReviewPending={handleJumpToPendingReview}
               />
             ) : (
               activeSectionDef && (
                 <ProfileSectionList
+                  key={activeSectionDef.id}
                   section={activeSectionDef}
                   items={sectionItems}
                   actionInProgressId={actionInProgressId}
                   onAddItem={openAddModal}
+                  onInspectItem={(item) => setInspectingItem(item)}
                   onEditItem={openEditModal}
-                  onDeleteItem={handleDeleteItem}
+                  onDeleteItem={(item) => setPendingDeleteItem(item)}
                 />
               )
             )}
           </div>
         </div>
       )}
+
+      {/* Inspect Detail Modal */}
+      <ProfileItemDetailModal
+        item={inspectingItem}
+        onClose={() => setInspectingItem(null)}
+        onEdit={openEditModal}
+        onRequestDelete={(item) => setPendingDeleteItem(item)}
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ProfileDeleteConfirmModal
+        item={pendingDeleteItem}
+        isDeleting={pendingDeleteItem !== null && actionInProgressId === pendingDeleteItem.id}
+        onCancel={() => setPendingDeleteItem(null)}
+        onConfirm={() => {
+          if (pendingDeleteItem) {
+            void executeDeleteItem(pendingDeleteItem);
+          }
+        }}
+      />
 
       {/* Add / Edit Item Modal */}
       <ProfileItemModal

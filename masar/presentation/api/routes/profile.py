@@ -54,14 +54,14 @@ def update_profile_bio(
     "/items",
     response_model=ProfileItemSchema,
     status_code=status.HTTP_201_CREATED,
-    summary="Add a new profile item (skill, tech, language, project, or goal)",
+    summary="Add a new profile item (skill, tech, language, experience, project, education, or goal)",
 )
 def add_profile_item(
     payload: ProfileItemCreateSchema,
     profile_service: Annotated[ProfileService, Depends(get_profile_service)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> ProfileItemSchema:
-    """Add a skill, technology, language, experience, project, knowledge, or goal item."""
+    """Add a structured profile entry to the user's Knowledge Profile."""
     item = profile_service.add_item(
         user_id=current_user.id or 1,
         name=payload.name,
@@ -70,6 +70,13 @@ def add_profile_item(
         description=payload.description,
         duration=payload.duration,
         tools_used=payload.tools_used,
+        organization=payload.organization,
+        role=payload.role,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        is_current=payload.is_current,
+        highlights=payload.highlights,
+        status=payload.status,
         is_confirmed=payload.is_confirmed,
         source_type="manual",
     )
@@ -88,7 +95,7 @@ def update_profile_item(
     current_user: Annotated[User, Depends(get_current_user)],
     item_id: int = Path(..., ge=1, description="ID of the profile item"),
 ) -> ProfileItemSchema:
-    """Modify name, level, category, structured details, or confirmation status of a profile item."""
+    """Modify structured fields, category, level, or confirmation status of a profile item."""
     item = profile_service.update_item(
         user_id=current_user.id or 1,
         item_id=item_id,
@@ -98,6 +105,13 @@ def update_profile_item(
         description=payload.description,
         duration=payload.duration,
         tools_used=payload.tools_used,
+        organization=payload.organization,
+        role=payload.role,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        is_current=payload.is_current,
+        highlights=payload.highlights,
+        status=payload.status,
         is_confirmed=payload.is_confirmed,
     )
     return ProfileItemSchema.model_validate(item)
