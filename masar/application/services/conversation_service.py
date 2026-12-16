@@ -165,6 +165,7 @@ DEFAULT_SYSTEM_PROMPT = (
     "```\n"
     "Available tools:\n"
     "- Journeys & Roadmaps:\n"
+    "  * generate_journey_from_document(document_id, title?, extra_instructions?) — BEST for detailed uploaded roadmap documents (preserves all extracted phases, modules, objectives, projects, deliverables, and schedules fast & completely)\n"
     "  * create_journey(title, description, goals?, expected_outcomes?, estimated_duration?, weekly_study_schedule?, target_skills?, sections?)\n"
     "  * update_journey(journey_id, title, description)\n"
     "  * delete_journey(journey_id) [destructive]\n"

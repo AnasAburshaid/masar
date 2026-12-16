@@ -17,7 +17,10 @@ from masar.application.services.conversation_service import (
     DEFAULT_SYSTEM_PROMPT,
     ConversationService,
 )
+from masar.application.services.document_service import DocumentService
+from masar.application.services.journey_generation_service import JourneyGenerationService
 from masar.application.services.journey_service import JourneyService
+from masar.application.services.journey_structure_service import JourneyStructureService
 from masar.application.services.learning_objective_service import LearningObjectiveService
 from masar.application.services.note_service import NoteService
 from masar.application.services.progress_service import ProgressService
@@ -111,6 +114,22 @@ def _build_full_conversation_stack() -> tuple[
     obj_svc = LearningObjectiveService(o_repo, t_repo, s_repo, j_repo)
     req_svc = ProjectRequirementService(r_repo, t_repo, s_repo, j_repo)
 
+    provider = _RecordingMockProvider()
+    ai_svc = AIService(provider=provider)
+    doc_svc = DocumentService(document_repository=d_repo, ai_service=ai_svc)
+    gen_svc = JourneyGenerationService(ai_service=ai_svc)
+    struct_svc = JourneyStructureService(
+        journey_service=j_svc,
+        section_service=s_svc,
+        topic_service=t_svc,
+        objective_service=obj_svc,
+        requirement_service=req_svc,
+        note_service=n_svc,
+        progress_service=prog_svc,
+        document_service=doc_svc,
+        journey_generation_service=gen_svc,
+    )
+
     bundle = ServicesBundle(
         journey_service=j_svc,
         section_service=s_svc,
@@ -119,14 +138,13 @@ def _build_full_conversation_stack() -> tuple[
         progress_service=prog_svc,
         learning_objective_service=obj_svc,
         project_requirement_service=req_svc,
+        journey_structure_service=struct_svc,
     )
     action_svc = ActionService(
         proposal_repository=InMemoryActionProposalRepository(),
         tool_registry=ToolRegistry(),
         services_bundle=bundle,
     )
-    provider = _RecordingMockProvider()
-    ai_svc = AIService(provider=provider)
     conv_svc = ConversationService(
         conversation_repository=c_repo,
         ai_service=ai_svc,
@@ -490,6 +508,109 @@ Duration: 12 weeks
         self.assertIsNotNone(pq)
         system_sent = provider.recorded_messages[-1][0][1]
         self.assertNotIn("Attached Document Analysis", system_sent)
+
+    def test_detailed_roadmap_chat_uses_generate_journey_from_document_and_preserves_all_items(self) -> None:
+        conv_svc, action_svc, d_repo, _, bundle, provider = _build_full_conversation_stack()
+        large_roadmap = """# Distributed Systems Track
+Estimated Duration: 8 weeks
+Weekly Study Schedule: 10 hours/week
+Technologies: Go, gRPC, PostgreSQL, Docker
+
+## Phase 1: Core Foundations (Weeks 1-4)
+### Module 1: Concurrency Patterns
+- [ ] Goroutines and channels
+### Module 2: Context Cancellation
+- [ ] Timeouts and deadlines
+### Module 3: Structured Logging
+- [ ] Context-aware trace fields
+### Module 4: Graceful Shutdown
+- [ ] OS signal handling
+### Project 1: Worker Pool Service
+Requirements:
+- Bounded worker queue
+Deliverables:
+- Benchmark suite
+
+## Phase 2: Data & Consensus (Weeks 5-8)
+### Module 5: Storage Indexes
+- [ ] B-Tree vs LSM tradeoffs
+### Module 6: Connection Pooling
+- [ ] Backpressure handling
+### Module 7: gRPC Contracts
+- [ ] Schema evolution rules
+### Module 8: Idempotency Keys
+- [ ] Retry-safe handlers
+"""
+        doc = d_repo.add(
+            Document(
+                user_id=5,
+                filename="distributed_track.md",
+                file_type="markdown",
+                file_size_bytes=len(large_roadmap.encode()),
+                extracted_text=large_roadmap,
+            )
+        )
+        conv = conv_svc.create_conversation(user_id=5, title="New Chat")
+
+        # 1. Chat AI sees compact prompt and emits generate_journey_from_document proposal
+        provider.enqueue_response(
+            "I reviewed your 8-week Distributed Systems Track.\n\n"
+            "```proposal\n"
+            f'{{"action_proposal": {{"title": "Distributed Systems Track", "actions": [{{"tool": "generate_journey_from_document", "description": "Generate full structured roadmap", "parameters": {{"document_id": {doc.id}, "title": "Distributed Systems Track"}}, "is_destructive": false}}]}}}}\n'
+            "```"
+        )
+        _, _, proposal, pq = conv_svc.send_message_detailed(
+            conversation_id=conv.id or 1,
+            user_id=5,
+            content="Generate the complete learning journey from my document.",
+            document_id=doc.id,
+        )
+        self.assertIsNone(pq)
+        self.assertIsNotNone(proposal)
+        assert proposal is not None
+        chat_system_prompt = provider.recorded_messages[-1][0][1]
+        self.assertIn("generate_journey_from_document", chat_system_prompt)
+        self.assertLess(len(chat_system_prompt), 16000)
+
+        # 2. Executing proposal uses compact enrichment mode and merges ALL 9 extracted items intact
+        enrichment_json = {
+            "title": "Distributed Systems Track",
+            "description": "8-week Go and PostgreSQL distributed systems path.",
+            "goals": ["Master Go concurrency and resilient APIs"],
+            "expected_outcomes": ["Ship a benchmarked worker pool service"],
+            "estimated_duration": "8 weeks",
+            "weekly_study_schedule": "10 hours/week",
+            "target_skills": ["Go", "gRPC", "PostgreSQL", "Docker"],
+            "phases": [
+                {
+                    "order": 1,
+                    "title": "Phase 1: Core Foundations",
+                    "duration": "Weeks 1-4",
+                    "why_it_matters": "Concurrency foundations prevent leaks under load.",
+                    "learning_objectives": ["Handle cancellation and timeouts safely"],
+                    "recommended_priorities": ["Prioritize graceful shutdown"],
+                },
+                {
+                    "order": 2,
+                    "title": "Phase 2: Data & Consensus",
+                    "duration": "Weeks 5-8",
+                    "why_it_matters": "Storage and protocol guarantees ensure reliability.",
+                    "learning_objectives": ["Design idempotent write paths"],
+                    "recommended_priorities": ["Validate index behavior under load"],
+                },
+            ],
+        }
+        provider.enqueue_response(json.dumps(enrichment_json))
+        exec_prop, results = action_svc.approve_and_execute_proposal(proposal.id or 1, user_id=5)
+        self.assertEqual(exec_prop.status, "executed")
+        self.assertEqual(len(results), 1)
+        assert results[0].data is not None
+        sections = bundle.section_service.list_sections(results[0].data["id"], user_id=5)
+        self.assertEqual(len(sections), 2)
+        p1_topics = bundle.topic_service.list_topics(sections[0].id or 1, user_id=5)
+        p2_topics = bundle.topic_service.list_topics(sections[1].id or 1, user_id=5)
+        self.assertEqual(len(p1_topics) + len(p2_topics), 9)
+        self.assertTrue(any(t.item_type == "project" for t in p1_topics))
 
 
 if __name__ == "__main__":

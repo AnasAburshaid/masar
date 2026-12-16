@@ -147,6 +147,7 @@ class TestOpenRouterProvider(unittest.TestCase):
         self.assertEqual(body["messages"][0]["content"], "Be concise")
         self.assertEqual(body["messages"][1]["role"], "user")
         self.assertEqual(body["messages"][1]["content"], "Explain asyncio")
+        self.assertEqual(body["reasoning"], {"enabled": False})
 
     def test_chat_success(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
@@ -385,6 +386,31 @@ class TestOpenRouterProvider(unittest.TestCase):
         provider = OpenRouterProvider(api_key="test-key", http_client=client)
         resp = provider.complete("Structured parts check")
         self.assertEqual(resp.content, "Part 1. Part 2.")
+
+    def test_keepalive_whitespace_stream_enforces_wall_clock_deadline(self) -> None:
+        import time
+
+        class _SlowKeepaliveStream(httpx.SyncByteStream):
+            def __iter__(self):
+                for _ in range(10):
+                    time.sleep(0.05)
+                    yield b"   \n"
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(status_code=200, stream=_SlowKeepaliveStream())
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            http_client=client,
+            timeout_seconds=0.12,
+            max_retries=0,
+        )
+        t0 = time.monotonic()
+        with self.assertRaises(AITimeoutError):
+            provider.complete("Slow drip hang test")
+        elapsed = time.monotonic() - t0
+        self.assertLess(elapsed, 1.0)
 
 
 if __name__ == "__main__":

@@ -31,6 +31,7 @@ class OpenRouterProvider(AIProvider):
         http_client: Optional[httpx.Client] = None,
         max_retries: int = 1,
         retry_delay_seconds: float = 0.4,
+        reasoning_enabled: bool = False,
     ) -> None:
         self._api_key = api_key.strip() if api_key else ""
         self._base_url = base_url.rstrip("/")
@@ -41,6 +42,7 @@ class OpenRouterProvider(AIProvider):
         self._client = http_client
         self._max_retries = max(0, max_retries)
         self._retry_delay_seconds = max(0.0, retry_delay_seconds)
+        self._reasoning_enabled = reasoning_enabled
 
     def _ensure_api_key(self) -> None:
         if not self._api_key:
@@ -130,6 +132,7 @@ class OpenRouterProvider(AIProvider):
             "model": selected_model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "temperature": selected_temp,
+            "reasoning": {"enabled": bool(self._reasoning_enabled)},
         }
         if selected_max_tokens is not None:
             payload["max_tokens"] = selected_max_tokens
@@ -149,13 +152,30 @@ class OpenRouterProvider(AIProvider):
 
         for attempt in range(attempts):
             client = self._get_client()
+            deadline = time.monotonic() + self._timeout_seconds
+            status_code = 500
+            raw_body = b""
             try:
-                response = client.post(endpoint, json=payload, headers=headers)
-            except httpx.TimeoutException as exc:
+                # Stream chunks under a strict monotonic wall-clock deadline so OpenRouter
+                # keepalive whitespace drips cannot bypass httpx per-packet read timeouts.
+                with client.stream("POST", endpoint, json=payload, headers=headers) as response:
+                    status_code = response.status_code
+                    chunks: list[bytes] = []
+                    for chunk in response.iter_bytes():
+                        if chunk:
+                            chunks.append(chunk)
+                        if time.monotonic() > deadline:
+                            raise AITimeoutError(
+                                f"AI request exceeded wall-clock deadline of {self._timeout_seconds}s"
+                            )
+                    raw_body = b"".join(chunks)
+            except (httpx.TimeoutException, AITimeoutError) as exc:
                 if attempt < self._max_retries:
                     if self._retry_delay_seconds > 0:
                         time.sleep(self._retry_delay_seconds)
                     continue
+                if isinstance(exc, AITimeoutError):
+                    raise
                 raise AITimeoutError(
                     f"AI request timed out after {self._timeout_seconds}s: {exc}"
                 ) from exc
@@ -169,27 +189,29 @@ class OpenRouterProvider(AIProvider):
                 if not external_client:
                     client.close()
 
+            response_text = raw_body.decode("utf-8", errors="replace")
+
             # Retry transient upstream gateway errors before surfacing
-            if response.status_code in (502, 503, 504) and attempt < self._max_retries:
+            if status_code in (502, 503, 504) and attempt < self._max_retries:
                 if self._retry_delay_seconds > 0:
                     time.sleep(self._retry_delay_seconds)
                 continue
 
-            if response.status_code in (401, 403):
+            if status_code in (401, 403):
                 raise AIAuthenticationError(
-                    f"AI authentication failed (HTTP {response.status_code}): {response.text}"
+                    f"AI authentication failed (HTTP {status_code}): {response_text}"
                 )
-            if response.status_code == 429:
+            if status_code == 429:
                 raise AIRateLimitError(
-                    f"AI rate limit or credit quota exceeded (HTTP 429): {response.text}"
+                    f"AI rate limit or credit quota exceeded (HTTP 429): {response_text}"
                 )
-            if response.status_code >= 400:
+            if status_code >= 400:
                 raise AIProviderError(
-                    f"AI provider returned error (HTTP {response.status_code}): {response.text}"
+                    f"AI provider returned error (HTTP {status_code}): {response_text}"
                 )
 
             try:
-                data = response.json()
+                data = json.loads(response_text)
                 embedded_err = self._extract_provider_error(data)
                 if embedded_err is not None:
                     err_code, err_msg = embedded_err

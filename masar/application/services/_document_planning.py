@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from typing import Iterable
@@ -285,13 +286,15 @@ def format_document_analysis_for_prompt(
     *,
     max_excerpt_chars: int = 14000,
 ) -> str:
-    """Render structured extraction, readiness verdict, and bounded source text for AI dialogue."""
+    """Render compact structured extraction, readiness verdict, and bounded source text for AI dialogue."""
     summary_excerpt = f"Summary: {document.summary}\n" if document.summary else ""
-    structured_json = analysis.extracted.model_dump_json(indent=2)
     raw_text = document.extracted_text or ""
-    content_excerpt = raw_text[:max_excerpt_chars]
-    if len(raw_text) > max_excerpt_chars:
-        content_excerpt += "\n\n[Source text truncated at context limit...]"
+    total_items = sum(len(p.topics) + len(p.projects) for p in analysis.extracted.phases)
+    is_detailed_roadmap = (
+        document.id is not None
+        and analysis.status == READINESS_READY
+        and (total_items > 6 or len(raw_text) > 4500)
+    )
 
     covered_block = (
         "\n".join(f"  - {item}" for item in analysis.already_covered)
@@ -304,19 +307,69 @@ def format_document_analysis_for_prompt(
         else "  - None. Essential roadmap structure and context are already provided."
     )
 
-    if analysis.status == READINESS_READY:
+    if is_detailed_roadmap:
+        compact_overview = {
+            "document_id": document.id,
+            "title": analysis.extracted.title,
+            "description": analysis.extracted.description,
+            "goals": analysis.extracted.goals[:8],
+            "expected_outcomes": analysis.extracted.expected_outcomes[:6],
+            "estimated_duration": analysis.extracted.estimated_duration,
+            "weekly_study_schedule": analysis.extracted.weekly_study_schedule,
+            "technologies": analysis.extracted.technologies[:18],
+            "milestones": analysis.extracted.milestones[:8],
+            "phases": [
+                {
+                    "order": p.order or idx,
+                    "title": p.title,
+                    "duration": p.duration,
+                    "topics": [t.title for t in p.topics],
+                    "projects": [pr.title for pr in p.projects],
+                }
+                for idx, p in enumerate(analysis.extracted.phases, start=1)
+            ],
+        }
+        structured_block = json.dumps(compact_overview, separators=(",", ":"), ensure_ascii=False)
+        excerpt_limit = min(1200, max_excerpt_chars)
+        content_excerpt = raw_text[:excerpt_limit]
+        directive = (
+            "PLANNING READINESS VERDICT: READY TO GENERATE IMMEDIATELY.\n"
+            "INSTRUCTIONS FOR AI:\n"
+            "- The attached detailed roadmap ALREADY contains sufficient structured information to build the learning journey.\n"
+            "- Do NOT ask clarification questions and do NOT output ```planning_questions.\n"
+            "- Do NOT hand-type all phases and topics into a huge `create_journey` JSON payload (that is slow and risks truncation).\n"
+            f"- Briefly summarize the roadmap phases you inspected, and IMMEDIATELY output ONE compact ```proposal block calling "
+            f"`generate_journey_from_document` with `{{\"document_id\": {document.id}, \"title\": \"{analysis.extracted.title}\", \"extra_instructions\": \"<any user tailoring instructions from chat>\"}}` "
+            "so Masar's structured pipeline preserves ALL extracted phases, modules, objectives, practical projects, deliverables, and schedules cleanly."
+        )
+    elif analysis.status == READINESS_READY:
+        structured_block = json.dumps(
+            analysis.extracted.model_dump(exclude_defaults=True),
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        excerpt_limit = min(2500 if analysis.extracted.phases else max_excerpt_chars, max_excerpt_chars)
+        content_excerpt = raw_text[:excerpt_limit]
         directive = (
             "PLANNING READINESS VERDICT: READY TO GENERATE IMMEDIATELY.\n"
             "INSTRUCTIONS FOR AI:\n"
             "- The attached document ALREADY contains sufficient structured information to build the learning journey.\n"
             "- Do NOT ask clarification questions and do NOT output ```planning_questions.\n"
-            "- Summarize key insights briefly and IMMEDIATELY output a ```proposal block containing `create_journey`.\n"
+            "- Summarize key insights briefly and IMMEDIATELY output a ```proposal block containing `create_journey` "
+            "(or `generate_journey_from_document` when document_id is available).\n"
             "- Preserve ALL extracted goals, expected_outcomes, estimated_duration, weekly_study_schedule, target_skills, "
             "phases (including duration, why_it_matters, learning_objectives, recommended_priorities), modules/topics "
             "(item_type, description, objectives, note), and practical projects (item_type='project', description, "
             "project_details, requirements, deliverables, technologies)."
         )
     elif analysis.status == READINESS_AMBIGUOUS:
+        structured_block = json.dumps(
+            analysis.extracted.model_dump(exclude_defaults=True),
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        excerpt_limit = min(4000, max_excerpt_chars)
+        content_excerpt = raw_text[:excerpt_limit]
         directive = (
             "PLANNING READINESS VERDICT: AMBIGUOUS — CLARIFY ONLY THE AMBIGUITIES.\n"
             "INSTRUCTIONS FOR AI:\n"
@@ -325,6 +378,13 @@ def format_document_analysis_for_prompt(
             "(either concise clarifying questions or a focused ```planning_questions block containing ONLY the needed questions)."
         )
     else:
+        structured_block = json.dumps(
+            analysis.extracted.model_dump(exclude_defaults=True),
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        excerpt_limit = min(4500, max_excerpt_chars)
+        content_excerpt = raw_text[:excerpt_limit]
         directive = (
             "PLANNING READINESS VERDICT: MISSING ESSENTIAL INFORMATION.\n"
             "INSTRUCTIONS FOR AI:\n"
@@ -333,13 +393,16 @@ def format_document_analysis_for_prompt(
             "or a focused ```planning_questions block covering ONLY those missing items)."
         )
 
+    if len(raw_text) > len(content_excerpt):
+        content_excerpt += "\n\n[Remaining source text covered in structured extraction above...]"
+
     return (
-        f"### Attached Document Analysis ('{document.filename}', Type: {document.file_type}, Pages: {analysis.extracted.page_count}):\n"
+        f"### Attached Document Analysis ('{document.filename}', Document #{document.id}, Type: {document.file_type}, Pages: {analysis.extracted.page_count}):\n"
         f"{summary_excerpt}"
         f"ALREADY COVERED IN DOCUMENT / USER CONTEXT:\n{covered_block}\n\n"
         f"GENUINELY MISSING OR AMBIGUOUS ITEMS:\n{gaps_block}\n\n"
         f"{directive}\n\n"
-        f"STRUCTURED DOCUMENT EXTRACTION (JSON):\n{structured_json}\n\n"
-        f"FULL NORMALIZED DOCUMENT EXCERPT:\n{content_excerpt}\n"
+        f"STRUCTURED DOCUMENT EXTRACTION (JSON):\n{structured_block}\n\n"
+        f"NORMALIZED DOCUMENT EXCERPT:\n{content_excerpt}\n"
         f"### End Attached Document Analysis"
     )

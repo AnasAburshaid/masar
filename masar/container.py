@@ -309,6 +309,7 @@ def build_ai_service(
             timeout_seconds=resolved_timeout,
             default_temperature=active_settings.ai_temperature,
             default_max_tokens=active_settings.ai_max_tokens,
+            reasoning_enabled=active_settings.ai_reasoning_enabled,
         )
     elif resolved_provider == "mock":
         ai_provider = MockAIProvider(default_model=resolved_model)

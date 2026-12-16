@@ -381,9 +381,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         build_container,
         build_conversation_service,
         build_document_service,
+        build_journey_structure_service,
+        build_learning_objective_service,
         build_notification_repository,
         build_notification_service,
         build_profile_service,
+        build_project_requirement_service,
         build_recommendation_service,
         build_revision_generation_service,
         build_revision_repository,
@@ -417,6 +420,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.profile_service = profile_service
 
+    learning_objective_service = build_learning_objective_service(
+        settings=active_settings, services_tuple=services_tuple
+    )
+    project_requirement_service = build_project_requirement_service(
+        settings=active_settings, services_tuple=services_tuple
+    )
+    journey_structure_service = build_journey_structure_service(
+        settings=active_settings,
+        services_tuple=services_tuple,
+        document_service=document_service,
+        ai_service=ai_service,
+    )
+    app.state.journey_structure_service = journey_structure_service
+
     bundle = ServicesBundle(
         journey_service=services_tuple[0],
         section_service=services_tuple[1],
@@ -424,6 +441,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         note_service=services_tuple[3],
         progress_service=services_tuple[4],
         profile_service=profile_service,
+        learning_objective_service=learning_objective_service,
+        project_requirement_service=project_requirement_service,
+        journey_structure_service=journey_structure_service,
     )
     action_service = build_action_service(
         settings=active_settings, services_bundle=bundle
