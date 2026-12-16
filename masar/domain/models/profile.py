@@ -25,6 +25,16 @@ VALID_CATEGORIES = {
 VALID_LEVELS = {"beginner", "intermediate", "advanced", "expert"}
 VALID_STATUSES = {"active", "in_progress", "completed", "paused"}
 VALID_SOURCES = {"document", "conversation", "manual"}
+VALID_ACTIVITY_EVENTS = {
+    "bio_updated",
+    "item_added",
+    "item_confirmed",
+    "item_updated",
+    "item_removed",
+    "document_uploaded",
+    "document_extracted",
+    "document_extraction_failed",
+}
 
 
 @dataclass
@@ -270,3 +280,48 @@ class LearningProfile:
         target = category.lower().strip()
         pool = self.confirmed_items if confirmed_only else self.items
         return [i for i in pool if i.category == target]
+
+
+@dataclass
+class ProfileActivity:
+    """User-facing history entry tracking significant Knowledge Profile and Document milestones."""
+
+    user_id: int
+    event_type: str
+    description: str
+    category: Optional[str] = None
+    item_id: Optional[int] = None
+    document_id: Optional[int] = None
+    id: Optional[int] = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+    MAX_DESCRIPTION_LENGTH: int = 500
+
+    def __post_init__(self) -> None:
+        self.validate()
+
+    def validate(self) -> None:
+        """Validate profile activity invariants."""
+        if self.id is not None and self.id <= 0:
+            raise InvalidIdError("Profile activity ID must be a positive integer.")
+        if self.user_id <= 0:
+            raise InvalidIdError("User ID must be a positive integer.")
+
+        clean_event = self.event_type.strip().lower()
+        if clean_event not in VALID_ACTIVITY_EVENTS:
+            raise ValidationError(
+                f"Invalid profile activity event '{self.event_type}'."
+            )
+        self.event_type = clean_event
+
+        if not self.description or not self.description.strip():
+            raise EmptyFieldError("Profile activity description cannot be empty.")
+        self.description = self.description.strip()[: self.MAX_DESCRIPTION_LENGTH]
+
+        if self.category is not None:
+            clean_cat = self.category.strip().lower()
+            self.category = clean_cat if clean_cat in VALID_CATEGORIES else None
+        if self.item_id is not None and self.item_id <= 0:
+            raise InvalidIdError("Item ID must be a positive integer.")
+        if self.document_id is not None and self.document_id <= 0:
+            raise InvalidIdError("Document ID must be a positive integer.")

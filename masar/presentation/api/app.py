@@ -418,6 +418,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ai_service=ai_service,
         document_repository=document_service._repo,
     )
+    document_service._profile_repo = profile_service._repo
     app.state.profile_service = profile_service
 
     learning_objective_service = build_learning_objective_service(

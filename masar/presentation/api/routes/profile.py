@@ -4,13 +4,19 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Response, status
 
 from masar.application.schemas.profile import (
+    CompletenessSectionSchema,
     LearningProfileResponseSchema,
+    ProfileActivitySchema,
     ProfileBioUpdateSchema,
+    ProfileCompletenessReportSchema,
     ProfileExtractionConflictSchema,
     ProfileExtractionResponseSchema,
+    ProfileIntelligenceResponseSchema,
     ProfileItemCreateSchema,
     ProfileItemSchema,
     ProfileItemUpdateSchema,
+    ProfileMaintenanceSuggestionSchema,
+    ProfileTimelineSummarySchema,
 )
 from masar.application.services.profile_service import ProfileService
 from masar.domain.models import User
@@ -181,4 +187,58 @@ def extract_profile_from_document(
         ],
         source_type="document",
         source_id=document_id,
+    )
+
+
+@router.get(
+    "/intelligence",
+    response_model=ProfileIntelligenceResponseSchema,
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve profile completeness, quality suggestions, timeline stats, and activity history",
+)
+def get_profile_intelligence(
+    profile_service: Annotated[ProfileService, Depends(get_profile_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> ProfileIntelligenceResponseSchema:
+    """Analyze the user's Knowledge Profile completeness, potential duplicates/conflicts, and recent history."""
+    report = profile_service.get_intelligence(user_id=current_user.id or 1)
+    return ProfileIntelligenceResponseSchema(
+        completeness=ProfileCompletenessReportSchema(
+            score=report.completeness.score,
+            strong_sections=report.completeness.strong_sections,
+            partial_sections=report.completeness.partial_sections,
+            missing_sections=report.completeness.missing_sections,
+            total_sections=report.completeness.total_sections,
+            sections=[
+                CompletenessSectionSchema(
+                    id=s.id,
+                    label=s.label,
+                    status=s.status,
+                    summary=s.summary,
+                    detail=s.detail,
+                    action_label=s.action_label,
+                    action_section=s.action_section,
+                )
+                for s in report.completeness.sections
+            ],
+        ),
+        suggestions=[
+            ProfileMaintenanceSuggestionSchema(
+                id=m.id,
+                kind=m.kind,
+                severity=m.severity,
+                title=m.title,
+                description=m.description,
+                item_ids=m.item_ids,
+                recommended_action=m.recommended_action,
+            )
+            for m in report.suggestions
+        ],
+        timeline=ProfileTimelineSummarySchema(
+            current_count=report.timeline.current_count,
+            historical_count=report.timeline.historical_count,
+            confirmed_count=report.timeline.confirmed_count,
+            pending_count=report.timeline.pending_count,
+        ),
+        activities=[ProfileActivitySchema.model_validate(a) for a in report.activities],
     )

@@ -2,14 +2,18 @@
 
 import json
 from typing import Optional
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from masar.application.interfaces.repositories.profile_repository import (
     ProfileRepository,
 )
-from masar.domain.models.profile import LearningProfile, ProfileItem
-from masar.infrastructure.database.models import ProfileItemModel, UserModel
+from masar.domain.models.profile import LearningProfile, ProfileActivity, ProfileItem
+from masar.infrastructure.database.models import (
+    ProfileActivityModel,
+    ProfileItemModel,
+    UserModel,
+)
 
 
 class SqlProfileRepository(ProfileRepository):
@@ -139,3 +143,41 @@ class SqlProfileRepository(ProfileRepository):
         if user is not None:
             user.bio = bio
             self._session.commit()
+
+    @staticmethod
+    def _activity_to_entity(model: ProfileActivityModel) -> ProfileActivity:
+        return ProfileActivity(
+            id=model.id,
+            user_id=model.user_id,
+            event_type=model.event_type,
+            description=model.description,
+            category=model.category,
+            item_id=model.item_id,
+            document_id=model.document_id,
+            created_at=model.created_at,
+        )
+
+    def record_activity(self, activity: ProfileActivity) -> ProfileActivity:
+        model = ProfileActivityModel(
+            user_id=activity.user_id,
+            event_type=activity.event_type,
+            description=activity.description,
+            category=activity.category,
+            item_id=activity.item_id,
+            document_id=activity.document_id,
+            created_at=activity.created_at,
+        )
+        self._session.add(model)
+        self._session.commit()
+        self._session.refresh(model)
+        return self._activity_to_entity(model)
+
+    def list_activities(self, user_id: int, limit: int = 50) -> list[ProfileActivity]:
+        stmt = (
+            select(ProfileActivityModel)
+            .where(ProfileActivityModel.user_id == user_id)
+            .order_by(desc(ProfileActivityModel.created_at), desc(ProfileActivityModel.id))
+            .limit(max(1, limit))
+        )
+        models = self._session.scalars(stmt).all()
+        return [self._activity_to_entity(m) for m in models]

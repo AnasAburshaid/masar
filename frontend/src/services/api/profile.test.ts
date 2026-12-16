@@ -142,6 +142,30 @@ test('profileService retrieves profile, updates bio, adds, updates, confirms, an
       );
     }
 
+    if (capturedMethod === 'GET' && capturedUrl.endsWith('/profile/intelligence')) {
+      return new Response(
+        JSON.stringify({
+          completeness: {
+            score: 50,
+            strong_sections: 3,
+            partial_sections: 0,
+            missing_sections: 3,
+            total_sections: 6,
+            sections: [],
+          },
+          suggestions: [],
+          timeline: {
+            current_count: 1,
+            historical_count: 0,
+            confirmed_count: 1,
+            pending_count: 1,
+          },
+          activities: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
     return new Response(JSON.stringify({ detail: 'Not found' }), {
       status: 404,
       headers: { 'Content-Type': 'application/json' },
@@ -190,4 +214,9 @@ test('profileService retrieves profile, updates bio, adds, updates, confirms, an
   const extracted = await profileService.extractFromDocument(5);
   assert.equal(extracted.extracted_items.length, 1);
   assert.equal(extracted.source_id, 5);
+
+  // 8. Fetch intelligence
+  const intel = await profileService.getIntelligence();
+  assert.equal(intel.completeness.score, 50);
+  assert.equal(intel.timeline.confirmed_count, 1);
 });

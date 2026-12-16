@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { ProfileActivityPanel } from '@/components/profile/ProfileActivityPanel';
 import { ProfileDeleteConfirmModal } from '@/components/profile/ProfileDeleteConfirmModal';
 import { ProfileDocumentDeleteModal } from '@/components/profile/ProfileDocumentDeleteModal';
 import { ProfileDocumentDetailModal } from '@/components/profile/ProfileDocumentDetailModal';
@@ -34,12 +35,14 @@ import type {
   LearningProfile,
   ProfileCategory,
   ProfileExtractionConflict,
+  ProfileIntelligenceResponse,
   ProfileItem,
 } from '@/types/profile';
 
 function ProfileContent() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<LearningProfile | null>(null);
+  const [intelligence, setIntelligence] = useState<ProfileIntelligenceResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -118,9 +121,15 @@ function ProfileContent() {
 
   const refreshProfile = useCallback(async () => {
     try {
-      const data = await profileService.getProfile();
+      const [data, intel] = await Promise.all([
+        profileService.getProfile(),
+        profileService.getIntelligence().catch(() => null),
+      ]);
       setProfile(data);
       setBioInput(data.bio || '');
+      if (intel) {
+        setIntelligence(intel);
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMsg(err.detail || err.message);
@@ -138,7 +147,8 @@ function ProfileContent() {
     Promise.allSettled([
       profileService.getProfile(),
       documentService.listDocuments(),
-    ]).then(([profileResult, docsResult]) => {
+      profileService.getIntelligence(),
+    ]).then(([profileResult, docsResult, intelResult]) => {
       if (!isMounted) return;
       if (profileResult.status === 'fulfilled') {
         setProfile(profileResult.value);
@@ -159,6 +169,10 @@ function ProfileContent() {
         if (docsResult.value.length > 0) {
           setSelectedDocId(docsResult.value[0].id);
         }
+      }
+
+      if (intelResult.status === 'fulfilled') {
+        setIntelligence(intelResult.value);
       }
 
       setIsLoading(false);
@@ -182,8 +196,14 @@ function ProfileContent() {
   }, [documents]);
 
   const visibleSections = useMemo(
-    () => getVisibleHubSections(confirmedList, activeSection, documents.length),
-    [confirmedList, activeSection, documents.length]
+    () =>
+      getVisibleHubSections(
+        confirmedList,
+        activeSection,
+        documents.length,
+        intelligence?.suggestions.length ?? 0
+      ),
+    [confirmedList, activeSection, documents.length, intelligence]
   );
 
   const activeSectionDef = useMemo(
@@ -269,6 +289,8 @@ function ProfileContent() {
       setProfile(updated);
       setIsEditingBio(false);
       setSuccessMsg('Professional summary updated.');
+      const intel = await profileService.getIntelligence().catch(() => null);
+      if (intel) setIntelligence(intel);
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.detail || err.message : 'Failed to update bio.');
     } finally {
@@ -433,7 +455,7 @@ function ProfileContent() {
       if (autoExtract) {
         await runExtractionForDocument(uploaded.id, uploaded.filename);
       } else {
-        await refreshDocuments();
+        await Promise.all([refreshDocuments(), refreshProfile()]);
       }
     } catch (err) {
       setErrorMsg(
@@ -661,7 +683,7 @@ function ProfileContent() {
             sections={visibleSections}
             activeSection={activeSection}
             onSelectSection={setActiveSection}
-            completenessScore={completeness.score}
+            completenessScore={intelligence?.completeness.score ?? completeness.score}
             inferredCount={inferredList.length}
             onReviewPending={() => handleJumpToPendingReview()}
           />
@@ -683,6 +705,7 @@ function ProfileContent() {
                 onSaveBio={handleSaveBio}
                 confirmedItems={confirmedList}
                 completeness={completeness}
+                intelligence={intelligence}
                 onNavigateSection={setActiveSection}
                 onOpenAddModal={openAddModal}
                 onOpenEditModal={openEditModal}
@@ -702,6 +725,16 @@ function ProfileContent() {
                 onInspectDocument={(doc) => setInspectingDocument(doc)}
                 onRequestDeleteDocument={(doc) => setPendingDeleteDocument(doc)}
                 onJumpToReview={(docId) => handleJumpToPendingReview(docId)}
+              />
+            ) : activeSection === 'activity' ? (
+              <ProfileActivityPanel
+                activities={intelligence?.activities || []}
+                suggestions={intelligence?.suggestions || []}
+                timeline={intelligence?.timeline}
+                allItems={[...confirmedList, ...inferredList]}
+                onInspectItem={(item) => setInspectingItem(item)}
+                onEditItem={openEditModal}
+                onJumpToPendingReview={() => handleJumpToPendingReview()}
               />
             ) : (
               activeSectionDef && (

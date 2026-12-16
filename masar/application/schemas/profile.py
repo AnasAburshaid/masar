@@ -159,3 +159,71 @@ class ProfileExtractionResponseSchema(BaseModel):
     potential_conflicts: list[ProfileExtractionConflictSchema] = Field(default_factory=list)
     source_type: str
     source_id: int
+
+
+class CompletenessSectionSchema(BaseModel):
+    """Status and guidance for one meaningful section of the Knowledge Profile."""
+
+    id: str
+    label: str
+    status: str
+    summary: str
+    detail: str
+    action_label: Optional[str] = None
+    action_section: Optional[str] = None
+
+
+class ProfileCompletenessReportSchema(BaseModel):
+    """Transparent section-based completeness calculation."""
+
+    score: int
+    strong_sections: int
+    partial_sections: int
+    missing_sections: int
+    total_sections: int
+    sections: list[CompletenessSectionSchema] = Field(default_factory=list)
+
+
+class ProfileMaintenanceSuggestionSchema(BaseModel):
+    """Reviewable quality, duplicate, freshness, or cross-source conflict alert."""
+
+    id: str
+    kind: str
+    severity: str
+    title: str
+    description: str
+    item_ids: list[int] = Field(default_factory=list)
+    recommended_action: str = ""
+
+
+class ProfileTimelineSummarySchema(BaseModel):
+    """Counts distinguishing current/active items vs historical/completed entries."""
+
+    current_count: int
+    historical_count: int
+    confirmed_count: int
+    pending_count: int
+
+
+class ProfileActivitySchema(BaseModel):
+    """User-facing historical profile activity event."""
+
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+    id: Optional[int] = None
+    user_id: int
+    event_type: str
+    description: str
+    category: Optional[str] = None
+    item_id: Optional[int] = None
+    document_id: Optional[int] = None
+    created_at: datetime
+
+
+class ProfileIntelligenceResponseSchema(BaseModel):
+    """Complete Profile Intelligence response combining completeness, maintenance, timeline, and activity."""
+
+    completeness: ProfileCompletenessReportSchema
+    suggestions: list[ProfileMaintenanceSuggestionSchema] = Field(default_factory=list)
+    timeline: ProfileTimelineSummarySchema
+    activities: list[ProfileActivitySchema] = Field(default_factory=list)

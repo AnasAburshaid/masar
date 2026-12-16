@@ -33,7 +33,7 @@ test('getVisibleHubSections hides empty categories unless explicitly active', ()
 
   const sections = getVisibleHubSections(items, 'overview', 2);
   const ids = sections.map((s) => s.id);
-  assert.deepEqual(ids, ['overview', 'skills', 'projects', 'languages', 'documents']);
+  assert.deepEqual(ids, ['overview', 'skills', 'projects', 'languages', 'documents', 'activity']);
 
   const skillsSection = sections.find((s) => s.id === 'skills');
   assert.equal(skillsSection?.count, 1);
@@ -160,6 +160,17 @@ test('filterAndSortProfileItems searches organization/tools/highlights, filters,
   );
   assert.equal(formatDateRangeLabel(items[2]), '2025-01 - 2025-03');
 
-  const sections = getVisibleHubSections(items, 'overview');
+  const sections = getVisibleHubSections(items, 'overview', 1, 3);
   assert.ok(sections.some((s) => s.id === 'education' && s.count === 1));
+  assert.ok(sections.some((s) => s.id === 'activity' && s.count === 3));
+  assert.deepEqual(
+    filterAndSortProfileItems(items, { timeline: 'historical', sortBy: 'name_asc' }).map(
+      (i) => i.name
+    ),
+    ['Alpha Cert', 'Backend Intern']
+  );
+  assert.deepEqual(
+    filterAndSortProfileItems(items, { timeline: 'current' }).map((i) => i.name),
+    ['Platform Engineer']
+  );
 });

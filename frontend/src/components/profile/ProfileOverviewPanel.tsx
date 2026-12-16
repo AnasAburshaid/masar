@@ -1,7 +1,11 @@
 'use client';
 
 import React from 'react';
-import type { ProfileCategory, ProfileItem } from '@/types/profile';
+import type {
+  ProfileCategory,
+  ProfileIntelligenceResponse,
+  ProfileItem,
+} from '@/types/profile';
 import {
   formatCategoryLabel,
   formatDateRangeLabel,
@@ -28,6 +32,7 @@ interface ProfileOverviewPanelProps {
   onSaveBio: (e: React.FormEvent) => void;
   confirmedItems: ProfileItem[];
   completeness: ProfileCompletenessSummary;
+  intelligence?: ProfileIntelligenceResponse | null;
   onNavigateSection: (sectionId: ProfileHubSectionId) => void;
   onOpenAddModal: (category: ProfileCategory) => void;
   onOpenEditModal: (item: ProfileItem) => void;
@@ -47,6 +52,7 @@ export function ProfileOverviewPanel({
   onSaveBio,
   confirmedItems,
   completeness,
+  intelligence = null,
   onNavigateSection,
   onOpenAddModal,
   onOpenEditModal,
@@ -158,22 +164,106 @@ export function ProfileOverviewPanel({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[var(--text-main)]">
-              Profile Completeness
-            </h3>
-            <span className="text-xs font-semibold tabular-nums text-teal-700 dark:text-teal-300">
-              {completeness.completedChecks}/{completeness.totalChecks} core areas ({completeness.score}%)
+            <div>
+              <h3 className="text-sm font-semibold text-[var(--text-main)]">
+                Profile Completeness
+              </h3>
+              {intelligence?.timeline && (
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  {intelligence.timeline.current_count} current /{' '}
+                  {intelligence.timeline.historical_count} historical confirmed entries
+                </p>
+              )}
+            </div>
+            <span className="text-xs font-semibold tabular-nums text-teal-700 dark:text-teal-300 shrink-0">
+              {intelligence
+                ? `${intelligence.completeness.strong_sections}/${intelligence.completeness.total_sections} sections strong (${intelligence.completeness.score}%)`
+                : `${completeness.completedChecks}/${completeness.totalChecks} core areas (${completeness.score}%)`}
             </span>
           </div>
 
           <div className="h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
             <div
               className="h-full rounded-full bg-teal-600 dark:bg-teal-400 transition-all duration-300"
-              style={{ width: `${completeness.score}%` }}
+              style={{
+                width: `${intelligence ? intelligence.completeness.score : completeness.score}%`,
+              }}
             />
           </div>
 
-          {completeness.attentionItems.length > 0 ? (
+          {intelligence ? (
+            <div className="space-y-3">
+              <ul className="space-y-2">
+                {intelligence.completeness.sections.map((sec) => {
+                  const statusTone =
+                    sec.status === 'complete'
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                      : sec.status === 'partial'
+                        ? 'bg-amber-500/12 text-amber-800 dark:text-amber-300'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]';
+                  const statusText =
+                    sec.status === 'complete'
+                      ? 'Strong'
+                      : sec.status === 'partial'
+                        ? 'Needs detail'
+                        : 'Missing';
+
+                  return (
+                    <li
+                      key={sec.id}
+                      className="flex items-center justify-between gap-3 py-1.5 border-b last:border-b-0 border-[var(--border-subtle)]"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-medium text-[var(--text-main)]">
+                            {sec.label}
+                          </span>
+                          <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${statusTone}`}>
+                            {statusText}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[var(--text-muted)] truncate">
+                          {sec.summary}
+                        </p>
+                      </div>
+
+                      {sec.action_label && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (sec.id === 'summary') {
+                              onStartEditBio();
+                            } else if (sec.action_section) {
+                              onNavigateSection(sec.action_section as ProfileHubSectionId);
+                            }
+                          }}
+                          className="shrink-0 text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+                        >
+                          {sec.action_label}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {intelligence.suggestions.length > 0 && (
+                <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[var(--text-muted)]">
+                    {intelligence.suggestions.length} reviewable{' '}
+                    {intelligence.suggestions.length === 1 ? 'suggestion' : 'suggestions'} detected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateSection('activity')}
+                    className="font-semibold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+                  >
+                    Inspect quality checks
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : completeness.attentionItems.length > 0 ? (
             <ul className="space-y-2.5 pt-1">
               {completeness.attentionItems.map((item) => (
                 <li
@@ -582,13 +672,40 @@ export function ProfileOverviewPanel({
             languageItems.length === 0 && knowledgeItems.length === 0 ? 'lg:col-span-2' : ''
           }`}
         >
-          <h3 className="text-sm font-semibold text-[var(--text-main)]">
-            Recently Added or Updated
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[var(--text-main)]">
+              Recent Profile Activity
+            </h3>
+            <button
+              type="button"
+              onClick={() => onNavigateSection('activity')}
+              className="text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+            >
+              View full history
+            </button>
+          </div>
 
-          {recentActivity.length === 0 ? (
+          {intelligence && intelligence.activities.length > 0 ? (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {intelligence.activities.slice(0, 5).map((act, idx) => (
+                <li
+                  key={act.id ? `ov-act-${act.id}` : `ov-synth-${act.event_type}-${idx}`}
+                  className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-main)] truncate">
+                      {act.description}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                      {formatRelativeDateLabel(act.created_at)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : recentActivity.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)]">
-              Recent additions and edits to your profile will appear here.
+              Recent additions, extractions, and edits to your profile will appear here.
             </p>
           ) : (
             <ul className="divide-y divide-[var(--border-subtle)]">

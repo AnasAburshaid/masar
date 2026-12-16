@@ -15,7 +15,8 @@ export type ProfileHubSectionId =
   | 'languages'
   | 'goals'
   | 'knowledge'
-  | 'documents';
+  | 'documents'
+  | 'activity';
 
 export interface ProfileHubSectionDef {
   id: ProfileHubSectionId;
@@ -99,6 +100,14 @@ export const HUB_SECTIONS: ProfileHubSectionDef[] = [
     categories: [],
     defaultAddCategory: 'skill',
   },
+  {
+    id: 'activity',
+    label: 'Activity & Insights',
+    shortLabel: 'Activity',
+    description: 'Profile maintenance alerts, timeline balance, and important profile history.',
+    categories: [],
+    defaultAddCategory: 'skill',
+  },
 ];
 
 export const SECTION_BY_CATEGORY: Record<ProfileCategory, ProfileHubSectionId> = {
@@ -155,7 +164,8 @@ export interface VisibleHubSection extends ProfileHubSectionDef {
 export function getVisibleHubSections(
   confirmedItems: ProfileItem[],
   activeSectionId: ProfileHubSectionId = 'overview',
-  documentCount = 0
+  documentCount = 0,
+  activityBadgeCount = 0
 ): VisibleHubSection[] {
   const result: VisibleHubSection[] = [];
 
@@ -166,6 +176,10 @@ export function getVisibleHubSections(
     }
     if (def.id === 'documents') {
       result.push({ ...def, count: documentCount });
+      continue;
+    }
+    if (def.id === 'activity') {
+      result.push({ ...def, count: activityBadgeCount });
       continue;
     }
     const count = getItemsForHubSection(confirmedItems, def.id).length;
@@ -354,13 +368,32 @@ export function formatDateRangeLabel(item: ProfileItem): string {
 }
 
 export type ProfileSortMode = 'recent' | 'name_asc' | 'proficiency' | 'current_first';
+export type ProfileTimelineFilter = 'all' | 'current' | 'historical';
 
 export interface ProfileFilterOptions {
   query?: string;
   level?: SkillLevel | 'all';
   categoryFilter?: ProfileCategory | 'all';
   currentOnly?: boolean;
+  timeline?: ProfileTimelineFilter;
   sortBy?: ProfileSortMode;
+}
+
+export function isProfileItemCurrent(item: ProfileItem): boolean {
+  if (item.status === 'completed' || item.status === 'paused') return false;
+  if (item.is_current || item.status === 'active' || item.status === 'in_progress') {
+    return true;
+  }
+  if (
+    ['skill', 'technology', 'language', 'knowledge'].includes(item.category) &&
+    !item.end_date
+  ) {
+    return true;
+  }
+  if (item.category === 'goal' && !item.status) {
+    return true;
+  }
+  return false;
 }
 
 export function filterAndSortProfileItems(
@@ -373,18 +406,20 @@ export function filterAndSortProfileItems(
     options.categoryFilter && options.categoryFilter !== 'all'
       ? options.categoryFilter
       : null;
-  const currentOnly = Boolean(options.currentOnly);
+  const timelineFilter: ProfileTimelineFilter = options.timeline
+    ? options.timeline
+    : options.currentOnly
+      ? 'current'
+      : 'all';
   const sortBy = options.sortBy || 'recent';
 
   const filtered = items.filter((item) => {
     if (catFilter && item.category !== catFilter) return false;
     if (levelFilter && item.level !== levelFilter) return false;
-    if (
-      currentOnly &&
-      !item.is_current &&
-      item.status !== 'active' &&
-      item.status !== 'in_progress'
-    ) {
+    if (timelineFilter === 'current' && !isProfileItemCurrent(item)) {
+      return false;
+    }
+    if (timelineFilter === 'historical' && isProfileItemCurrent(item)) {
       return false;
     }
     if (cleanQuery) {

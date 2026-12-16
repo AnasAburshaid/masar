@@ -24,7 +24,7 @@ masar/presentation/
 │   │   ├── notifications.py    # /notifications, /unread-count, /{id}/read, /read-all
 │   │   ├── conversations.py    # /conversations (CRUD, multi-turn /messages, and action proposals /approve & /reject)
 │   │   ├── documents.py        # /documents (/upload, list, detail, delete, /summarize, /structure)
-│   │   ├── profile.py          # /profile (GET profile, PUT bio, CRUD /items with structured category metadata & education, /confirm, /extract)
+│   │   ├── profile.py          # /profile (GET profile & /intelligence, PUT bio, CRUD /items with structured category metadata & education, /confirm, /extract)
 │   │   ├── recommendations.py  # /recommendations (adaptive suggestions & knowledge gaps, /improve/{journey_id})
 │   │   ├── progress.py         # /journeys/{id}/progress, /sections/{id}/progress, /topics/{id}/progress
 │   │   ├── root.py             # / (API metadata) & /health (health check)

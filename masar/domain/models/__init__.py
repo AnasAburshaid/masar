@@ -14,7 +14,7 @@ from masar.domain.models.journey import Journey
 from masar.domain.models.learning_objective import LearningObjective
 from masar.domain.models.note import Note
 from masar.domain.models.notification import Notification
-from masar.domain.models.profile import LearningProfile, ProfileItem
+from masar.domain.models.profile import LearningProfile, ProfileActivity, ProfileItem
 from masar.domain.models.revision import Flashcard, ReviewRecord, RevisionSchedule
 from masar.domain.models.revision_session import RevisionSession
 from masar.domain.models.progress import ItemProgress, Progress
@@ -54,6 +54,7 @@ __all__ = [
     "RevisionSchedule",
     "RevisionSession",
     "Note",
+    "ProfileActivity",
     "ProfileItem",
     "Progress",
     "ProjectDetails",

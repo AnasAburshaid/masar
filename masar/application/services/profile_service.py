@@ -20,7 +20,11 @@ from masar.domain.exceptions.profile import (
     ProfileItemNotFoundError,
 )
 from masar.domain.models.ai import ChatMessage
-from masar.domain.models.profile import LearningProfile, ProfileItem
+from masar.domain.models.profile import LearningProfile, ProfileActivity, ProfileItem
+from masar.application.services.profile_intelligence import (
+    ProfileIntelligenceReport,
+    analyze_profile_intelligence,
+)
 
 NOISY_EXTRACTION_TERMS = {
     "resume",
@@ -180,11 +184,41 @@ class ProfileService:
                 return existing
         return None
 
+    def _record_activity(
+        self,
+        *,
+        user_id: int,
+        event_type: str,
+        description: str,
+        category: Optional[str] = None,
+        item_id: Optional[int] = None,
+        document_id: Optional[int] = None,
+    ) -> None:
+        """Persist a meaningful user-facing profile activity entry."""
+        activity = ProfileActivity(
+            user_id=user_id,
+            event_type=event_type,
+            description=description,
+            category=category,
+            item_id=item_id,
+            document_id=document_id,
+        )
+        self._repo.record_activity(activity)
+
     def get_profile(self, user_id: int) -> LearningProfile:
         """Retrieve complete learning profile for a user."""
         if user_id <= 0:
             raise InvalidIdError("User ID must be a positive integer.")
         return self._repo.get_profile(user_id)
+
+    def get_intelligence(self, user_id: int) -> ProfileIntelligenceReport:
+        """Analyze profile completeness, maintenance checks, timeline stats, and activity."""
+        if user_id <= 0:
+            raise InvalidIdError("User ID must be a positive integer.")
+        profile = self._repo.get_profile(user_id)
+        docs = self._document_repo.list_by_user_id(user_id) if self._document_repo else []
+        activities = self._repo.list_activities(user_id, limit=50)
+        return analyze_profile_intelligence(profile, docs, activities)
 
     def add_item(
         self,
@@ -236,7 +270,17 @@ class ProfileService:
                 f"'{item.name}' already exists in your Knowledge Profile ({duplicate.category})."
             )
 
-        return self._repo.add_item(item)
+        saved = self._repo.add_item(item)
+        if saved.is_confirmed or saved.source_type == "manual":
+            self._record_activity(
+                user_id=user_id,
+                event_type="item_added",
+                description=f"Added {saved.category} '{saved.name}' to profile",
+                category=saved.category,
+                item_id=saved.id,
+                document_id=saved.source_id if saved.source_type == "document" else None,
+            )
+        return saved
 
     def confirm_item(self, user_id: int, item_id: int) -> ProfileItem:
         """Confirm an AI-inferred profile item, verifying user ownership."""
@@ -250,8 +294,19 @@ class ProfileService:
         if item.user_id != user_id:
             raise ProfileAccessDeniedError("Cannot confirm a profile item belonging to another user.")
 
+        was_confirmed = item.is_confirmed
         item.confirm()
-        return self._repo.update_item(item)
+        confirmed = self._repo.update_item(item)
+        if not was_confirmed:
+            self._record_activity(
+                user_id=user_id,
+                event_type="item_confirmed",
+                description=f"Confirmed extracted {confirmed.category} '{confirmed.name}'",
+                category=confirmed.category,
+                item_id=confirmed.id,
+                document_id=confirmed.source_id if confirmed.source_type == "document" else None,
+            )
+        return confirmed
 
     def update_item(
         self,
@@ -293,6 +348,26 @@ class ProfileService:
                 f"'{target_name.strip()}' already exists in your Knowledge Profile ({duplicate.category})."
             )
 
+        prev_snapshot = (
+            item.name,
+            item.category,
+            item.level,
+            item.description,
+            item.duration,
+            tuple(item.tools_used),
+            item.organization,
+            item.role,
+            item.start_date,
+            item.end_date,
+            item.is_current,
+            tuple(item.highlights),
+            item.status,
+            item.is_confirmed,
+        )
+        prev_status = item.status
+        prev_level = item.level
+        prev_current = item.is_current
+
         item.update(
             name=name,
             category=category,
@@ -309,7 +384,40 @@ class ProfileService:
             status=status,
             is_confirmed=is_confirmed,
         )
-        return self._repo.update_item(item)
+        saved = self._repo.update_item(item)
+        new_snapshot = (
+            saved.name,
+            saved.category,
+            saved.level,
+            saved.description,
+            saved.duration,
+            tuple(saved.tools_used),
+            saved.organization,
+            saved.role,
+            saved.start_date,
+            saved.end_date,
+            saved.is_current,
+            tuple(saved.highlights),
+            saved.status,
+            saved.is_confirmed,
+        )
+        if saved.is_confirmed and new_snapshot != prev_snapshot:
+            change_notes: list[str] = []
+            if saved.status != prev_status and saved.status:
+                change_notes.append(f"status -> {saved.status}")
+            if saved.level != prev_level and saved.level:
+                change_notes.append(f"level -> {saved.level}")
+            if saved.is_current != prev_current:
+                change_notes.append("current" if saved.is_current else "historical")
+            suffix = f" ({', '.join(change_notes)})" if change_notes else ""
+            self._record_activity(
+                user_id=user_id,
+                event_type="item_updated",
+                description=f"Updated {saved.category} '{saved.name}'{suffix}",
+                category=saved.category,
+                item_id=saved.id,
+            )
+        return saved
 
     def delete_item(self, user_id: int, item_id: int) -> bool:
         """Delete a profile item, verifying user ownership."""
@@ -323,13 +431,33 @@ class ProfileService:
         if item.user_id != user_id:
             raise ProfileAccessDeniedError("Cannot delete a profile item belonging to another user.")
 
-        return self._repo.delete_item(item_id)
+        deleted = self._repo.delete_item(item_id)
+        if deleted and item.is_confirmed:
+            self._record_activity(
+                user_id=user_id,
+                event_type="item_removed",
+                description=f"Removed {item.category} '{item.name}' from profile",
+                category=item.category,
+            )
+        return deleted
 
     def update_bio(self, user_id: int, bio: str) -> None:
         """Update the user's high-level bio."""
         if user_id <= 0:
             raise InvalidIdError("User ID must be a positive integer.")
-        self._repo.update_bio(user_id, bio.strip())
+        clean_bio = bio.strip()
+        existing = self._repo.get_profile(user_id)
+        self._repo.update_bio(user_id, clean_bio)
+        if clean_bio != (existing.bio or "").strip():
+            self._record_activity(
+                user_id=user_id,
+                event_type="bio_updated",
+                description=(
+                    "Updated professional summary"
+                    if clean_bio
+                    else "Cleared professional summary"
+                ),
+            )
 
     def extract_from_document(self, user_id: int, document_id: int) -> list[ProfileItem]:
         """Extract specific, high-signal profile items (backward-compatible list return)."""
@@ -464,6 +592,12 @@ class ProfileService:
             )
             doc.mark_extraction_failed(err_msg)
             self._document_repo.update(doc)
+            self._record_activity(
+                user_id=user_id,
+                event_type="document_extraction_failed",
+                description=f"Extraction failed for '{doc.filename}': {err_msg}",
+                document_id=document_id,
+            )
             raise DocumentExtractionError(err_msg)
 
         existing_profile = self.get_profile(user_id)
@@ -549,6 +683,12 @@ class ProfileService:
         except Exception as exc:
             doc.mark_extraction_failed(str(exc))
             self._document_repo.update(doc)
+            self._record_activity(
+                user_id=user_id,
+                event_type="document_extraction_failed",
+                description=f"Extraction failed for '{doc.filename}': {str(exc)[:180]}",
+                document_id=document_id,
+            )
             raise
 
         saved_items: list[ProfileItem] = []
@@ -680,6 +820,20 @@ class ProfileService:
 
         doc.mark_extraction_succeeded(len(saved_items))
         self._document_repo.update(doc)
+        self._record_activity(
+            user_id=user_id,
+            event_type="document_extracted",
+            description=(
+                f"Extracted {len(saved_items)} profile "
+                f"{('item' if len(saved_items) == 1 else 'items')} from '{doc.filename}'"
+                + (
+                    f" ({len(skipped_duplicates)} already in profile)"
+                    if skipped_duplicates
+                    else ""
+                )
+            ),
+            document_id=document_id,
+        )
 
         return ProfileExtractionResult(
             extracted_items=saved_items,

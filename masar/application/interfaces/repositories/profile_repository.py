@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 
-from masar.domain.models.profile import LearningProfile, ProfileItem
+from masar.domain.models.profile import LearningProfile, ProfileActivity, ProfileItem
 
 
 class ProfileRepository(ABC):
@@ -38,3 +38,11 @@ class ProfileRepository(ABC):
     def update_bio(self, user_id: int, bio: str) -> None:
         """Update the user's high-level professional/learning bio summary."""
         raise NotImplementedError
+
+    def record_activity(self, activity: ProfileActivity) -> ProfileActivity:
+        """Persist a user-facing profile activity entry (optional override)."""
+        return activity
+
+    def list_activities(self, user_id: int, limit: int = 50) -> list[ProfileActivity]:
+        """Retrieve recent profile activities for a user ordered newest first."""
+        return []
