@@ -24,7 +24,7 @@ masar/domain/
 │   ├── assessment.py           # Assessment, AssessmentQuestion (with difficulty validation), AssessmentAttempt, AttemptAnswer entities
 │   ├── conversation.py         # Conversation and ConversationMessage entities
 │   ├── action.py               # ProposedAction, ActionResult, ActionProposal entities
-│   ├── document.py             # Document entity (uploaded learning materials, PDF/MD/TXT)
+│   ├── document.py             # Document entity (uploaded learning materials, PDF/MD/TXT, profile extraction status/error tracking)
 │   ├── revision.py             # RevisionSchedule (topic/section target, scheduling state), ReviewRecord (append-only history), Flashcard entities
 │   ├── revision_session.py     # RevisionSession entity tracking in-progress flashcard ratings and quiz attempts
 │   ├── notification.py         # Notification entity with due-cycle deduplication key and ownership rules

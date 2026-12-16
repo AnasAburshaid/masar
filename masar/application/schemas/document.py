@@ -16,6 +16,19 @@ class DocumentResponseSchema(BaseModel):
     file_type: str = Field(..., description="File format category ('pdf', 'text', 'markdown')")
     file_size_bytes: int = Field(..., description="File size in bytes")
     summary: Optional[str] = Field(default=None, description="AI-generated summary if available")
+    extraction_status: str = Field(
+        default="uploaded",
+        description="Profile extraction status ('uploaded', 'extracted', 'failed')",
+    )
+    extraction_error: Optional[str] = Field(
+        default=None, description="Last extraction error message if failed"
+    )
+    last_extracted_at: Optional[datetime] = Field(
+        default=None, description="Timestamp of last profile extraction attempt"
+    )
+    extracted_item_count: int = Field(
+        default=0, description="Number of items extracted in last run"
+    )
     created_at: datetime = Field(..., description="Upload timestamp")
 
     @computed_field  # type: ignore[prop-decorator]

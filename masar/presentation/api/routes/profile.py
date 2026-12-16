@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Path, Response, status
 from masar.application.schemas.profile import (
     LearningProfileResponseSchema,
     ProfileBioUpdateSchema,
+    ProfileExtractionConflictSchema,
     ProfileExtractionResponseSchema,
     ProfileItemCreateSchema,
     ProfileItemSchema,
@@ -168,6 +169,16 @@ def extract_profile_from_document(
         extracted_items=[ProfileItemSchema.model_validate(i) for i in report.extracted_items],
         skipped_duplicates=report.skipped_duplicates,
         ignored_unknown=report.ignored_unknown,
+        potential_conflicts=[
+            ProfileExtractionConflictSchema(
+                name=c.name,
+                category=c.category,
+                existing_summary=c.existing_summary,
+                extracted_summary=c.extracted_summary,
+                reason=c.reason,
+            )
+            for c in report.potential_conflicts
+        ],
         source_type="document",
         source_id=document_id,
     )

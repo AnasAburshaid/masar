@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import type { DocumentItem } from '@/types/document';
 import type { ProfileItem } from '@/types/profile';
 import {
   formatCategoryLabel,
@@ -8,19 +9,24 @@ import {
   formatRelativeDateLabel,
   formatStatusLabel,
 } from '@/lib/profileHubHelpers';
+import { ProfileSourceBadge } from '@/components/profile/ProfileSourceBadge';
 
 interface ProfileItemDetailModalProps {
   item: ProfileItem | null;
+  documentsById?: Record<number, DocumentItem>;
   onClose: () => void;
   onEdit: (item: ProfileItem) => void;
   onRequestDelete: (item: ProfileItem) => void;
+  onInspectDocument?: (doc: DocumentItem) => void;
 }
 
 export function ProfileItemDetailModal({
   item,
+  documentsById = {},
   onClose,
   onEdit,
   onRequestDelete,
+  onInspectDocument,
 }: ProfileItemDetailModalProps) {
   if (!item) return null;
 
@@ -160,9 +166,11 @@ export function ProfileItemDetailModal({
           )}
 
           <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-            <span>
-              Source: <span className="capitalize">{item.source_type}</span>
-            </span>
+            <ProfileSourceBadge
+              item={item}
+              documentsById={documentsById}
+              onInspectDocument={onInspectDocument}
+            />
             <span>Last updated {formatRelativeDateLabel(item.updated_at || item.created_at)}</span>
           </div>
         </div>

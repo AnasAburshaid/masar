@@ -13,6 +13,7 @@ from masar.application.interfaces.repositories.profile_repository import (
 )
 from masar.application.services.ai_service import AIService
 from masar.domain.exceptions.base import InvalidIdError
+from masar.domain.exceptions.document import DocumentExtractionError
 from masar.domain.exceptions.profile import (
     DuplicateProfileItemError,
     ProfileAccessDeniedError,
@@ -109,12 +110,24 @@ KNOWN_MULTI_DIGIT_TECH = {
 
 
 @dataclass
+class ProfileExtractionConflict:
+    """Describes differing details between an extracted item and an existing profile item."""
+
+    name: str
+    category: str
+    existing_summary: str
+    extracted_summary: str
+    reason: str
+
+
+@dataclass
 class ProfileExtractionResult:
     """Result of extracting profile items from a document, including filtered/skipped items."""
 
     extracted_items: list[ProfileItem] = field(default_factory=list)
     skipped_duplicates: list[str] = field(default_factory=list)
     ignored_unknown: list[str] = field(default_factory=list)
+    potential_conflicts: list[ProfileExtractionConflict] = field(default_factory=list)
 
 
 class ProfileService:
@@ -324,6 +337,103 @@ class ProfileService:
             user_id=user_id, document_id=document_id
         ).extracted_items
 
+    @staticmethod
+    def _summarize_item_details(
+        *,
+        level: Optional[str] = None,
+        organization: Optional[str] = None,
+        role: Optional[str] = None,
+        duration: Optional[str] = None,
+        is_current: bool = False,
+        description: Optional[str] = None,
+    ) -> str:
+        parts: list[str] = []
+        if role:
+            parts.append(role)
+        if organization:
+            parts.append(f"@ {organization}")
+        if level:
+            parts.append(f"level: {level}")
+        if is_current:
+            parts.append("current")
+        if duration:
+            parts.append(duration)
+        if description:
+            parts.append(description[:140])
+        return " | ".join(parts) if parts else "Basic entry without extra metadata"
+
+    @classmethod
+    def _detect_extraction_conflict(
+        cls,
+        existing: ProfileItem,
+        *,
+        extracted_name: str,
+        extracted_category: str,
+        extracted_level: Optional[str],
+        extracted_org: Optional[str],
+        extracted_role: Optional[str],
+        extracted_is_current: bool,
+        extracted_desc: Optional[str],
+        extracted_duration: Optional[str],
+    ) -> Optional[ProfileExtractionConflict]:
+        """Detect meaningful differences between an extracted item and an existing profile item."""
+        reasons: list[str] = []
+        if (
+            extracted_level
+            and existing.level
+            and extracted_level != existing.level
+        ):
+            reasons.append(
+                f"Proficiency differs (profile: '{existing.level}', document: '{extracted_level}')"
+            )
+        if (
+            extracted_org
+            and existing.organization
+            and extracted_org.lower() != existing.organization.lower()
+        ):
+            reasons.append(
+                f"Organization differs (profile: '{existing.organization}', document: '{extracted_org}')"
+            )
+        if (
+            extracted_role
+            and existing.role
+            and extracted_role.lower() != existing.role.lower()
+        ):
+            reasons.append(
+                f"Role differs (profile: '{existing.role}', document: '{extracted_role}')"
+            )
+        if (
+            existing.category in {"experience", "project", "education", "goal"}
+            and extracted_is_current != existing.is_current
+        ):
+            reasons.append(
+                "Current status differs between your profile and this document"
+            )
+        if not reasons:
+            return None
+
+        return ProfileExtractionConflict(
+            name=extracted_name,
+            category=extracted_category,
+            existing_summary=cls._summarize_item_details(
+                level=existing.level,
+                organization=existing.organization,
+                role=existing.role,
+                duration=existing.duration,
+                is_current=existing.is_current,
+                description=existing.description,
+            ),
+            extracted_summary=cls._summarize_item_details(
+                level=extracted_level,
+                organization=extracted_org,
+                role=extracted_role,
+                duration=extracted_duration,
+                is_current=extracted_is_current,
+                description=extracted_desc,
+            ),
+            reason="; ".join(reasons),
+        )
+
     def extract_from_document_with_report(
         self, user_id: int, document_id: int
     ) -> ProfileExtractionResult:
@@ -344,9 +454,21 @@ class ProfileService:
         if self._ai is None:
             raise RuntimeError("AIService is required for profile extraction.")
 
+        clean_text = (doc.extracted_text or "").strip()
+        if not clean_text or clean_text.startswith(
+            "[Note: This PDF appears to be scanned"
+        ):
+            err_msg = (
+                "No readable text was found in this document. "
+                "Upload a text-based PDF, Markdown, or plain text file."
+            )
+            doc.mark_extraction_failed(err_msg)
+            self._document_repo.update(doc)
+            raise DocumentExtractionError(err_msg)
+
         existing_profile = self.get_profile(user_id)
         existing_entries = [
-            (self._canonical_key(i.name), i.category, i.name)
+            (self._canonical_key(i.name), i.category, i)
             for i in existing_profile.items
         ]
         existing_summary = (
@@ -355,31 +477,45 @@ class ProfileService:
             else "None yet"
         )
 
+        content_excerpt = clean_text[:12000]
+        if len(clean_text) > 12000:
+            content_excerpt += "\n\n[Document truncated at 12,000 characters]"
+
         prompt = (
-            f"Analyze the following document ('{doc.filename}') and extract ONLY genuine, real-world technical "
-            "profile items across these categories: skill, technology, language, experience, project, education, knowledge, goal.\n\n"
-            f"Already in user's profile (DO NOT repeat these): {existing_summary}\n\n"
-            "STRICT EXTRACTION & VALIDATION RULES:\n"
-            "1. Do NOT copy skills that already exist in the user's profile above.\n"
-            "2. IGNORE boilerplate, contact info, generic soft traits, dates alone, section titles, or minor fragments.\n"
-            "3. If the document mentions any unrecognized, gibberish, made-up, or weird non-existent skill name, "
-            "do NOT include it in 'items'; list its exact name under 'ignored_unknown' so the user can be informed.\n"
-            "4. For 'experience', 'project', or 'education', include 'organization' (company/institution), 'role' (job role or degree/cert), "
-            "'start_date', 'end_date', 'is_current' (bool), 'description' (short summary), 'duration', 'highlights' (key bulleted achievements), "
-            "and 'tools_used' (list of technologies applied).\n\n"
-            f"Content:\n{doc.extracted_text[:6000]}\n\n"
+            f"Analyze the following document ('{doc.filename}') and extract genuine professional "
+            "profile items across ALL applicable categories: skill, technology, language, experience, "
+            "project, education, knowledge, goal.\n\n"
+            f"Already in user's profile: {existing_summary}\n\n"
+            "STRICT EXTRACTION & CONTEXT RULES:\n"
+            "1. Extract skills, technologies, programming/spoken languages, work experience & responsibilities, "
+            "projects & contributions, education & certifications, learning goals/interests, and domain knowledge.\n"
+            "2. Preserve meaningful descriptions and context rather than isolated bare keywords: "
+            "for skills/technologies/languages include brief context in 'description' or 'role' when stated "
+            "(e.g. 'Production REST APIs and async workers') and infer 'level' (beginner/intermediate/advanced/expert) carefully.\n"
+            "3. For 'experience', 'project', or 'education', populate 'organization' (company/institution/issuer), "
+            "'role' (job title, contribution role, or degree/certification), 'start_date', 'end_date', "
+            "'is_current' (boolean), 'status' ('active'|'in_progress'|'completed'|'paused'), "
+            "'description' (narrative summary), 'duration', 'highlights' (3-5 concrete responsibilities, achievements, or contributions), "
+            "and 'tools_used' (technologies/skills applied).\n"
+            "4. If an item matches something already in the profile, omit identical duplicates unless this document "
+            "adds meaningfully different details or status.\n"
+            "5. IGNORE boilerplate, contact details, addresses, section headers, or generic filler words.\n"
+            "6. If the document mentions fake/gibberish/unrecognized skill tokens, do NOT put them in 'items'; "
+            "list them in 'ignored_unknown'.\n\n"
+            f"Content:\n{content_excerpt}\n\n"
             "Respond ONLY with a valid JSON object matching this schema:\n"
             "{\n"
             '  "items": [\n'
-            '    {"name": "Python", "category": "language", "level": "advanced"},\n'
+            '    {"name": "Python", "category": "language", "level": "advanced", "description": "Primary backend language for REST services and data pipelines."},\n'
             '    {\n'
             '      "name": "E-Commerce API",\n'
             '      "category": "project",\n'
             '      "level": "intermediate",\n'
             '      "role": "Backend Architect",\n'
+            '      "status": "completed",\n'
             '      "description": "Built REST backend with auth and checkout.",\n'
             '      "duration": "3 weeks",\n'
-            '      "highlights": ["Implemented idempotent Stripe checkout"],\n'
+            '      "highlights": ["Implemented idempotent Stripe checkout", "Reduced p95 latency by 35%"],\n'
             '      "tools_used": ["Python", "FastAPI", "PostgreSQL"]\n'
             "    }\n"
             "  ],\n"
@@ -389,24 +525,36 @@ class ProfileService:
             "Allowed levels: beginner, intermediate, advanced, expert (or null)."
         )
 
-        response = self._ai.chat(
-            messages=[
-                ChatMessage(
-                    role="system",
-                    content=(
-                        "You are a precise technical profile extractor. Only extract verified, real technical skills, "
-                        "projects (with duration and tools), experience, and goals. Never duplicate existing skills, "
-                        "and report unknown/weird skill names in 'ignored_unknown'. Return strictly valid JSON."
+        try:
+            response = self._ai.chat(
+                messages=[
+                    ChatMessage(
+                        role="system",
+                        content=(
+                            "You are a precise technical profile extractor for Masar. Extract verified skills, "
+                            "rich experience, projects, education/certifications, languages, and goals with meaningful context. "
+                            "Report unknown/weird skill tokens in 'ignored_unknown'. Return strictly valid JSON."
+                        ),
                     ),
-                ),
-                ChatMessage(role="user", content=prompt),
-            ]
-        )
+                    ChatMessage(role="user", content=prompt),
+                ]
+            )
+            raw_items, raw_ignored, parsed_ok = self._parse_extraction_payload_with_status(
+                response.content
+            )
+            if not parsed_ok:
+                raise DocumentExtractionError(
+                    "AI returned an unreadable response while extracting profile data. Please retry."
+                )
+        except Exception as exc:
+            doc.mark_extraction_failed(str(exc))
+            self._document_repo.update(doc)
+            raise
 
-        raw_items, raw_ignored = self._parse_extraction_payload(response.content)
         saved_items: list[ProfileItem] = []
         skipped_duplicates: list[str] = []
         ignored_unknown: list[str] = []
+        potential_conflicts: list[ProfileExtractionConflict] = []
         seen_ignored: set[str] = set()
 
         for unk in raw_ignored:
@@ -424,23 +572,13 @@ class ProfileService:
             if not name:
                 continue
 
-            status = self._classify_extracted_item(name, cat)
-            if status == "boilerplate":
+            item_class = self._classify_extracted_item(name, cat)
+            if item_class == "boilerplate":
                 continue
-            if status == "weird":
+            if item_class == "weird":
                 if name.lower() not in seen_ignored:
                     seen_ignored.add(name.lower())
                     ignored_unknown.append(name)
-                continue
-
-            canon = self._canonical_key(name)
-            is_dup = any(
-                canon == ex_key and self._categories_conflict(cat, ex_cat)
-                for ex_key, ex_cat, _ in existing_entries
-            )
-            if is_dup:
-                if name not in skipped_duplicates:
-                    skipped_duplicates.append(name)
                 continue
 
             lvl = raw.get("level")
@@ -476,12 +614,46 @@ class ProfileService:
                 cleaned = str(val).strip()[:limit]
                 return cleaned or None
 
+            ext_org = _opt_str("organization", 200)
+            ext_role = _opt_str("role", 200)
+            ext_start = _opt_str("start_date", 60)
+            ext_end = _opt_str("end_date", 60)
+            ext_is_current = bool(raw.get("is_current", False))
+
             raw_status = _opt_str("status", 40)
             norm_status = (
                 raw_status.lower()
-                if raw_status and raw_status.lower() in {"active", "in_progress", "completed", "paused"}
+                if raw_status
+                and raw_status.lower() in {"active", "in_progress", "completed", "paused"}
                 else None
             )
+
+            canon = self._canonical_key(name)
+            matching_existing = next(
+                (
+                    ex_item
+                    for ex_key, ex_cat, ex_item in existing_entries
+                    if canon == ex_key and self._categories_conflict(cat, ex_cat)
+                ),
+                None,
+            )
+            if matching_existing is not None:
+                conflict = self._detect_extraction_conflict(
+                    matching_existing,
+                    extracted_name=name,
+                    extracted_category=cat,
+                    extracted_level=lvl,
+                    extracted_org=ext_org,
+                    extracted_role=ext_role,
+                    extracted_is_current=ext_is_current,
+                    extracted_desc=desc,
+                    extracted_duration=duration,
+                )
+                if conflict is not None:
+                    potential_conflicts.append(conflict)
+                if name not in skipped_duplicates:
+                    skipped_duplicates.append(name)
+                continue
 
             item = ProfileItem(
                 user_id=user_id,
@@ -491,11 +663,11 @@ class ProfileService:
                 description=desc,
                 duration=duration,
                 tools_used=tools_used,
-                organization=_opt_str("organization", 200),
-                role=_opt_str("role", 200),
-                start_date=_opt_str("start_date", 60),
-                end_date=_opt_str("end_date", 60),
-                is_current=bool(raw.get("is_current", False)),
+                organization=ext_org,
+                role=ext_role,
+                start_date=ext_start,
+                end_date=ext_end,
+                is_current=ext_is_current,
                 highlights=highlights,
                 status=norm_status,
                 is_confirmed=False,  # Unconfirmed until user approves
@@ -504,12 +676,16 @@ class ProfileService:
             )
             saved = self._repo.add_item(item)
             saved_items.append(saved)
-            existing_entries.append((canon, cat, name))
+            existing_entries.append((canon, cat, saved))
+
+        doc.mark_extraction_succeeded(len(saved_items))
+        self._document_repo.update(doc)
 
         return ProfileExtractionResult(
             extracted_items=saved_items,
             skipped_duplicates=skipped_duplicates,
             ignored_unknown=ignored_unknown,
+            potential_conflicts=potential_conflicts,
         )
 
     @staticmethod
@@ -550,15 +726,29 @@ class ProfileService:
                 return "weird"
         return "valid"
 
-    @staticmethod
-    def _parse_extraction_payload(text: str) -> tuple[list[dict[str, Any]], list[str]]:
+    @classmethod
+    def _parse_extraction_payload(cls, text: str) -> tuple[list[dict[str, Any]], list[str]]:
         """Safely extract items and ignored_unknown lists from LLM response."""
+        items, unknown, _ = cls._parse_extraction_payload_with_status(text)
+        return items, unknown
+
+    @staticmethod
+    def _parse_extraction_payload_with_status(
+        text: str,
+    ) -> tuple[list[dict[str, Any]], list[str], bool]:
+        """Parse JSON extraction output and indicate whether the payload was valid JSON."""
         json_match = re.search(r"\{.*\}", text, re.DOTALL)
         if json_match:
             try:
                 data = json.loads(json_match.group(0))
+                if not isinstance(data, dict):
+                    return [], [], False
                 raw_items = data.get("items", [])
-                items = [i for i in raw_items if isinstance(i, dict)] if isinstance(raw_items, list) else []
+                items = (
+                    [i for i in raw_items if isinstance(i, dict)]
+                    if isinstance(raw_items, list)
+                    else []
+                )
                 raw_unknown = data.get("ignored_unknown", [])
                 unknown: list[str] = []
                 if isinstance(raw_unknown, list):
@@ -567,7 +757,7 @@ class ProfileService:
                             unknown.append(entry.strip())
                         elif isinstance(entry, dict) and entry.get("name"):
                             unknown.append(str(entry["name"]).strip())
-                return items, unknown
+                return items, unknown, True
             except json.JSONDecodeError:
                 pass
-        return [], []
+        return [], [], False

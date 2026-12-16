@@ -31,12 +31,15 @@ test('getVisibleHubSections hides empty categories unless explicitly active', ()
     makeItem({ id: 3, name: 'Masar Platform', category: 'project' }),
   ];
 
-  const sections = getVisibleHubSections(items, 'overview');
+  const sections = getVisibleHubSections(items, 'overview', 2);
   const ids = sections.map((s) => s.id);
-  assert.deepEqual(ids, ['overview', 'skills', 'projects', 'languages']);
+  assert.deepEqual(ids, ['overview', 'skills', 'projects', 'languages', 'documents']);
 
   const skillsSection = sections.find((s) => s.id === 'skills');
   assert.equal(skillsSection?.count, 1);
+
+  const docsSection = sections.find((s) => s.id === 'documents');
+  assert.equal(docsSection?.count, 2);
 
   // If user is currently viewing an empty section, keep it visible in navigation
   const withActiveEmpty = getVisibleHubSections(items, 'goals');
