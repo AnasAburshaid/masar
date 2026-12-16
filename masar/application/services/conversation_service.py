@@ -470,6 +470,7 @@ class ConversationService:
 
         # Analyze & inject structured document context when attached or clearly referenced
         target_doc = self._resolve_target_document(user_id, clean_content, document_id)
+        doc_analysis = None
         if target_doc is not None:
             user_profile: Optional[LearningProfile] = (
                 self._profile_repo.get_profile(user_id) if self._profile_repo is not None else None
@@ -506,16 +507,30 @@ class ConversationService:
         proposed_actions: list[ProposedAction] = []
         if proposal_data and self._action_service is not None:
             raw_actions = proposal_data.get("actions", [])
-            proposed_actions = [
-                ProposedAction(
-                    tool=a["tool"],
-                    parameters=a.get("parameters", {}),
-                    description=a.get("description", ""),
-                    is_destructive=bool(a.get("is_destructive", False)),
+            for a in raw_actions:
+                if not isinstance(a, dict) or "tool" not in a:
+                    continue
+                params = dict(a.get("parameters", {}) or {})
+                if (
+                    a["tool"] == "generate_journey_from_document"
+                    and doc_analysis is not None
+                    and "preview_sections" not in params
+                ):
+                    params["preview_sections"] = [
+                        {
+                            "title": p.title,
+                            "topics": [t.title for t in p.topics] + [pr.title for pr in p.projects],
+                        }
+                        for p in doc_analysis.extracted.phases
+                    ]
+                proposed_actions.append(
+                    ProposedAction(
+                        tool=a["tool"],
+                        parameters=params,
+                        description=a.get("description", ""),
+                        is_destructive=bool(a.get("is_destructive", False)),
+                    )
                 )
-                for a in raw_actions
-                if isinstance(a, dict) and "tool" in a
-            ]
 
         if not cleaned_content.strip():
             if proposed_actions:

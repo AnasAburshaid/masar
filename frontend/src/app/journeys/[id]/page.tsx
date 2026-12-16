@@ -48,7 +48,6 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
   const [hasInitializedExpansion, setHasInitializedExpansion] = useState(false);
   const [expandedTopics, setExpandedTopics] = useState<Record<number, boolean>>({});
   const [expandedNotes, setExpandedNotes] = useState<Record<number, boolean>>({});
-  const [loadingNotesTopicIds, setLoadingNotesTopicIds] = useState<Record<number, boolean>>({});
   const [topicFilter, setTopicFilter] = useState<TopicFilter>('all');
 
   // Inline note creation & editing
@@ -176,17 +175,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
   };
 
   const toggleNotesCollapse = (topic: FullTopicItem) => {
-    const willOpen = !expandedNotes[topic.id];
-    setExpandedNotes((prev) => ({ ...prev, [topic.id]: willOpen }));
-    if (willOpen && topic.notes.length === 0) {
-      setLoadingNotesTopicIds((prev) => ({ ...prev, [topic.id]: true }));
-      void noteService
-        .listNotes(topic.id)
-        .then(() => refreshJourneyData())
-        .finally(() =>
-          setLoadingNotesTopicIds((prev) => ({ ...prev, [topic.id]: false }))
-        );
-    }
+    setExpandedNotes((prev) => ({ ...prev, [topic.id]: !prev[topic.id] }));
   };
 
   const handleDeleteJourney = async () => {
@@ -212,9 +201,9 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     const updates = computeReorderUpdates(sections, phaseIdx, direction);
     if (updates.length === 0) return;
     try {
-      await Promise.all(
-        updates.map((u) => sectionService.updateSection(u.id, { order: u.order }))
-      );
+      for (const u of updates) {
+        await sectionService.updateSection(u.id, { order: u.order });
+      }
       await refreshJourneyData();
     } catch (err: unknown) {
       setErrorBanner(
@@ -249,9 +238,9 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     const updates = computeReorderUpdates(section.items, itemIdx, direction);
     if (updates.length === 0) return;
     try {
-      await Promise.all(
-        updates.map((u) => topicService.updateTopic(u.id, { order: u.order }))
-      );
+      for (const u of updates) {
+        await topicService.updateTopic(u.id, { order: u.order });
+      }
       await refreshJourneyData();
     } catch (err: unknown) {
       setErrorBanner(
@@ -547,7 +536,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
               topicFilter={topicFilter}
               expandedTopics={expandedTopics}
               expandedNotes={expandedNotes}
-              loadingNotesTopicIds={loadingNotesTopicIds}
+              loadingNotesTopicIds={{}}
               openAddNoteByTopic={openAddNoteByTopic}
               noteDraftByTopic={noteDraftByTopic}
               savingNoteTopicId={savingNoteTopicId}

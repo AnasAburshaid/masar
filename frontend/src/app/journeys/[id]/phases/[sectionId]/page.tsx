@@ -125,9 +125,9 @@ function PhaseWorkspaceContent({
     const updates = computeReorderUpdates(section.items, itemIdx, direction);
     if (updates.length === 0) return;
     try {
-      await Promise.all(
-        updates.map((u) => topicService.updateTopic(u.id, { order: u.order }))
-      );
+      for (const u of updates) {
+        await topicService.updateTopic(u.id, { order: u.order });
+      }
       await refreshPhaseData();
     } catch (err: unknown) {
       setErrorMessage(

@@ -80,6 +80,8 @@ masar/infrastructure/
 - **Adapter Pattern:**
   - `PBKDF2PasswordHasher` implements `PasswordHasher` using the Python standard library `hashlib.pbkdf2_hmac` with 100,000 iterations and cryptographic salts generated via `secrets.token_hex`.
   - `PyJWTTokenService` implements `TokenService` using `PyJWT` to encode/decode tokens with claims (`sub`, `exp`, `iat`).
+- **Thread-Safe Cached JSON Adapter (`JsonStorage`):**
+  - Uses per-file `threading.RLock()` synchronization, transient Windows `PermissionError` retries on atomic `os.replace`, and a stat-keyed (`mtime_ns`, `size`, `ino`) clone cache to prevent Windows concurrent write failures and eliminate repeated full-file reloads on aggregated reads.
 - **Composite Repository Support:**
   - Multiple persistence adapters coexist in separate subpackages (`database/`, `in_memory/`, `json/`), allowing automated tests to run isolated unit tests in-memory while production uses the database engine.
 

@@ -571,6 +571,11 @@ Deliverables:
         chat_system_prompt = provider.recorded_messages[-1][0][1]
         self.assertIn("generate_journey_from_document", chat_system_prompt)
         self.assertLess(len(chat_system_prompt), 16000)
+        preview_secs = proposal.actions[0].parameters.get("preview_sections")
+        self.assertIsInstance(preview_secs, list)
+        assert isinstance(preview_secs, list)
+        self.assertEqual(len(preview_secs), 2)
+        self.assertEqual(len(preview_secs[0]["topics"]) + len(preview_secs[1]["topics"]), 9)
 
         # 2. Executing proposal uses compact enrichment mode and merges ALL 9 extracted items intact
         enrichment_json = {

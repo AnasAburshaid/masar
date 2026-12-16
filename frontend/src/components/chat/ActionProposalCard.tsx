@@ -59,8 +59,10 @@ function parseJourneyPlan(actions: ProposedAction[], proposal: ActionProposal): 
   let totalTopics = 0;
   let totalNotes = 0;
 
-  // 1. Parse nested sections inside create_journey.parameters.sections if present
-  const nestedSections = journeyAction.parameters.sections;
+  // 1. Parse nested sections (supports preview_sections on document generation & sections on create_journey)
+  const nestedSections = Array.isArray(journeyAction.parameters.preview_sections)
+    ? journeyAction.parameters.preview_sections
+    : journeyAction.parameters.sections;
   if (Array.isArray(nestedSections)) {
     nestedSections.forEach((rawSec, sIdx) => {
       if (!rawSec || typeof rawSec !== 'object') return;
@@ -428,25 +430,34 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
 
               {/* Metrics Pill Bar */}
               <div className="flex flex-wrap items-center gap-3 mt-3 pt-3 border-t border-emerald-200/40 dark:border-emerald-800/40 text-[11px] text-slate-600 dark:text-slate-300">
-                <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                  {journeyPlan.sections.length} Section{journeyPlan.sections.length !== 1 ? 's' : ''}
-                </span>
-                <span>•</span>
-                <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                  {journeyPlan.totalTopics} Topic{journeyPlan.totalTopics !== 1 ? 's' : ''}
-                </span>
-                {journeyPlan.totalNotes > 0 && (
+                {journeyPlan.sections.length > 0 ? (
                   <>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                      {journeyPlan.sections.length} Section{journeyPlan.sections.length !== 1 ? 's' : ''}
+                    </span>
                     <span>•</span>
                     <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                      {journeyPlan.totalNotes} Exercise/Note{journeyPlan.totalNotes !== 1 ? 's' : ''}
+                      {journeyPlan.totalTopics} Topic{journeyPlan.totalTopics !== 1 ? 's' : ''}
                     </span>
+                    {journeyPlan.totalNotes > 0 && (
+                      <>
+                        <span>•</span>
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                          {journeyPlan.totalNotes} Exercise/Note{journeyPlan.totalNotes !== 1 ? 's' : ''}
+                        </span>
+                      </>
+                    )}
                   </>
+                ) : (
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                    Full structured roadmap will be generated upon approval
+                  </span>
                 )}
               </div>
             </div>
 
             {/* Sections & Topics Accordion */}
+            {journeyPlan.sections.length > 0 && (
             <div className="space-y-2.5">
               <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 Curriculum Breakdown:
@@ -513,6 +524,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                 );
               })}
             </div>
+            )}
           </div>
         ) : (
           /* General Action Operations List (Updates, Deletes, Toggles) */
