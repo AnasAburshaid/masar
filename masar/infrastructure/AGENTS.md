@@ -93,7 +93,7 @@ masar/infrastructure/
 - **SQLite / PostgreSQL:** Relational database backends supported via standard connection strings.
 - **PyJWT:** JSON Web Token encoding, decoding, and signature verification.
 - **`hashlib` & `secrets`:** Salted PBKDF2 cryptography.
-- **`httpx`:** Synchronous streaming HTTP client for REST API communication with OpenRouter enforcing monotonic wall-clock request deadlines (`timeout_seconds`) and configurable reasoning control (`reasoning_enabled`, default `False`), with mock transport support for unit testing.
+- **`httpx`:** Synchronous streaming HTTP client for REST API communication with OpenRouter enforcing monotonic wall-clock request deadlines (`timeout_seconds`), `Retry-After`-aware retries, automatic fallback model failover (`fallback_models`), and configurable reasoning control (`reasoning_enabled`, default `False`), with mock transport support for unit testing.
 
 ---
 

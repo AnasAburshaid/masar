@@ -85,6 +85,11 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("MASAR_AI_REASONING_ENABLED", "AI_REASONING_ENABLED"),
         description="Enable extended chain-of-thought reasoning tokens on OpenRouter reasoning models",
     )
+    ai_fallback_models: list[str] = Field(
+        default=["nvidia/nemotron-3.5-lightning:free", "openrouter/free"],
+        validation_alias=AliasChoices("MASAR_AI_FALLBACK_MODELS", "AI_FALLBACK_MODELS"),
+        description="Ordered fallback models tried automatically on upstream 502/503/504/429/timeout",
+    )
     ai_temperature: float = Field(
         default=0.7,
         validation_alias=AliasChoices("MASAR_AI_TEMPERATURE", "AI_TEMPERATURE"),
