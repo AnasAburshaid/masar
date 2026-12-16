@@ -1,4 +1,5 @@
 export type DocumentFileType = 'pdf' | 'text' | 'markdown';
+export type DocumentExtractionStatus = 'uploaded' | 'extracted' | 'failed';
 
 export interface DocumentItem {
   id: number;
@@ -8,6 +9,10 @@ export interface DocumentItem {
   file_size_bytes: number;
   file_size_display?: string;
   summary?: string | null;
+  extraction_status?: DocumentExtractionStatus;
+  extraction_error?: string | null;
+  last_extracted_at?: string | null;
+  extracted_item_count?: number;
   created_at: string;
 }
 

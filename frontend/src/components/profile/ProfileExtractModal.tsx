@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import type { DocumentItem } from '@/types/document';
 
 interface ProfileExtractModalProps {
@@ -8,8 +8,10 @@ interface ProfileExtractModalProps {
   documents: DocumentItem[];
   selectedDocId: number | null;
   isLoadingDocs: boolean;
+  isUploadingDoc?: boolean;
   isExtracting: boolean;
   onSelectDocId: (id: number) => void;
+  onUploadAndSelect?: (file: File) => Promise<void>;
   onClose: () => void;
   onExtract: () => void;
 }
@@ -19,11 +21,15 @@ export function ProfileExtractModal({
   documents,
   selectedDocId,
   isLoadingDocs,
+  isUploadingDoc = false,
   isExtracting,
   onSelectDocId,
+  onUploadAndSelect,
   onClose,
   onExtract,
 }: ProfileExtractModalProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   if (!isOpen) return null;
 
   return (
@@ -55,20 +61,49 @@ export function ProfileExtractModal({
 
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
           <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-            Select an uploaded CV, project doc, or syllabus. Masar will extract verified technical skills and structured projects (skipping duplicates and ignoring unfamiliar terms) for your approval.
+            Choose a document from your Document Library or upload a new PDF, TXT, or Markdown file. Extracted skills, projects, experience, and education always enter your review queue before updating your profile.
           </p>
+
+          {onUploadAndSelect && (
+            <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-dashed border-[var(--border-strong)] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[var(--text-main)]">Upload new file</p>
+                <p className="text-[11px] text-[var(--text-muted)]">PDF, TXT, or MD up to 10 MB</p>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.txt,.text,.md,.markdown"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    void onUploadAndSelect(file);
+                    e.target.value = '';
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploadingDoc || isExtracting}
+                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                {isUploadingDoc ? 'Uploading...' : 'Choose file'}
+              </button>
+            </div>
+          )}
 
           {isLoadingDocs ? (
             <div className="py-6 text-center text-xs text-[var(--text-muted)]">
               Loading documents...
             </div>
           ) : documents.length === 0 ? (
-            <div className="py-6 text-center text-xs text-[var(--text-muted)] space-y-1.5">
-              <p>No documents uploaded yet.</p>
-              <p>Upload a document in AI Mentor first.</p>
+            <div className="py-4 text-center text-xs text-[var(--text-muted)]">
+              No uploaded documents yet. Upload one above to begin extraction.
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <label className="block text-xs font-medium text-[var(--text-main)]">
                 Select Document
               </label>
@@ -80,6 +115,11 @@ export function ProfileExtractModal({
                 {documents.map((doc) => (
                   <option key={doc.id} value={doc.id}>
                     {doc.filename} ({doc.file_type})
+                    {doc.extraction_status === 'failed'
+                      ? ' - Retry failed'
+                      : doc.extraction_status === 'extracted'
+                        ? ' - Processed'
+                        : ''}
                   </option>
                 ))}
               </select>
@@ -99,7 +139,7 @@ export function ProfileExtractModal({
             <button
               type="button"
               onClick={onExtract}
-              disabled={isExtracting || !selectedDocId}
+              disabled={isExtracting || isUploadingDoc || !selectedDocId}
               className="px-4 py-2 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 cursor-pointer"
             >
               {isExtracting ? 'Analyzing...' : 'Extract profile items'}

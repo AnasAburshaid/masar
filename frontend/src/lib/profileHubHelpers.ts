@@ -14,7 +14,8 @@ export type ProfileHubSectionId =
   | 'education'
   | 'languages'
   | 'goals'
-  | 'knowledge';
+  | 'knowledge'
+  | 'documents';
 
 export interface ProfileHubSectionDef {
   id: ProfileHubSectionId;
@@ -90,6 +91,14 @@ export const HUB_SECTIONS: ProfileHubSectionDef[] = [
     categories: ['knowledge'],
     defaultAddCategory: 'knowledge',
   },
+  {
+    id: 'documents',
+    label: 'Document Library',
+    shortLabel: 'Documents',
+    description: 'Upload resumes, project specs, or syllabi to extract and verify profile details.',
+    categories: [],
+    defaultAddCategory: 'skill',
+  },
 ];
 
 export const SECTION_BY_CATEGORY: Record<ProfileCategory, ProfileHubSectionId> = {
@@ -145,13 +154,18 @@ export interface VisibleHubSection extends ProfileHubSectionDef {
  */
 export function getVisibleHubSections(
   confirmedItems: ProfileItem[],
-  activeSectionId: ProfileHubSectionId = 'overview'
+  activeSectionId: ProfileHubSectionId = 'overview',
+  documentCount = 0
 ): VisibleHubSection[] {
   const result: VisibleHubSection[] = [];
 
   for (const def of HUB_SECTIONS) {
     if (def.id === 'overview') {
       result.push({ ...def, count: confirmedItems.length });
+      continue;
+    }
+    if (def.id === 'documents') {
+      result.push({ ...def, count: documentCount });
       continue;
     }
     const count = getItemsForHubSection(confirmedItems, def.id).length;
@@ -161,6 +175,20 @@ export function getVisibleHubSections(
   }
 
   return result;
+}
+
+export function canonicalProfileKey(name: string): string {
+  const cleaned = name.trim().toLowerCase().replace(/[\s._-]+/g, '');
+  const aliases: Record<string, string> = {
+    csharp: 'c#',
+    cpp: 'c++',
+    fsharp: 'f#',
+    nodejs: 'node',
+    reactjs: 'react',
+    vuejs: 'vue',
+    angularjs: 'angular',
+  };
+  return aliases[cleaned] ?? cleaned;
 }
 
 export function getTopSkillsHighlight(

@@ -140,11 +140,22 @@ class LearningProfileResponseSchema(BaseModel):
     total_items: int
 
 
+class ProfileExtractionConflictSchema(BaseModel):
+    """Details when extracted document data differs from an existing profile entry."""
+
+    name: str
+    category: str
+    existing_summary: str
+    extracted_summary: str
+    reason: str
+
+
 class ProfileExtractionResponseSchema(BaseModel):
     """Response returned when items are extracted from a document or conversation."""
 
     extracted_items: list[ProfileItemSchema]
     skipped_duplicates: list[str] = Field(default_factory=list)
     ignored_unknown: list[str] = Field(default_factory=list)
+    potential_conflicts: list[ProfileExtractionConflictSchema] = Field(default_factory=list)
     source_type: str
     source_id: int

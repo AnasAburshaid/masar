@@ -340,6 +340,68 @@ class TestProfileService(unittest.TestCase):
         self.assertIsNone(updated_exp.organization)
         self.assertEqual(updated_exp.end_date, "2026-12")
 
+    def test_document_extraction_status_conflicts_and_retry(self) -> None:
+        self.service.add_item(
+            user_id=1,
+            name="Python",
+            category="language",
+            level="beginner",
+            is_confirmed=True,
+        )
+
+        # Simulate scanned PDF placeholder -> fails gracefully and persists failed status
+        scanned_doc = self.doc_service.upload_document(
+            user_id=1,
+            filename="scanned.txt",
+            content_bytes=b"[Note: This PDF appears to be scanned or contains only images without embedded text layer.]",
+        )
+        from masar.domain.exceptions.document import DocumentExtractionError
+
+        with self.assertRaises(DocumentExtractionError):
+            self.service.extract_from_document_with_report(
+                user_id=1,
+                document_id=scanned_doc.id or 1,
+            )
+        reloaded_scanned = self.doc_service.get_document(scanned_doc.id or 1, user_id=1)
+        self.assertEqual(reloaded_scanned.extraction_status, "failed")
+        self.assertIn("No readable text", reloaded_scanned.extraction_error or "")
+
+        # Upload real CV, simulate malformed response -> failure -> retry succeeds cleanly
+        cv_doc = self.doc_service.upload_document(
+            user_id=1,
+            filename="cv_2026.md",
+            content_bytes=b"Senior Backend Engineer using expert Python, Go, and Cloud Infra.",
+        )
+        self.mock_ai.enqueue_response("not valid json response")
+        with self.assertRaises(DocumentExtractionError):
+            self.service.extract_from_document_with_report(
+                user_id=1,
+                document_id=cv_doc.id or 1,
+            )
+        failed_cv = self.doc_service.get_document(cv_doc.id or 1, user_id=1)
+        self.assertEqual(failed_cv.extraction_status, "failed")
+
+        self.mock_ai.enqueue_response(
+            '{"items": ['
+            '{"name": "Python", "category": "language", "level": "expert", "description": "6 years backend"},'
+            '{"name": "Go", "category": "language", "level": "intermediate", "description": "Microservices"}'
+            ']}'
+        )
+        report = self.service.extract_from_document_with_report(
+            user_id=1,
+            document_id=cv_doc.id or 1,
+        )
+        succeeded_cv = self.doc_service.get_document(cv_doc.id or 1, user_id=1)
+        self.assertEqual(succeeded_cv.extraction_status, "extracted")
+        self.assertIsNone(succeeded_cv.extraction_error)
+        self.assertEqual(succeeded_cv.extracted_item_count, 1)
+        self.assertEqual([i.name for i in report.extracted_items], ["Go"])
+        self.assertEqual(len(report.potential_conflicts), 1)
+        self.assertEqual(report.potential_conflicts[0].name, "Python")
+        # Confirmed item must NEVER be silently overwritten
+        confirmed_python = self.service.get_profile(1).confirmed_items[0]
+        self.assertEqual(confirmed_python.level, "beginner")
+
 
 if __name__ == "__main__":
     unittest.main()

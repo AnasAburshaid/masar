@@ -91,7 +91,7 @@ masar/infrastructure/
 
 - **Python 3.12+:** Core language runtime.
 - **SQLAlchemy 2.0:** High-performance ORM and Core SQL query builder (`Mapped`, `mapped_column`, `relationship`, `select`, `Session`).
-- **Alembic:** Database schema migrations (`alembic.ini`, `alembic/versions/` through `011_enrich_profile_items.py`; revision schedules are unique per user and target with optional revision_assessment_id, revision_sessions track active review work, notifications enforce unique (user_id, schedule_id, due_cycle_at), and profile_items carry structured organization/role/dates/is_current/highlights/status metadata).
+- **Alembic:** Database schema migrations (`alembic.ini`, `alembic/versions/` through `012_add_document_extraction_status.py`; revision schedules are unique per user and target with optional revision_assessment_id, revision_sessions track active review work, notifications enforce unique (user_id, schedule_id, due_cycle_at), profile_items carry structured organization/role/dates/is_current/highlights/status metadata, and documents persist extraction_status/extraction_error/last_extracted_at/extracted_item_count).
 - **SQLite / PostgreSQL:** Relational database backends supported via standard connection strings.
 - **PyJWT:** JSON Web Token encoding, decoding, and signature verification.
 - **`hashlib` & `secrets`:** Salted PBKDF2 cryptography.

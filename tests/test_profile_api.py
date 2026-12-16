@@ -263,6 +263,12 @@ class TestProfileAPI(unittest.TestCase):
         self.assertEqual(payload["skipped_duplicates"], ["Next.js"])
         self.assertEqual(payload["ignored_unknown"], ["ZorgLang99"])
 
+        # Document listing reflects extracted status and item count
+        docs_after = self.client.get("/documents", headers=self.headers_a).json()
+        self.assertEqual(len(docs_after), 1)
+        self.assertEqual(docs_after[0]["extraction_status"], "extracted")
+        self.assertEqual(docs_after[0]["extracted_item_count"], 1)
+
     def test_sqlite_alembic_011_and_education_experience_goal_api_persistence(self) -> None:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             db_path = Path(tmp) / "profile_011.db"
@@ -285,6 +291,16 @@ class TestProfileAPI(unittest.TestCase):
                         "status",
                     }
                     <= cols
+                )
+                doc_cols = {c["name"] for c in inspect(engine).get_columns("documents")}
+                self.assertTrue(
+                    {
+                        "extraction_status",
+                        "extraction_error",
+                        "last_extracted_at",
+                        "extracted_item_count",
+                    }
+                    <= doc_cols
                 )
             finally:
                 engine.dispose()

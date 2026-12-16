@@ -34,6 +34,16 @@ class JsonDocumentRepository(DocumentRepository):
         else:
             created_dt = datetime.now(timezone.utc)
 
+        last_ext = item.get("last_extracted_at")
+        last_ext_dt: Optional[datetime] = None
+        if isinstance(last_ext, str):
+            try:
+                last_ext_dt = datetime.fromisoformat(last_ext)
+            except ValueError:
+                last_ext_dt = None
+        elif isinstance(last_ext, datetime):
+            last_ext_dt = last_ext
+
         return Document(
             id=item["id"],
             user_id=item["user_id"],
@@ -42,6 +52,10 @@ class JsonDocumentRepository(DocumentRepository):
             file_size_bytes=item["file_size_bytes"],
             extracted_text=item["extracted_text"],
             summary=item.get("summary"),
+            extraction_status=item.get("extraction_status") or "uploaded",
+            extraction_error=item.get("extraction_error"),
+            last_extracted_at=last_ext_dt,
+            extracted_item_count=int(item.get("extracted_item_count") or 0),
             created_at=created_dt,
         )
 
@@ -54,6 +68,12 @@ class JsonDocumentRepository(DocumentRepository):
             "file_size_bytes": doc.file_size_bytes,
             "extracted_text": doc.extracted_text,
             "summary": doc.summary,
+            "extraction_status": doc.extraction_status,
+            "extraction_error": doc.extraction_error,
+            "last_extracted_at": (
+                doc.last_extracted_at.isoformat() if doc.last_extracted_at else None
+            ),
+            "extracted_item_count": doc.extracted_item_count,
             "created_at": doc.created_at.isoformat() if doc.created_at else None,
         }
 

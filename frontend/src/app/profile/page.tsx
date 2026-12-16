@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ProfileDeleteConfirmModal } from '@/components/profile/ProfileDeleteConfirmModal';
+import { ProfileDocumentDeleteModal } from '@/components/profile/ProfileDocumentDeleteModal';
+import { ProfileDocumentDetailModal } from '@/components/profile/ProfileDocumentDetailModal';
+import { ProfileDocumentsPanel } from '@/components/profile/ProfileDocumentsPanel';
 import { ProfileExtractModal } from '@/components/profile/ProfileExtractModal';
 import { ProfileHubNav } from '@/components/profile/ProfileHubNav';
 import { ProfileItemDetailModal } from '@/components/profile/ProfileItemDetailModal';
@@ -30,6 +33,7 @@ import type { DocumentItem } from '@/types/document';
 import type {
   LearningProfile,
   ProfileCategory,
+  ProfileExtractionConflict,
   ProfileItem,
 } from '@/types/profile';
 
@@ -73,20 +77,44 @@ function ProfileContent() {
   });
   const [isSavingItem, setIsSavingItem] = useState(false);
 
-  // Extract from Document Modal state
+  // Extract & Document Library state
   const [isExtractModalOpen, setIsExtractModalOpen] = useState(false);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [selectedDocId, setSelectedDocId] = useState<number | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
-  const [isLoadingDocs, setIsLoadingDocs] = useState(false);
+  const [extractingDocId, setExtractingDocId] = useState<number | null>(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [isLoadingDocs, setIsLoadingDocs] = useState(true);
+  const [inspectingDocument, setInspectingDocument] = useState<DocumentItem | null>(null);
+  const [pendingDeleteDocument, setPendingDeleteDocument] = useState<DocumentItem | null>(null);
+  const [isDeletingDocument, setIsDeletingDocument] = useState(false);
+  const [sourceDocFilterId, setSourceDocFilterId] = useState<number | null>(null);
+  const [isBatchConfirming, setIsBatchConfirming] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   const [extractionNotice, setExtractionNotice] = useState<{
+    filename?: string;
     extractedCount: number;
     skippedDuplicates: string[];
     ignoredUnknown: string[];
+    potentialConflicts: ProfileExtractionConflict[];
   } | null>(null);
 
   const [actionInProgressId, setActionInProgressId] = useState<number | null>(null);
+
+  const refreshDocuments = useCallback(async () => {
+    try {
+      const docs = await documentService.listDocuments();
+      setDocuments(docs);
+      setSelectedDocId((prev) => prev ?? (docs[0]?.id ?? null));
+      setInspectingDocument((prev) =>
+        prev ? docs.find((d) => d.id === prev.id) || prev : null
+      );
+    } catch {
+      // Non-fatal if background doc refresh fails
+    } finally {
+      setIsLoadingDocs(false);
+    }
+  }, []);
 
   const refreshProfile = useCallback(async () => {
     try {
@@ -107,27 +135,35 @@ function ProfileContent() {
   useEffect(() => {
     let isMounted = true;
 
-    profileService.getProfile().then(
-      (data) => {
-        if (isMounted) {
-          setProfile(data);
-          setBioInput(data.bio || '');
-          setIsLoading(false);
-        }
-      },
-      (err: unknown) => {
-        if (isMounted) {
-          if (err instanceof ApiError) {
-            setErrorMsg(err.detail || err.message);
-          } else if (err instanceof Error) {
-            setErrorMsg(err.message);
-          } else {
-            setErrorMsg('Failed to load profile.');
-          }
-          setIsLoading(false);
+    Promise.allSettled([
+      profileService.getProfile(),
+      documentService.listDocuments(),
+    ]).then(([profileResult, docsResult]) => {
+      if (!isMounted) return;
+      if (profileResult.status === 'fulfilled') {
+        setProfile(profileResult.value);
+        setBioInput(profileResult.value.bio || '');
+      } else {
+        const err = profileResult.reason;
+        if (err instanceof ApiError) {
+          setErrorMsg(err.detail || err.message);
+        } else if (err instanceof Error) {
+          setErrorMsg(err.message);
+        } else {
+          setErrorMsg('Failed to load profile.');
         }
       }
-    );
+
+      if (docsResult.status === 'fulfilled') {
+        setDocuments(docsResult.value);
+        if (docsResult.value.length > 0) {
+          setSelectedDocId(docsResult.value[0].id);
+        }
+      }
+
+      setIsLoading(false);
+      setIsLoadingDocs(false);
+    });
 
     return () => {
       isMounted = false;
@@ -137,9 +173,17 @@ function ProfileContent() {
   const confirmedList = useMemo(() => profile?.confirmed_items || [], [profile]);
   const inferredList = useMemo(() => profile?.inferred_items || [], [profile]);
 
+  const documentsById = useMemo(() => {
+    const map: Record<number, DocumentItem> = {};
+    for (const doc of documents) {
+      map[doc.id] = doc;
+    }
+    return map;
+  }, [documents]);
+
   const visibleSections = useMemo(
-    () => getVisibleHubSections(confirmedList, activeSection),
-    [confirmedList, activeSection]
+    () => getVisibleHubSections(confirmedList, activeSection, documents.length),
+    [confirmedList, activeSection, documents.length]
   );
 
   const activeSectionDef = useMemo(
@@ -324,6 +368,129 @@ function ProfileContent() {
     }
   };
 
+  const runExtractionForDocument = async (docId: number, filename?: string) => {
+    setExtractingDocId(docId);
+    setIsExtracting(true);
+    setErrorMsg(null);
+    try {
+      const res = await profileService.extractFromDocument(docId);
+      setIsExtractModalOpen(false);
+      setExtractionNotice({
+        filename: filename || documentsById[docId]?.filename,
+        extractedCount: res.extracted_items.length,
+        skippedDuplicates: res.skipped_duplicates || [],
+        ignoredUnknown: res.ignored_unknown || [],
+        potentialConflicts: res.potential_conflicts || [],
+      });
+      setSourceDocFilterId(null);
+      setIsReviewExpanded(true);
+      setSuccessMsg(
+        `Extracted ${res.extracted_items.length} new profile ${
+          res.extracted_items.length === 1 ? 'item' : 'items'
+        } awaiting confirmation.`
+      );
+      await Promise.all([refreshProfile(), refreshDocuments()]);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.detail || err.message : 'Extraction failed.');
+      await refreshDocuments();
+    } finally {
+      setIsExtracting(false);
+      setExtractingDocId(null);
+    }
+  };
+
+  const validateUploadFile = (file: File): string | null => {
+    const lowerName = file.name.toLowerCase();
+    const validExt = ['.pdf', '.txt', '.text', '.md', '.markdown'].some((ext) =>
+      lowerName.endsWith(ext)
+    );
+    if (!validExt) {
+      return `Unsupported file type for '${file.name}'. Allowed formats: PDF (.pdf), Text (.txt), or Markdown (.md).`;
+    }
+    if (file.size === 0) {
+      return `File '${file.name}' is empty (0 bytes).`;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      return `File '${file.name}' exceeds the 10 MB limit.`;
+    }
+    return null;
+  };
+
+  const handleUploadFile = async (file: File, autoExtract: boolean) => {
+    const validationError = validateUploadFile(file);
+    if (validationError) {
+      setErrorMsg(validationError);
+      return;
+    }
+
+    setIsUploadingDoc(true);
+    setErrorMsg(null);
+    try {
+      const uploaded = await documentService.uploadDocument(file);
+      setDocuments((prev) => [uploaded, ...prev]);
+      setSelectedDocId(uploaded.id);
+      setSuccessMsg(`Uploaded '${uploaded.filename}' to your Document Library.`);
+      if (autoExtract) {
+        await runExtractionForDocument(uploaded.id, uploaded.filename);
+      } else {
+        await refreshDocuments();
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError ? err.detail || err.message : 'Document upload failed.'
+      );
+    } finally {
+      setIsUploadingDoc(false);
+    }
+  };
+
+  const executeDeleteDocument = async (doc: DocumentItem) => {
+    setIsDeletingDocument(true);
+    setErrorMsg(null);
+    try {
+      await documentService.deleteDocument(doc.id);
+      setPendingDeleteDocument(null);
+      if (inspectingDocument?.id === doc.id) {
+        setInspectingDocument(null);
+      }
+      if (sourceDocFilterId === doc.id) {
+        setSourceDocFilterId(null);
+      }
+      setSuccessMsg(`Deleted '${doc.filename}' from your Document Library.`);
+      await refreshDocuments();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError ? err.detail || err.message : 'Failed to delete document.'
+      );
+    } finally {
+      setIsDeletingDocument(false);
+    }
+  };
+
+  const handleConfirmAllVisible = async (itemsToConfirm: ProfileItem[]) => {
+    if (itemsToConfirm.length === 0) return;
+    setIsBatchConfirming(true);
+    setErrorMsg(null);
+    let confirmedCount = 0;
+    try {
+      for (const item of itemsToConfirm) {
+        await profileService.confirmItem(item.id);
+        confirmedCount += 1;
+      }
+      setSuccessMsg(
+        `Confirmed ${confirmedCount} extracted ${confirmedCount === 1 ? 'item' : 'items'}.`
+      );
+      await refreshProfile();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError ? err.detail || err.message : 'Failed while confirming items.'
+      );
+      await refreshProfile();
+    } finally {
+      setIsBatchConfirming(false);
+    }
+  };
+
   const openExtractModal = async () => {
     setIsExtractModalOpen(true);
     setIsLoadingDocs(true);
@@ -343,29 +510,11 @@ function ProfileContent() {
 
   const handleExtractFromDocument = async () => {
     if (!selectedDocId) return;
-    setIsExtracting(true);
-    setErrorMsg(null);
-    try {
-      const res = await profileService.extractFromDocument(selectedDocId);
-      setIsExtractModalOpen(false);
-      setExtractionNotice({
-        extractedCount: res.extracted_items.length,
-        skippedDuplicates: res.skipped_duplicates || [],
-        ignoredUnknown: res.ignored_unknown || [],
-      });
-      setIsReviewExpanded(true);
-      setSuccessMsg(
-        `Extracted ${res.extracted_items.length} new profile ${res.extracted_items.length === 1 ? 'item' : 'items'} awaiting confirmation.`
-      );
-      await refreshProfile();
-    } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.detail || err.message : 'Extraction failed.');
-    } finally {
-      setIsExtracting(false);
-    }
+    await runExtractionForDocument(selectedDocId);
   };
 
-  const handleJumpToPendingReview = () => {
+  const handleJumpToPendingReview = (docId?: number) => {
+    setSourceDocFilterId(docId ?? null);
     setIsReviewExpanded(true);
     setTimeout(() => {
       document.getElementById('profile-pending-review')?.scrollIntoView({
@@ -436,7 +585,9 @@ function ProfileContent() {
         <div className="p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs space-y-2">
           <div className="flex items-start justify-between gap-3">
             <p className="font-semibold text-[var(--text-main)]">
-              Document analysis complete: added {extractionNotice.extractedCount} new{' '}
+              Document analysis complete
+              {extractionNotice.filename ? ` (${extractionNotice.filename})` : ''}: added{' '}
+              {extractionNotice.extractedCount} new{' '}
               {extractionNotice.extractedCount === 1 ? 'item' : 'items'} for review.
             </p>
             <button
@@ -450,10 +601,25 @@ function ProfileContent() {
           {extractionNotice.skippedDuplicates.length > 0 && (
             <p className="text-[var(--text-muted)]">
               <span className="font-medium text-amber-600 dark:text-amber-400">
-                Duplicates skipped ({extractionNotice.skippedDuplicates.length}):
+                Already in profile ({extractionNotice.skippedDuplicates.length}):
               </span>{' '}
               {extractionNotice.skippedDuplicates.join(', ')}
             </p>
+          )}
+          {extractionNotice.potentialConflicts.length > 0 && (
+            <div className="p-3 rounded-lg bg-amber-500/8 border border-amber-500/25 space-y-1.5">
+              <p className="font-medium text-amber-800 dark:text-amber-300">
+                Differing details found ({extractionNotice.potentialConflicts.length}) — existing items were preserved:
+              </p>
+              <ul className="space-y-1 text-[11px] text-[var(--text-muted)]">
+                {extractionNotice.potentialConflicts.map((conflict) => (
+                  <li key={`${conflict.name}-${conflict.category}`}>
+                    <span className="font-semibold text-[var(--text-main)]">{conflict.name}:</span>{' '}
+                    {conflict.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {extractionNotice.ignoredUnknown.length > 0 && (
             <p className="text-[var(--text-muted)]">
@@ -469,12 +635,19 @@ function ProfileContent() {
       {/* Pending AI Review Banner */}
       <ProfileReviewBanner
         items={inferredList}
+        confirmedItems={confirmedList}
+        documentsById={documentsById}
+        sourceDocFilterId={sourceDocFilterId}
         actionInProgressId={actionInProgressId}
+        isBatchConfirming={isBatchConfirming}
         isExpanded={isReviewExpanded}
         onToggleExpand={() => setIsReviewExpanded((prev) => !prev)}
+        onClearSourceDocFilter={() => setSourceDocFilterId(null)}
+        onInspectDocument={(doc) => setInspectingDocument(doc)}
         onEdit={openEditModal}
         onDismiss={(item) => setPendingDeleteItem(item)}
         onConfirm={handleConfirmItem}
+        onConfirmAllVisible={(visible) => void handleConfirmAllVisible(visible)}
       />
 
       {/* Main Responsive Two-Pane Hub Layout */}
@@ -490,7 +663,7 @@ function ProfileContent() {
             onSelectSection={setActiveSection}
             completenessScore={completeness.score}
             inferredCount={inferredList.length}
-            onReviewPending={handleJumpToPendingReview}
+            onReviewPending={() => handleJumpToPendingReview()}
           />
 
           <div className="flex-1 min-w-0 w-full">
@@ -514,7 +687,21 @@ function ProfileContent() {
                 onOpenAddModal={openAddModal}
                 onOpenEditModal={openEditModal}
                 onInspectItem={(item) => setInspectingItem(item)}
-                onReviewPending={handleJumpToPendingReview}
+                onReviewPending={() => handleJumpToPendingReview()}
+              />
+            ) : activeSection === 'documents' ? (
+              <ProfileDocumentsPanel
+                documents={documents}
+                isLoadingDocs={isLoadingDocs}
+                isUploading={isUploadingDoc}
+                extractingDocId={extractingDocId}
+                confirmedItems={confirmedList}
+                inferredItems={inferredList}
+                onUploadFile={handleUploadFile}
+                onExtractDocument={(doc) => runExtractionForDocument(doc.id, doc.filename)}
+                onInspectDocument={(doc) => setInspectingDocument(doc)}
+                onRequestDeleteDocument={(doc) => setPendingDeleteDocument(doc)}
+                onJumpToReview={(docId) => handleJumpToPendingReview(docId)}
               />
             ) : (
               activeSectionDef && (
@@ -522,9 +709,11 @@ function ProfileContent() {
                   key={activeSectionDef.id}
                   section={activeSectionDef}
                   items={sectionItems}
+                  documentsById={documentsById}
                   actionInProgressId={actionInProgressId}
                   onAddItem={openAddModal}
                   onInspectItem={(item) => setInspectingItem(item)}
+                  onInspectDocument={(doc) => setInspectingDocument(doc)}
                   onEditItem={openEditModal}
                   onDeleteItem={(item) => setPendingDeleteItem(item)}
                 />
@@ -537,9 +726,59 @@ function ProfileContent() {
       {/* Inspect Detail Modal */}
       <ProfileItemDetailModal
         item={inspectingItem}
+        documentsById={documentsById}
         onClose={() => setInspectingItem(null)}
         onEdit={openEditModal}
         onRequestDelete={(item) => setPendingDeleteItem(item)}
+        onInspectDocument={(doc) => {
+          setInspectingItem(null);
+          setInspectingDocument(doc);
+        }}
+      />
+
+      {/* Document Inspector Modal */}
+      <ProfileDocumentDetailModal
+        document={inspectingDocument}
+        linkedItems={[...confirmedList, ...inferredList].filter(
+          (i) => i.source_type === 'document' && i.source_id === inspectingDocument?.id
+        )}
+        onClose={() => setInspectingDocument(null)}
+        onExtractDocument={(doc) => runExtractionForDocument(doc.id, doc.filename)}
+        onDocumentUpdated={(updatedDoc) =>
+          setDocuments((prev) =>
+            prev.map((d) => (d.id === updatedDoc.id ? updatedDoc : d))
+          )
+        }
+        onInspectProfileItem={(item) => {
+          setInspectingDocument(null);
+          setInspectingItem(item);
+        }}
+      />
+
+      {/* Document Safe Delete Modal */}
+      <ProfileDocumentDeleteModal
+        document={pendingDeleteDocument}
+        linkedConfirmedCount={
+          pendingDeleteDocument
+            ? confirmedList.filter(
+                (i) => i.source_type === 'document' && i.source_id === pendingDeleteDocument.id
+              ).length
+            : 0
+        }
+        linkedPendingCount={
+          pendingDeleteDocument
+            ? inferredList.filter(
+                (i) => i.source_type === 'document' && i.source_id === pendingDeleteDocument.id
+              ).length
+            : 0
+        }
+        isDeleting={isDeletingDocument}
+        onCancel={() => setPendingDeleteDocument(null)}
+        onConfirm={() => {
+          if (pendingDeleteDocument) {
+            void executeDeleteDocument(pendingDeleteDocument);
+          }
+        }}
       />
 
       {/* Delete Confirmation Modal */}
@@ -576,8 +815,10 @@ function ProfileContent() {
         documents={documents}
         selectedDocId={selectedDocId}
         isLoadingDocs={isLoadingDocs}
+        isUploadingDoc={isUploadingDoc}
         isExtracting={isExtracting}
         onSelectDocId={setSelectedDocId}
+        onUploadAndSelect={(file) => handleUploadFile(file, false)}
         onClose={() => setIsExtractModalOpen(false)}
         onExtract={handleExtractFromDocument}
       />

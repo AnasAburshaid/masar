@@ -84,6 +84,10 @@ class StorageDocumentRecord(StorageRecordBase):
     file_size_bytes: int = Field(..., gt=0)
     extracted_text: str = Field(...)
     summary: str | None = Field(default=None)
+    extraction_status: str = Field(default="uploaded")
+    extraction_error: str | None = Field(default=None)
+    last_extracted_at: str | None = Field(default=None)
+    extracted_item_count: int = Field(default=0, ge=0)
     created_at: str | None = Field(default=None)
 
 

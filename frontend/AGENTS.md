@@ -18,7 +18,7 @@ frontend/
 │   │   ├── login/page.tsx      # Sign-in page with centered Masar identity and atmospheric dual-theme backdrop
 │   │   ├── register/page.tsx   # Sign-up page matching centered Masar identity & atmospheric dual-theme backdrop
 │   │   ├── dashboard/page.tsx  # Progress dashboard, KPI grid, roadmap distribution meter
-│   │   ├── profile/page.tsx    # Knowledge profile hub (overview, completeness, populated section nav, review banner, modals)
+│   │   ├── profile/page.tsx    # Knowledge profile hub (overview, document library, completeness, populated section nav, review banner, modals)
 │   │   ├── journeys/
 │   │   │   ├── page.tsx        # Journeys grid with inline progress bars, durations, target skills, Import PDF modal, & pinned modals
 │   │   │   ├── [id]/page.tsx   # Learning Journey Overview dashboard (metadata hero, full edit modal, phase/item reordering, & destructive confirmation)
@@ -37,7 +37,7 @@ frontend/
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
 │   │   ├── journeys/           # JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal
-│   │   ├── profile/            # ProfileHubNav, ProfileOverviewPanel, ProfileReviewBanner, ProfileSectionList (category views + search/filter/sort), ProfileItemModal (category-adaptive), ProfileItemDetailModal, ProfileDeleteConfirmModal, ProfileExtractModal
+│   │   ├── profile/            # ProfileHubNav, ProfileOverviewPanel, ProfileDocumentsPanel, ProfileDocumentDetailModal, ProfileDocumentDeleteModal, ProfileReviewBanner, ProfileSectionList (source badges + search/filter/sort), ProfileSourceBadge, ProfileItemModal, ProfileItemDetailModal, ProfileDeleteConfirmModal, ProfileExtractModal
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
 │   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList
 │   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import type { DocumentItem } from '@/types/document';
 import type { ProfileCategory, ProfileItem, SkillLevel } from '@/types/profile';
 import {
   filterAndSortProfileItems,
@@ -11,13 +12,16 @@ import {
   type ProfileHubSectionDef,
   type ProfileSortMode,
 } from '@/lib/profileHubHelpers';
+import { ProfileSourceBadge } from '@/components/profile/ProfileSourceBadge';
 
 interface ProfileSectionListProps {
   section: ProfileHubSectionDef;
   items: ProfileItem[];
+  documentsById?: Record<number, DocumentItem>;
   actionInProgressId: number | null;
   onAddItem: (category: ProfileCategory) => void;
   onInspectItem: (item: ProfileItem) => void;
+  onInspectDocument?: (doc: DocumentItem) => void;
   onEditItem: (item: ProfileItem) => void;
   onDeleteItem: (item: ProfileItem) => void;
 }
@@ -56,9 +60,11 @@ function SkillLevelMeter({ level }: { level?: SkillLevel | null }) {
 export function ProfileSectionList({
   section,
   items,
+  documentsById = {},
   actionInProgressId,
   onAddItem,
   onInspectItem,
+  onInspectDocument,
   onEditItem,
   onDeleteItem,
 }: ProfileSectionListProps) {
@@ -330,9 +336,11 @@ export function ProfileSectionList({
                   )}
 
                   <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--text-muted)]">
-                    <span>
-                      Source: <span className="capitalize">{item.source_type}</span>
-                    </span>
+                    <ProfileSourceBadge
+                      item={item}
+                      documentsById={documentsById}
+                      onInspectDocument={onInspectDocument}
+                    />
                     <span>Updated {formatRelativeDateLabel(item.updated_at || item.created_at)}</span>
                   </div>
                 </div>

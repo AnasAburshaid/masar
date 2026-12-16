@@ -27,6 +27,10 @@ class SqlDocumentRepository(DocumentRepository):
             file_size_bytes=model.file_size_bytes,
             extracted_text=model.extracted_text,
             summary=model.summary,
+            extraction_status=model.extraction_status or "uploaded",
+            extraction_error=model.extraction_error,
+            last_extracted_at=model.last_extracted_at,
+            extracted_item_count=model.extracted_item_count or 0,
             created_at=model.created_at,
         )
 
@@ -38,6 +42,10 @@ class SqlDocumentRepository(DocumentRepository):
             file_size_bytes=document.file_size_bytes,
             extracted_text=document.extracted_text,
             summary=document.summary,
+            extraction_status=document.extraction_status,
+            extraction_error=document.extraction_error,
+            last_extracted_at=document.last_extracted_at,
+            extracted_item_count=document.extracted_item_count,
             created_at=document.created_at,
         )
         self._session.add(model)
@@ -69,6 +77,10 @@ class SqlDocumentRepository(DocumentRepository):
         model.file_size_bytes = document.file_size_bytes
         model.extracted_text = document.extracted_text
         model.summary = document.summary
+        model.extraction_status = document.extraction_status
+        model.extraction_error = document.extraction_error
+        model.last_extracted_at = document.last_extracted_at
+        model.extracted_item_count = document.extracted_item_count
         self._session.commit()
         self._session.refresh(model)
         return self._to_entity(model)
