@@ -5,38 +5,21 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
-
-const WORKSPACE_PREFIXES = ['/dashboard', '/journeys', '/profile', '/chat'];
+import { BrandMark, Button, LinkButton } from '@/components/ui';
+import { isWorkspaceRoute } from '@/lib/workspaceRoutes';
 
 function HeaderContent() {
   const { isAuthenticated, user, logout } = useAuth();
   const pathname = usePathname();
 
-  if (WORKSPACE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+  if (isWorkspaceRoute(pathname)) {
     return null;
   }
 
   return (
-    <header className="w-full border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/90 backdrop-blur-md sticky top-0 z-50 transition-colors duration-200">
+    <header className="w-full border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/95 backdrop-blur-sm sticky top-0 z-50 transition-colors duration-200">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-lg"
-        >
-          <div className="w-8 h-8 rounded-lg bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white dark:text-zinc-950 shadow-xs transition-transform group-hover:scale-[1.03]">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.4}
-                d="M13 10V3L4 14h7v7l9-11h-7z"
-              />
-            </svg>
-          </div>
-          <span className="text-base font-bold tracking-tight text-[var(--text-main)]">
-            Masar
-          </span>
-        </Link>
+        <BrandMark href="/" />
 
         <nav aria-label="Primary navigation" className="flex items-center gap-2 sm:gap-3">
           <ThemeToggle />
@@ -45,35 +28,30 @@ function HeaderContent() {
 
           {isAuthenticated ? (
             <>
-              <Link
-                href="/dashboard"
-                className="text-sm font-medium bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 px-4 py-2 rounded-lg active:scale-[0.98] transition-all"
-              >
+              <LinkButton href="/dashboard" variant="primary" size="md">
                 Open workspace
-              </Link>
-              <button
+              </LinkButton>
+              <Button
                 onClick={logout}
-                type="button"
+                variant="ghost"
+                size="sm"
                 title={user?.email ? `Signed in as ${user.email}` : 'Sign out'}
-                className="text-sm font-medium text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 px-3 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                className="hover:text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)]"
               >
                 Sign out
-              </button>
+              </Button>
             </>
           ) : (
             <>
               <Link
                 href="/login"
-                className="text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] px-3 py-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors"
+                className="text-xs sm:text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] px-3 py-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors"
               >
                 Sign in
               </Link>
-              <Link
-                href="/register"
-                className="text-sm font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 px-4 py-2 rounded-lg active:scale-[0.98] transition-all"
-              >
+              <LinkButton href="/register" variant="primary" size="md">
                 Get started
-              </Link>
+              </LinkButton>
             </>
           )}
         </nav>

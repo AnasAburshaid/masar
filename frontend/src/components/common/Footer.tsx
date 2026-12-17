@@ -4,14 +4,13 @@ import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-
-const WORKSPACE_PREFIXES = ['/dashboard', '/journeys', '/profile', '/chat'];
+import { isWorkspaceRoute } from '@/lib/workspaceRoutes';
 
 function FooterContent() {
   const { isAuthenticated } = useAuth();
   const pathname = usePathname();
 
-  if (WORKSPACE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+  if (isWorkspaceRoute(pathname)) {
     return null;
   }
 
@@ -20,7 +19,7 @@ function FooterContent() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-[var(--text-main)]">Masar</span>
-          <span className="text-[var(--border-strong)]" aria-hidden="true">·</span>
+          <span className="text-[var(--border-strong)]" aria-hidden="true">/</span>
           <span>Developer Learning Workspace</span>
         </div>
 

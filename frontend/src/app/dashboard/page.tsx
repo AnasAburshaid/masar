@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { Badge, Button, Card, EmptyState, LinkButton, ProgressBar } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { journeyService } from '@/services/api/journeys';
 import { progressService } from '@/services/api/progress';
@@ -165,16 +166,16 @@ function DashboardContent() {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="icon"
             onClick={() => fetchDashboardData(true)}
             disabled={isRefreshing || isLoading}
             aria-label="Refresh dashboard"
             title="Refresh dashboard"
-            className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60 cursor-pointer"
           >
             <svg
-              className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-teal-600 dark:text-teal-400' : ''}`}
+              className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-[var(--brand-accent)]' : ''}`}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -187,27 +188,21 @@ function DashboardContent() {
                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
               />
             </svg>
-          </button>
+          </Button>
 
-          <Link
-            href="/chat"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-          >
+          <LinkButton href="/chat" variant="secondary" size="md">
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
             </svg>
             <span>Ask AI</span>
-          </Link>
+          </LinkButton>
 
-          <Link
-            href="/journeys"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
-          >
+          <LinkButton href="/journeys" variant="primary" size="md">
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 4v16m8-8H4" />
             </svg>
             <span>New Journey</span>
-          </Link>
+          </LinkButton>
         </div>
       </header>
 
@@ -215,16 +210,16 @@ function DashboardContent() {
       {errorBanner && (
         <div
           role="alert"
-          className="px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 flex items-center justify-between gap-3 text-rose-800 dark:text-rose-200 text-xs"
+          className="px-4 py-3 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 text-[var(--status-danger-text)] text-xs"
         >
           <span>{errorBanner}</span>
-          <button
-            type="button"
+          <Button
+            variant="danger"
+            size="sm"
             onClick={() => fetchDashboardData(true)}
-            className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shrink-0 transition-colors cursor-pointer"
           >
             Retry
-          </button>
+          </Button>
         </div>
       )}
 
@@ -240,22 +235,19 @@ function DashboardContent() {
         <>
           {/* Focus Hero */}
           {spotlightJourney ? (
-            <section
+            <Card
               aria-label="Current learning focus"
-              className="rounded-2xl border border-teal-200/80 dark:border-teal-500/25 bg-gradient-to-br from-teal-50/80 via-[var(--bg-surface)] to-sky-50/70 dark:from-teal-950/35 dark:via-[var(--bg-surface)] dark:to-sky-950/25 p-6 sm:p-7"
+              padding="lg"
             >
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                 <div className="space-y-3 min-w-0 flex-1">
-                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-teal-700 dark:text-teal-300">
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
-                    <span>
-                      {spotlightCategory === 'in_progress'
-                        ? 'Current focus'
-                        : spotlightCategory === 'not_started'
-                          ? 'Up next'
-                          : 'Completed'}
-                    </span>
-                  </div>
+                  <Badge variant="brand" dot>
+                    {spotlightCategory === 'in_progress'
+                      ? 'Current focus'
+                      : spotlightCategory === 'not_started'
+                        ? 'Up next'
+                        : 'Completed'}
+                  </Badge>
 
                   <h2 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)] leading-snug">
                     {spotlightJourney.title}
@@ -263,12 +255,12 @@ function DashboardContent() {
 
                   {spotlightProgress && (
                     <div className="max-w-md space-y-1.5">
-                      <div className="w-full h-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300"
-                          style={{ width: `${spotlightProgress.percentage}%` }}
-                        />
-                      </div>
+                      <ProgressBar
+                        value={spotlightProgress.percentage}
+                        tone="brand"
+                        size="md"
+                        label={`${spotlightJourney.title} completion`}
+                      />
                       <p className="text-xs text-[var(--text-muted)] tabular-nums">
                         {spotlightProgress.completed_topics} of {spotlightProgress.total_topics} topics done ({spotlightProgress.percentage}%)
                       </p>
@@ -276,9 +268,10 @@ function DashboardContent() {
                   )}
 
                   <div className="pt-1">
-                    <Link
+                    <LinkButton
                       href={`/journeys/${spotlightJourney.id}`}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                      variant="primary"
+                      size="md"
                     >
                       <span>
                         {spotlightCategory === 'not_started' ? 'Start Journey' : 'Continue Learning'}
@@ -286,7 +279,7 @@ function DashboardContent() {
                       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 5l7 7-7 7" />
                       </svg>
-                    </Link>
+                    </LinkButton>
                   </div>
                 </div>
 
@@ -294,7 +287,7 @@ function DashboardContent() {
                 <div className="grid grid-cols-3 gap-6 lg:pl-8 lg:border-l border-[var(--border-subtle)] shrink-0">
                   <div>
                     <span className="text-xs text-[var(--text-muted)] block">Mastery</span>
-                    <span className="mt-1 block text-2xl font-semibold tabular-nums text-teal-700 dark:text-teal-300">
+                    <span className="mt-1 block text-2xl font-semibold tabular-nums text-[var(--brand-text)]">
                       {stats.overallPercentage}%
                     </span>
                   </div>
@@ -311,7 +304,7 @@ function DashboardContent() {
 
                   <Link
                     href="/revision"
-                    className="group rounded-lg -m-1.5 p-1.5 hover:bg-[var(--bg-surface)]/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                    className="group rounded-lg -m-1.5 p-1.5 hover:bg-[var(--bg-subtle)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]"
                   >
                     <span className="text-xs text-[var(--text-muted)] group-hover:text-[var(--text-main)] block">
                       Due today
@@ -319,7 +312,7 @@ function DashboardContent() {
                     <span
                       className={`mt-1 block text-2xl font-semibold tabular-nums ${
                         dueItems.length > 0
-                          ? 'text-amber-600 dark:text-amber-400'
+                          ? 'text-[var(--status-warning-text)]'
                           : 'text-[var(--text-main)]'
                       }`}
                     >
@@ -328,30 +321,22 @@ function DashboardContent() {
                   </Link>
                 </div>
               </div>
-            </section>
+            </Card>
           ) : (
-            <section className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-8 text-center space-y-3">
-              <h2 className="text-lg font-semibold text-[var(--text-main)]">
-                Create your first learning roadmap
-              </h2>
-              <p className="text-sm text-[var(--text-muted)] max-w-md mx-auto">
-                Build a journey manually or let AI Mentor design a week-by-week plan for you.
-              </p>
-              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  href="/journeys"
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors"
-                >
-                  Create Journey
-                </Link>
-                <Link
-                  href="/chat"
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/30 transition-colors"
-                >
-                  Plan with AI Mentor
-                </Link>
-              </div>
-            </section>
+            <EmptyState
+              title="Create your first learning roadmap"
+              description="Build a journey manually or let AI Mentor design a week-by-week plan for you."
+              actions={
+                <>
+                  <LinkButton href="/journeys" variant="primary" size="md">
+                    Create Journey
+                  </LinkButton>
+                  <LinkButton href="/chat" variant="secondary" size="md">
+                    Plan with AI Mentor
+                  </LinkButton>
+                </>
+              }
+            />
           )}
 
           {/* Your Journeys Grid */}
@@ -426,38 +411,38 @@ function DashboardContent() {
                     };
                     const category = getJourneyStatusCategory(prog);
 
-                    const badgeClass =
+                    const badgeVariant =
                       category === 'completed'
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        ? 'success'
                         : category === 'in_progress'
-                          ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
-                          : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]';
+                          ? 'info'
+                          : 'neutral';
 
-                    const barClass =
+                    const progressTone =
                       category === 'completed'
-                        ? 'bg-emerald-500'
+                        ? 'success'
                         : category === 'in_progress'
-                          ? 'bg-sky-500'
-                          : 'bg-slate-300 dark:bg-slate-600';
+                          ? 'brand'
+                          : 'neutral';
 
                     return (
                       <Link
                         key={journey.id}
                         href={`/journeys/${journey.id}`}
-                        className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-teal-500/45 p-5 flex flex-col justify-between gap-4 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                        className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--brand-border)] p-5 flex flex-col justify-between gap-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]"
                       >
                         <div className="space-y-2">
                           <div className="flex items-start justify-between gap-3">
-                            <h3 className="text-sm font-semibold text-[var(--text-main)] group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors leading-snug">
+                            <h3 className="text-sm font-semibold text-[var(--text-main)] group-hover:text-[var(--brand-text)] transition-colors leading-snug">
                               {journey.title}
                             </h3>
-                            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 ${badgeClass}`}>
+                            <Badge variant={badgeVariant}>
                               {category === 'completed'
                                 ? 'Done'
                                 : category === 'in_progress'
                                   ? 'Active'
                                   : 'New'}
-                            </span>
+                            </Badge>
                           </div>
 
                           {journey.description && (
@@ -468,12 +453,12 @@ function DashboardContent() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${barClass}`}
-                              style={{ width: `${prog.percentage}%` }}
-                            />
-                          </div>
+                          <ProgressBar
+                            value={prog.percentage}
+                            tone={progressTone}
+                            size="sm"
+                            label={`${journey.title} progress`}
+                          />
                           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] tabular-nums">
                             <span>
                               {prog.completed_topics} / {prog.total_topics} topics
@@ -499,12 +484,14 @@ function DashboardContent() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* 1. Revision Action */}
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
+              <Card className="flex flex-col justify-between gap-4">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        topDueItem ? 'bg-amber-500' : 'bg-emerald-500'
+                        topDueItem
+                          ? 'bg-[var(--status-warning-dot)]'
+                          : 'bg-[var(--status-success-dot)]'
                       }`}
                     />
                     <span className="text-xs font-medium text-[var(--text-muted)]">
@@ -529,22 +516,24 @@ function DashboardContent() {
                       ? `/revision?targetType=${topDueItem.target_type}&targetId=${topDueItem.target_id}`
                       : '/revision'
                   }
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-text)] hover:underline"
                 >
                   <span>{topDueItem ? 'Start review' : 'Open Revision Center'}</span>
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                 </Link>
-              </div>
+              </Card>
 
               {/* 2. Top Adaptive Insight */}
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
+              <Card className="flex flex-col justify-between gap-4">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        topGap ? 'bg-amber-500' : 'bg-sky-500'
+                        topGap
+                          ? 'bg-[var(--status-warning-dot)]'
+                          : 'bg-[var(--status-info-dot)]'
                       }`}
                     />
                     <span className="text-xs font-medium text-[var(--text-muted)]">
@@ -579,7 +568,7 @@ function DashboardContent() {
                         ? `/journeys/${topRecommendation.journey_id}`
                         : '/assessments'
                   }
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--status-info-text)] hover:underline"
                 >
                   <span>
                     {topGap?.related_journey_id || topRecommendation?.journey_id
@@ -590,14 +579,14 @@ function DashboardContent() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                 </Link>
-              </div>
+              </Card>
 
               {/* 3. AI Mentor */}
-              <div className="rounded-2xl border border-indigo-200/80 dark:border-indigo-500/25 bg-indigo-50/50 dark:bg-indigo-950/20 p-5 flex flex-col justify-between gap-4">
+              <Card className="flex flex-col justify-between gap-4">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-indigo-500" />
-                    <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                    <span className="w-2 h-2 rounded-full bg-[var(--brand-accent)]" />
+                    <span className="text-xs font-medium text-[var(--text-muted)]">
                       AI Mentor
                     </span>
                   </div>
@@ -611,14 +600,14 @@ function DashboardContent() {
 
                 <Link
                   href="/chat"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-text)] hover:underline"
                 >
                   <span>Open AI Mentor</span>
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                 </Link>
-              </div>
+              </Card>
             </div>
           </section>
         </>
