@@ -17,7 +17,7 @@ frontend/
 │   │   ├── globals.css         # Tailwind v4 import, @variant dark override, CSS tokens
 │   │   ├── login/page.tsx      # Sign-in page with centered Masar identity and atmospheric dual-theme backdrop
 │   │   ├── register/page.tsx   # Sign-up page matching centered Masar identity & atmospheric dual-theme backdrop
-│   │   ├── dashboard/page.tsx  # Progress dashboard, KPI grid, roadmap distribution meter
+│   │   ├── dashboard/page.tsx  # Action-oriented learning dashboard (Continue Learning spotlight, Today's Next Step, Revision Overview, mastery strip, Other Journeys, Recent Activity)
 │   │   ├── profile/page.tsx    # Knowledge profile hub (overview, document library, completeness, populated section nav, review banner, modals)
 │   │   ├── journeys/
 │   │   │   ├── page.tsx        # Journeys grid with inline progress bars, durations, target skills, Import PDF modal, & pinned modals
