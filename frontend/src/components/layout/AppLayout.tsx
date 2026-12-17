@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -19,9 +19,22 @@ interface AppLayoutProps {
 export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [dueRevisionCount, setDueRevisionCount] = useState<number>(0);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+
+  useEffect(() => {
+    if (!isMobileSidebarOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMobileSidebarOpen(false);
+        mobileMenuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileSidebarOpen]);
 
   useEffect(() => {
     let active = true;
@@ -136,10 +149,18 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   const mobileTitle = getWorkspacePageTitle(pathname);
 
   return (
-    <div className="flex-1 flex min-h-screen bg-[var(--bg-page)] transition-colors duration-200">
+    <div className="flex-1 flex min-h-screen bg-[var(--bg-page)] transition-colors duration-200 overflow-x-hidden">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--brand-accent)] focus:text-[var(--brand-on-accent)] focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Mobile sidebar backdrop */}
       {isMobileSidebarOpen && (
         <div
+          aria-hidden="true"
           className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs md:hidden"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
@@ -147,7 +168,9 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
 
       {/* Fixed Sidebar on Desktop, Slide-over Drawer on Mobile */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 h-screen bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 ${
+        id="workspace-sidebar"
+        aria-label="Workspace sidebar"
+        className={`fixed inset-y-0 left-0 z-50 w-64 h-screen bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col justify-between transition-transform duration-200 ease-[var(--ease-out-expo)] md:translate-x-0 ${
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -160,9 +183,12 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
               <NotificationBell align="left" />
               <ThemeToggle />
               <button
-                onClick={() => setIsMobileSidebarOpen(false)}
+                onClick={() => {
+                  setIsMobileSidebarOpen(false);
+                  mobileMenuButtonRef.current?.focus();
+                }}
                 type="button"
-                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] md:hidden cursor-pointer"
+                className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] md:hidden cursor-pointer"
                 aria-label="Close navigation"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -183,8 +209,9 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => setIsMobileSidebarOpen(false)}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] transition-colors ${
+                  className={`min-h-[44px] sm:min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-[13px] transition-colors ${
                     isActive
                       ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] font-semibold'
                       : 'font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
@@ -229,7 +256,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
               type="button"
               title="Sign out"
               aria-label="Sign out"
-              className="p-2 text-[var(--text-muted)] hover:text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] rounded-lg transition-colors cursor-pointer"
+              className="w-10 h-10 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] rounded-xl transition-colors cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path
@@ -245,11 +272,14 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       </aside>
 
       {/* Fixed Slim Mobile Navigation Bar */}
-      <div className="fixed top-0 inset-x-0 h-14 z-30 md:hidden flex items-center justify-between px-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+      <div className="fixed top-0 inset-x-0 h-14 z-30 md:hidden flex items-center justify-between px-3 sm:px-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <button
+          ref={mobileMenuButtonRef}
           onClick={() => setIsMobileSidebarOpen(true)}
           type="button"
-          className="p-2 rounded-lg text-[var(--text-main)] hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)] cursor-pointer"
+          aria-expanded={isMobileSidebarOpen}
+          aria-controls="workspace-sidebar"
+          className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-main)] hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)] cursor-pointer shrink-0"
           aria-label="Open navigation sidebar"
         >
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -257,21 +287,31 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
           </svg>
         </button>
 
-        <span className="text-sm font-semibold text-[var(--text-main)]">{mobileTitle}</span>
+        <span className="text-sm font-semibold text-[var(--text-main)] truncate px-2">
+          {mobileTitle}
+        </span>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <NotificationBell align="right" />
         </div>
       </div>
 
       {/* Main Content Area */}
       {fullBleed ? (
-        <main className="fixed top-14 md:top-0 bottom-0 right-0 left-0 md:left-64 flex flex-col overflow-hidden bg-[var(--bg-page)]">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="fixed top-14 md:top-0 bottom-0 right-0 left-0 md:left-64 flex flex-col overflow-hidden bg-[var(--bg-page)] focus:outline-none"
+        >
           {children}
         </main>
       ) : (
         <div className="flex-1 flex flex-col min-w-0 pt-14 md:pt-0 md:pl-64">
-          <main className="flex-1 p-5 sm:p-8 lg:p-10 max-w-6xl w-full mx-auto">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex-1 p-4 sm:p-8 lg:p-10 max-w-6xl w-full mx-auto focus:outline-none"
+          >
             {children}
           </main>
         </div>

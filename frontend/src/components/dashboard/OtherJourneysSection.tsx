@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import Link from 'next/link';
 import { Badge, Button, Card, LinkButton, ProgressBar } from '@/components/ui';
 import type { Journey } from '@/types/journey';
@@ -32,10 +32,32 @@ export function OtherJourneysSection({
   journeyFilter,
   onFilterChange,
 }: OtherJourneysSectionProps) {
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
   if (otherJourneys.length === 0) return null;
 
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex = index;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (index + 1) % FILTER_TABS.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + FILTER_TABS.length) % FILTER_TABS.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = FILTER_TABS.length - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    const targetTab = FILTER_TABS[nextIndex];
+    onFilterChange(targetTab.key);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
   return (
-    <section className="space-y-3.5" aria-label="Other journeys">
+    <section className="space-y-3.5 min-w-0" aria-label="Other journeys">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="text-sm sm:text-base font-semibold text-[var(--text-main)]">
@@ -50,18 +72,23 @@ export function OtherJourneysSection({
           <div
             role="tablist"
             aria-label="Filter other journeys"
-            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+            className="max-w-full inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
           >
-            {FILTER_TABS.map((tab) => {
+            {FILTER_TABS.map((tab, idx) => {
               const active = journeyFilter === tab.key;
               return (
                 <button
                   key={tab.key}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  tabIndex={active ? 0 : -1}
                   onClick={() => onFilterChange(tab.key)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-[background-color,color] duration-150 cursor-pointer ${
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-[background-color,color] duration-150 cursor-pointer ${
                     active
                       ? 'bg-[var(--bg-surface)] text-[var(--text-main)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -120,25 +147,30 @@ export function OtherJourneysSection({
                   ? 'Active'
                   : 'Not started';
 
+            const statusIcon =
+              category === 'completed' ? (
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                </svg>
+              ) : category === 'in_progress' ? (
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M14.752 11.168l-4.586-2.66A1 1 0 008.7 9.37v5.26a1 1 0 001.466.862l4.586-2.66a1 1 0 000-1.664z" />
+                </svg>
+              ) : undefined;
+
             return (
               <Link
                 key={journey.id}
                 href={`/journeys/${journey.id}`}
-                className="group block rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] p-4 sm:p-5 transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]"
+                className="group block min-w-0 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] p-4 sm:p-5 transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Badge
                         variant={badgeVariant}
-                        dot={category !== 'completed'}
-                        icon={
-                          category === 'completed' ? (
-                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                            </svg>
-                          ) : undefined
-                        }
+                        dot={category === 'not_started'}
+                        icon={statusIcon}
                       >
                         {statusLabel}
                       </Badge>

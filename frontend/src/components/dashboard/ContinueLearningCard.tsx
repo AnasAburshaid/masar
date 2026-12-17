@@ -102,12 +102,12 @@ export function ContinueLearningCard({
           )}
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0">
+        <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0">
           <LinkButton
             href={nextStep?.href || `/journeys/${journey.id}`}
             variant="primary"
             size="md"
-            className="group"
+            className="group w-full sm:w-auto"
           >
             <span>
               {category === 'not_started' ? 'Start Journey' : 'Continue Learning'}
@@ -127,6 +127,7 @@ export function ContinueLearningCard({
             href={`/journeys/${journey.id}`}
             variant="tertiary"
             size="sm"
+            className="w-full sm:w-auto"
           >
             View roadmap overview
           </LinkButton>

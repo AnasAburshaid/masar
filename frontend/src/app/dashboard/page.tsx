@@ -194,7 +194,7 @@ function DashboardContent() {
         : `${stats.inProgressJourneys > 0 ? `${stats.inProgressJourneys} active` : `${journeys.length} saved`} ${journeys.length === 1 ? 'roadmap' : 'roadmaps'} · ${stats.completedTopics} of ${stats.totalTopics} topics completed.`;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-10">
+    <div className="max-w-5xl mx-auto space-y-6 pb-24 sm:pb-12 min-w-0">
       {/* 1. Compact Header with Clear Single Primary Hierarchy */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
@@ -306,28 +306,32 @@ function DashboardContent() {
           </div>
 
           {/* 4. Overall Learning Progress Strip */}
-          <Card padding="sm" className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-0 sm:divide-x divide-[var(--border-subtle)]">
+          <Card
+            padding="sm"
+            aria-label="Overall learning progress"
+            className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-0 sm:divide-x divide-[var(--border-subtle)]"
+          >
             <StatTile
               label="Overall Mastery"
               value={`${stats.overallPercentage}%`}
               tone="brand"
-              className="sm:px-3 first:sm:pl-2"
+              className="rounded-xl sm:rounded-none bg-[var(--bg-subtle)]/50 sm:bg-transparent p-3 sm:p-0 sm:px-3 first:sm:pl-2"
             />
             <StatTile
               label="Topics Completed"
               value={stats.completedTopics}
               suffix={`/${stats.totalTopics}`}
-              className="sm:px-3"
+              className="rounded-xl sm:rounded-none bg-[var(--bg-subtle)]/50 sm:bg-transparent p-3 sm:p-0 sm:px-3"
             />
             <StatTile
               label="Active Roadmaps"
               value={stats.inProgressJourneys}
-              className="sm:px-3"
+              className="rounded-xl sm:rounded-none bg-[var(--bg-subtle)]/50 sm:bg-transparent p-3 sm:p-0 sm:px-3"
             />
             <StatTile
               label="Completed Roadmaps"
               value={stats.completedJourneys}
-              className="sm:px-3"
+              className="rounded-xl sm:rounded-none bg-[var(--bg-subtle)]/50 sm:bg-transparent p-3 sm:p-0 sm:px-3"
             />
           </Card>
 

@@ -21,14 +21,14 @@
   /* Typography Ink */
   --text-main: #0f172a;
   --text-muted: #475569;
-  --text-subtle: #64748b;
+  --text-subtle: #475569;
 
-  /* Single Primary Brand (Teal) */
+  /* Single Primary Brand (Teal — WCAG AA compliant for white button ink) */
   --brand-primary: #0f172a;
-  --brand-accent: #0d9488;
-  --brand-hover: #0f766e;
-  --brand-soft: rgba(13, 148, 136, 0.1);
-  --brand-border: rgba(13, 148, 136, 0.28);
+  --brand-accent: #0f766e;
+  --brand-hover: #115e59;
+  --brand-soft: rgba(15, 118, 110, 0.1);
+  --brand-border: rgba(15, 118, 110, 0.28);
   --brand-text: #0f766e;
   --brand-on-accent: #ffffff;
 
@@ -68,10 +68,10 @@
   --border-subtle: #1f2937;
   --border-strong: #334155;
 
-  /* Typography Ink */
+  /* Typography Ink (WCAG AA compliant on surface and subtle dark backgrounds) */
   --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --text-subtle: #64748b;
+  --text-muted: #b0becf;
+  --text-subtle: #94a3b8;
 
   /* Single Primary Brand (Teal) */
   --brand-primary: #f8fafc;
@@ -144,4 +144,18 @@ body {
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
