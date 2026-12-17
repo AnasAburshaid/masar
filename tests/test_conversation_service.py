@@ -1,6 +1,7 @@
 """Unit tests for ConversationService."""
 
 import unittest
+from typing import Any
 
 from masar.application.services.ai_service import AIService
 from masar.application.services.conversation_service import ConversationService
@@ -546,8 +547,9 @@ class TestConversationService(unittest.TestCase):
         # Confirmed duplicate collapsed keeping the richer entry
         self.assertEqual(ctx.lower().count("python (skill)"), 1)
         self.assertIn("pandas", ctx)
-        # Inferred items bounded cleanly to max 12 with summary counter
-        self.assertIn("+4 more pending", ctx)
+        # Unconfirmed inferred item names & descriptions must NOT leak into verified AI facts
+        self.assertIn("16 pending item(s) awaiting user confirmation", ctx)
+        self.assertNotIn("InferredSkill0", ctx)
         self.assertNotIn("Long redundant inferred description", ctx)
 
     def test_send_message_detailed_synthesizes_roadmap_proposal_when_ai_defers_after_answers(self) -> None:
@@ -612,6 +614,302 @@ class TestConversationService(unittest.TestCase):
         created_journeys = bundle.journey_service.list_journeys(user_id=1)
         self.assertEqual(len(created_journeys), 1)
         self.assertEqual(created_journeys[0].title, "AI Engineering Sprint")
+
+    def test_unconfirmed_and_missing_profile_info_handled_honestly(self) -> None:
+        from masar.application.services._document_planning import analyze_document_for_planning
+        from masar.domain.models.document import Document
+        from masar.domain.models.profile import ProfileItem
+        from masar.infrastructure.repositories.in_memory.profile_repository import (
+            InMemoryProfileRepository,
+        )
+
+        profile_repo = InMemoryProfileRepository()
+        # Only unconfirmed guesses exist (no verified certificates, skills, projects, or goals)
+        profile_repo.add_item(
+            ProfileItem(
+                user_id=31,
+                category="knowledge",
+                name="Fake Unverified Certificate",
+                is_confirmed=False,
+            )
+        )
+        profile_repo.add_item(
+            ProfileItem(
+                user_id=31,
+                category="goal",
+                name="Entry-level Data Analyst",
+                is_confirmed=False,
+            )
+        )
+
+        svc = ConversationService(
+            conversation_repository=self.repo,
+            ai_service=self.ai_service,
+            profile_repository=profile_repo,
+        )
+        ctx = svc._build_user_context(user_id=31)
+        self.assertIn("None confirmed yet", ctx)
+        self.assertNotIn("Fake Unverified Certificate", ctx)
+        self.assertNotIn("Entry-level Data Analyst", ctx)
+        self.assertIn("2 pending item(s) awaiting user confirmation", ctx)
+
+        # Document planning also ignores unconfirmed profile goals
+        resume_doc = Document(
+            id=1,
+            user_id=31,
+            filename="resume.txt",
+            file_type="text",
+            file_size_bytes=64,
+            extracted_text="Curriculum Vitae\nEducation: University Student\n",
+        )
+        analysis = analyze_document_for_planning(
+            resume_doc, profile=profile_repo.get_profile(31)
+        )
+        self.assertIn("Target learning goal / career track", analysis.missing_or_ambiguous)
+
+    def test_strict_multi_user_context_and_document_isolation(self) -> None:
+        from masar.domain.models.document import Document
+        from masar.domain.models.profile import ProfileItem
+        from masar.infrastructure.repositories.in_memory.document_repository import (
+            InMemoryDocumentRepository,
+        )
+        from masar.infrastructure.repositories.in_memory.profile_repository import (
+            InMemoryProfileRepository,
+        )
+
+        j_repo = InMemoryJourneyRepository()
+        s_repo = InMemorySectionRepository()
+        t_repo = InMemoryTopicRepository()
+        n_repo = InMemoryNoteRepository()
+        bundle = ServicesBundle(
+            journey_service=JourneyService(j_repo, s_repo, t_repo, n_repo),
+            section_service=SectionService(s_repo, j_repo, t_repo, n_repo),
+            topic_service=TopicService(t_repo, s_repo, n_repo, j_repo),
+            note_service=NoteService(n_repo, t_repo, s_repo, j_repo),
+            progress_service=ProgressService(j_repo, s_repo, t_repo),
+        )
+        profile_repo = InMemoryProfileRepository()
+        doc_repo = InMemoryDocumentRepository()
+
+        # User 101 private data
+        bundle.journey_service.create_journey(
+            title="Secret Quantum Journey", description="Private", user_id=101
+        )
+        profile_repo.update_bio(101, "Alice is a Quantum Researcher.")
+        profile_repo.add_item(
+            ProfileItem(
+                user_id=101,
+                category="knowledge",
+                name="Google Data Analytics Certificate",
+                is_confirmed=True,
+            )
+        )
+        doc_a = doc_repo.add(
+            Document(
+                user_id=101,
+                filename="alice_confidential.pdf",
+                file_type="pdf",
+                file_size_bytes=120,
+                extracted_text="Alice confidential resume details",
+                summary="Alice summary",
+            )
+        )
+
+        # User 202 completely separate data
+        bundle.journey_service.create_journey(
+            title="Backend FastAPI Track", description="User B track", user_id=202
+        )
+        profile_repo.update_bio(202, "Bob builds REST APIs.")
+        profile_repo.add_item(
+            ProfileItem(user_id=202, category="skill", name="FastAPI", is_confirmed=True)
+        )
+
+        recorded_system_prompts: list[str] = []
+
+        original_chat = self.mock_ai.chat
+
+        def spying_chat(messages: list[Any], **kwargs: Any) -> Any:
+            recorded_system_prompts.append(messages[0].content)
+            return original_chat(messages, **kwargs)
+
+        self.mock_ai.chat = spying_chat  # type: ignore[method-assign]
+
+        svc = ConversationService(
+            conversation_repository=self.repo,
+            ai_service=self.ai_service,
+            services_bundle=bundle,
+            profile_repository=profile_repo,
+            document_repository=doc_repo,
+        )
+
+        conv_b = svc.create_conversation(user_id=202, title="Bob Chat")
+        self.mock_ai.enqueue_response("Tailored Backend guidance using your confirmed FastAPI skill.")
+        svc.send_message_detailed(
+            conversation_id=conv_b.id or 1,
+            user_id=202,
+            content="Help me plan my next steps.",
+            document_id=doc_a.id,  # Attempt cross-user document access
+        )
+
+        sys_prompt = recorded_system_prompts[-1]
+        self.assertIn("FastAPI", sys_prompt)
+        self.assertIn("Backend FastAPI Track", sys_prompt)
+        self.assertNotIn("Alice", sys_prompt)
+        self.assertNotIn("Secret Quantum Journey", sys_prompt)
+        self.assertNotIn("Google Data Analytics Certificate", sys_prompt)
+        self.assertNotIn("alice_confidential.pdf", sys_prompt)
+
+    def test_conflicting_career_goal_and_broken_proposal_json_recovery(self) -> None:
+        from masar.application.services.action_service import ActionService
+        from masar.application.services.tool_registry import ToolRegistry
+        from masar.domain.models.profile import ProfileItem
+        from masar.infrastructure.repositories.in_memory.action_proposal_repository import (
+            InMemoryActionProposalRepository,
+        )
+        from masar.infrastructure.repositories.in_memory.profile_repository import (
+            InMemoryProfileRepository,
+        )
+
+        j_repo = InMemoryJourneyRepository()
+        s_repo = InMemorySectionRepository()
+        t_repo = InMemoryTopicRepository()
+        n_repo = InMemoryNoteRepository()
+        bundle = ServicesBundle(
+            journey_service=JourneyService(j_repo, s_repo, t_repo, n_repo),
+            section_service=SectionService(s_repo, j_repo, t_repo, n_repo),
+            topic_service=TopicService(t_repo, s_repo, n_repo, j_repo),
+            note_service=NoteService(n_repo, t_repo, s_repo, j_repo),
+            progress_service=ProgressService(j_repo, s_repo, t_repo),
+        )
+        profile_repo = InMemoryProfileRepository()
+        # User has confirmed Data Analyst goal & prior Data Analyst journey, plus transferable Python/SQL skills
+        profile_repo.add_item(
+            ProfileItem(
+                user_id=6,
+                category="goal",
+                name="Entry-level Data Analyst",
+                is_confirmed=True,
+            )
+        )
+        profile_repo.add_item(
+            ProfileItem(
+                user_id=6,
+                category="skill",
+                name="Python",
+                level="intermediate",
+                is_confirmed=True,
+            )
+        )
+        bundle.journey_service.create_journey(
+            title="Data Analyst Foundations",
+            description="Existing Data Analyst journey",
+            user_id=6,
+        )
+
+        action_svc = ActionService(
+            proposal_repository=InMemoryActionProposalRepository(),
+            tool_registry=ToolRegistry(),
+            services_bundle=bundle,
+        )
+        recorded_prompts: list[str] = []
+        original_chat = self.mock_ai.chat
+
+        def spying_chat(messages: list[Any], **kwargs: Any) -> Any:
+            recorded_prompts.append(messages[0].content)
+            return original_chat(messages, **kwargs)
+
+        self.mock_ai.chat = spying_chat  # type: ignore[method-assign]
+
+        svc = ConversationService(
+            conversation_repository=self.repo,
+            ai_service=self.ai_service,
+            action_service=action_svc,
+            services_bundle=bundle,
+            profile_repository=profile_repo,
+        )
+        conv = svc.create_conversation(user_id=6, title="New Chat")
+
+        # Turn 1: User sends generic planning prompt -> system prompt must prohibit assuming Data Analyst role
+        self.mock_ai.enqueue_response(
+            "I'd be happy to build your roadmap using your verified Python foundation. Quick questions first:\n\n"
+            "```planning_questions\n"
+            '{"planning_questions": {"title": "Your Roadmap Goals", "questions": [{"id": "career_goal", "question": "What target career goal would you like this roadmap to focus on?", "options": ["Backend Engineer", "Entry-level Data Analyst", "AI / ML Engineer", "Cloud Engineer", "Other"]}, {"id": "weekly_hours", "question": "How many hours per week can you study?", "options": ["4 hours/week", "8 hours/week", "12 hours/week", "16+ hours/week", "Other"]}]}}\n'
+            "```"
+        )
+        _, _, prop1, pq1 = svc.send_message_detailed(
+            conversation_id=conv.id or 1,
+            user_id=6,
+            content="Help me plan a personalized learning roadmap. Ask me a few quick questions about my goals, current experience, and how many hours per week I can study.",
+        )
+        self.assertIsNone(prop1)
+        self.assertIsNotNone(pq1)
+        assert pq1 is not None
+        self.assertEqual(pq1["questions"][0]["id"], "career_goal")
+        self.assertIn("NEVER auto-assume", recorded_prompts[-1])
+        self.assertIn("STRICTLY OVERRIDE", recorded_prompts[-1])
+
+        # Turn 2: User picks a conflicting goal (Backend Engineer) + 4 hours 3 months;
+        # AI emits a proposal with missing schedule fields and the Conv #9 MSG 36 `]` typo!
+        malformed_typo_proposal = (
+            "Great! Since you want to pivot to Backend Engineering at 4 hours per week over 3 months, "
+            "we will build on your verified Python skill.\n\n"
+            "```proposal\n"
+            "{\n"
+            '  "action_proposal": {\n'
+            '    "title": "Backend Engineer Roadmap (3 Months)",\n'
+            '    "actions": [\n'
+            "      {\n"
+            '        "tool": "create_journey",\n'
+            '        "description": "Backend roadmap aligned to 4 hours/week",\n'
+            '        "parameters": {\n'
+            '          "title": "Backend API Engineer Roadmap",\n'
+            '          "description": "Focused 3-month backend engineering roadmap leveraging Python",\n'
+            '          "goals": ["Build production REST APIs with FastAPI and SQL"],\n'
+            '          "expected_outcomes": ["Deploy a tested backend API service"],\n'
+            '          "target_skills": ["FastAPI", "PostgreSQL", "Docker"],\n'
+            '          "sections": [\n'
+            "            {\n"
+            '              "title": "Phase 1: Backend Foundations (Weeks 1-6)",\n'
+            '              "topics": [\n'
+            '                {"title": "REST API Design with FastAPI", "item_type": "module", "note": "Build CRUD endpoints"}\n'
+            "              ]\n"
+            "            },\n"
+            "            {\n"
+            '              "title": "Phase 2: Database & Deployment (Weeks 7-12)",\n'
+            '              "topics": [\n'
+            '                {"title": "PostgreSQL Schema & Indexing", "item_type": "module", "note": "Model relational schema"]]\n'
+            "            }\n"
+            "          ]\n"
+            "        },\n"
+            '        "is_destructive": false\n'
+            "      }\n"
+            "    ]\n"
+            "  }\n"
+            "}\n"
+            "```"
+        )
+        self.mock_ai.enqueue_response(malformed_typo_proposal)
+
+        _, assistant_msg, prop2, _ = svc.send_message_detailed(
+            conversation_id=conv.id or 1,
+            user_id=6,
+            content="Backend Engineer, 4 hours per week for 3 months",
+        )
+        self.assertNotIn("```proposal", assistant_msg.content)
+        self.assertIsNotNone(prop2)
+        assert prop2 is not None
+        params = prop2.actions[0].parameters
+        self.assertEqual(params["weekly_study_schedule"], "4 hours/week")
+        self.assertEqual(params["estimated_duration"], "3 months")
+
+        approved, _ = action_svc.approve_and_execute_proposal(prop2.id or 1, user_id=6)
+        self.assertEqual(approved.status, "executed")
+        journeys = bundle.journey_service.list_journeys(user_id=6)
+        created = [j for j in journeys if j.title == "Backend API Engineer Roadmap"]
+        self.assertEqual(len(created), 1)
+        self.assertEqual(created[0].weekly_study_schedule, "4 hours/week")
+        self.assertEqual(created[0].estimated_duration, "3 months")
+        self.assertIn("FastAPI", created[0].target_skills)
 
 
 if __name__ == "__main__":

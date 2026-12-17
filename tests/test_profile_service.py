@@ -529,8 +529,9 @@ class TestProfileService(unittest.TestCase):
         ctx = conv_service._build_user_context(user_id=1)
         self.assertIn("Current Roles, Active Projects & Ongoing Education (Confirmed):", ctx)
         self.assertIn("Previous Experience & Completed Projects / Education (Confirmed Historical Background):", ctx)
-        self.assertIn("Confirmed Active Career & Learning Goals", ctx)
-        self.assertIn("Pending User Confirmation — do NOT treat as confirmed facts", ctx)
+        self.assertIn("Saved Profile Career Goals", ctx)
+        self.assertIn("awaiting user confirmation (excluded from verified background", ctx)
+        self.assertNotIn("Terraform", ctx)
 
 
 if __name__ == "__main__":

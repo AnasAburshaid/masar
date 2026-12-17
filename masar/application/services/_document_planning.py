@@ -150,7 +150,7 @@ def analyze_document_for_planning(
     )
 
     profile_goals = (
-        [item.name for item in profile.items if item.category == "goal"]
+        [item.name for item in profile.confirmed_items if item.category == "goal"]
         if profile is not None
         else []
     )
