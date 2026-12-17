@@ -31,6 +31,7 @@ const DOT_CLASSES: Record<BadgeVariant, string> = {
 interface BadgeProps {
   variant?: BadgeVariant;
   dot?: boolean;
+  icon?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }
@@ -38,6 +39,7 @@ interface BadgeProps {
 export function Badge({
   variant = 'neutral',
   dot = false,
+  icon,
   className = '',
   children,
 }: BadgeProps) {
@@ -45,12 +47,16 @@ export function Badge({
     <span
       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium leading-tight shrink-0 ${BADGE_CLASSES[variant]} ${className}`.trim()}
     >
-      {dot && (
+      {icon ? (
+        <span aria-hidden="true" className="inline-flex items-center shrink-0">
+          {icon}
+        </span>
+      ) : dot ? (
         <span
           aria-hidden="true"
           className={`w-1.5 h-1.5 rounded-full shrink-0 ${DOT_CLASSES[variant]}`}
         />
-      )}
+      ) : null}
       <span>{children}</span>
     </span>
   );

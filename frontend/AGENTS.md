@@ -34,7 +34,8 @@ frontend/
 │   ├── components/             # Reusable UI components
 │   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle
 │   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
-│   │   ├── ui/                 # Standardized Masar primitives (BrandMark, Button, LinkButton, Badge, Card, ProgressBar, EmptyState)
+│   │   ├── ui/                 # Standardized Masar primitives (BrandMark, Button, LinkButton, Badge, Card, ProgressBar, EmptyState, StatTile)
+│   │   ├── dashboard/          # Modular dashboard views (ContinueLearningCard, UpNextQueueCard, RevisionOverviewCard, OtherJourneysSection, RecentActivityFeed)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
 │   │   ├── journeys/           # JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal

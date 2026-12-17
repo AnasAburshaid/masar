@@ -12,3 +12,4 @@ export {
 export { Card, type CardPadding, type CardVariant } from './Card';
 export { EmptyState } from './EmptyState';
 export { ProgressBar, type ProgressTone } from './ProgressBar';
+export { StatTile, type StatTone } from './StatTile';
