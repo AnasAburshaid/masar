@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  deriveRecentLearningActivity,
   filterJourneysByStatus,
   formatRecommendationType,
   getJourneyStatusCategory,
+  getNextLearningStep,
   pickSpotlightJourney,
   sortJourneysForDashboard,
 } from './dashboardHelpers';
-import { Journey } from '@/types/journey';
+import { FullJourney, Journey } from '@/types/journey';
 import { JourneyProgress } from '@/types/progress';
 
 const makeJourney = (id: number, title: string, updated_at: string): Journey => ({
@@ -64,4 +66,90 @@ test('formatRecommendationType formats enum and fallback snake_case values clean
   assert.equal(formatRecommendationType('review_refresher'), 'Refresher');
   assert.equal(formatRecommendationType('knowledge_gap'), 'Knowledge Gap');
   assert.equal(formatRecommendationType('custom_next_step'), 'Custom Next Step');
+});
+
+test('getNextLearningStep resolves first incomplete item and derives recent learning activity', () => {
+  const journey = makeJourney(4, 'Backend Architecture', '2026-12-16T10:00:00Z');
+  const fullJourney: FullJourney = {
+    ...journey,
+    progress: makeProgress(4, 1, 2),
+    sections: [
+      {
+        id: 10,
+        journey_id: 4,
+        title: 'Phase 1: Core APIs',
+        order: 1,
+        progress: {
+          section_id: 10,
+          title: 'Phase 1: Core APIs',
+          completed_topics: 1,
+          total_topics: 2,
+          percentage: 50,
+          is_complete: false,
+          items: [],
+        },
+        modules_count: 2,
+        projects_count: 0,
+        completed_modules_count: 1,
+        completed_projects_count: 0,
+        items: [
+          {
+            id: 101,
+            section_id: 10,
+            title: 'HTTP Fundamentals',
+            is_completed: true,
+            item_type: 'module',
+            order: 1,
+            updated_at: '2026-12-16T12:00:00Z',
+            progress: {
+              topic_id: 101,
+              title: 'HTTP Fundamentals',
+              item_type: 'module',
+              is_complete: true,
+              completed_items: 1,
+              total_items: 1,
+              percentage: 100,
+            },
+            objectives: [],
+            requirements: [],
+            notes: [],
+          },
+          {
+            id: 102,
+            section_id: 10,
+            title: 'Auth Middleware',
+            is_completed: false,
+            item_type: 'module',
+            order: 2,
+            progress: {
+              topic_id: 102,
+              title: 'Auth Middleware',
+              item_type: 'module',
+              is_complete: false,
+              completed_items: 0,
+              total_items: 1,
+              percentage: 0,
+            },
+            objectives: [],
+            requirements: [],
+            notes: [],
+          },
+        ],
+      },
+    ],
+  };
+
+  const next = getNextLearningStep(journey, fullJourney);
+  assert.equal(next.sectionId, 10);
+  assert.equal(next.itemId, 102);
+  assert.equal(next.itemTitle, 'Auth Middleware');
+  assert.equal(next.href, '/journeys/4/phases/10?item=102');
+
+  const fallback = getNextLearningStep(journey, null);
+  assert.equal(fallback.href, '/journeys/4');
+
+  const events = deriveRecentLearningActivity([journey], fullJourney, 4);
+  assert.equal(events.length, 2);
+  assert.equal(events[0].title, 'HTTP Fundamentals');
+  assert.equal(events[0].kind, 'completed_item');
 });

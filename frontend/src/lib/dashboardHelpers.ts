@@ -1,4 +1,4 @@
-import { Journey } from '@/types/journey';
+import { FullJourney, Journey } from '@/types/journey';
 import { JourneyProgress } from '@/types/progress';
 import { RecommendationType } from '@/types/recommendation';
 
@@ -96,4 +96,133 @@ export function formatRecommendationType(type: RecommendationType | string): str
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
+}
+
+export interface NextLearningStep {
+  journeyId: number;
+  journeyTitle: string;
+  sectionId?: number;
+  sectionTitle?: string;
+  itemId?: number;
+  itemTitle?: string;
+  itemType?: 'topic' | 'module' | 'project';
+  href: string;
+}
+
+/**
+ * Determine the exact next phase and incomplete item to resume within the spotlight journey.
+ */
+export function getNextLearningStep(
+  spotlight: Journey,
+  fullJourney?: FullJourney | null
+): NextLearningStep {
+  const fallback: NextLearningStep = {
+    journeyId: spotlight.id,
+    journeyTitle: spotlight.title,
+    href: `/journeys/${spotlight.id}`,
+  };
+  if (!fullJourney || !fullJourney.sections || fullJourney.sections.length === 0) {
+    return fallback;
+  }
+
+  const orderedSections = [...fullJourney.sections].sort(
+    (a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id - b.id
+  );
+
+  for (const sec of orderedSections) {
+    const orderedItems = [...(sec.items || [])].sort(
+      (a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id - b.id
+    );
+    const nextItem = orderedItems.find((item) => !item.is_completed);
+    if (nextItem) {
+      return {
+        journeyId: spotlight.id,
+        journeyTitle: spotlight.title,
+        sectionId: sec.id,
+        sectionTitle: sec.title,
+        itemId: nextItem.id,
+        itemTitle: nextItem.title,
+        itemType: nextItem.item_type ?? 'topic',
+        href: `/journeys/${spotlight.id}/phases/${sec.id}?item=${nextItem.id}`,
+      };
+    }
+  }
+
+  const firstSec = orderedSections[0];
+  return {
+    journeyId: spotlight.id,
+    journeyTitle: spotlight.title,
+    sectionId: firstSec.id,
+    sectionTitle: firstSec.title,
+    href: `/journeys/${spotlight.id}/phases/${firstSec.id}`,
+  };
+}
+
+export interface RecentLearningEvent {
+  id: string;
+  title: string;
+  context: string;
+  href: string;
+  timestamp: string;
+  kind: 'completed_item' | 'journey_activity';
+}
+
+/**
+ * Extract recent real learning activity from completed/updated items and journeys without inventing synthetic metrics.
+ */
+export function deriveRecentLearningActivity(
+  journeys: Journey[],
+  fullJourney?: FullJourney | null,
+  limit = 4
+): RecentLearningEvent[] {
+  const events: Array<RecentLearningEvent & { tsMs: number }> = [];
+
+  if (fullJourney) {
+    for (const sec of fullJourney.sections || []) {
+      for (const item of sec.items || []) {
+        const ts = item.updated_at || item.created_at;
+        if (item.is_completed && ts) {
+          const tsMs = Date.parse(ts) || 0;
+          if (tsMs > 0) {
+            events.push({
+              id: `item-${item.id}`,
+              title: item.title,
+              context: `Completed in ${sec.title}`,
+              href: `/journeys/${fullJourney.id}/phases/${sec.id}?item=${item.id}`,
+              timestamp: ts,
+              kind: 'completed_item',
+              tsMs,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  for (const j of journeys) {
+    const ts = j.updated_at || j.created_at;
+    if (!ts) continue;
+    const tsMs = Date.parse(ts) || 0;
+    if (tsMs > 0) {
+      events.push({
+        id: `journey-${j.id}`,
+        title: j.title,
+        context: j.updated_at ? 'Roadmap updated' : 'Roadmap created',
+        href: `/journeys/${j.id}`,
+        timestamp: ts,
+        kind: 'journey_activity',
+        tsMs,
+      });
+    }
+  }
+
+  events.sort((a, b) => b.tsMs - a.tsMs);
+  return events.slice(0, limit).map((e) => ({
+    id: e.id,
+    title: e.title,
+    context: e.context,
+    href: e.href,
+    timestamp: e.timestamp,
+    kind: e.kind,
+  }));
 }
