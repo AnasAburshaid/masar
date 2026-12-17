@@ -1,10 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Badge, Button, Card, EmptyState, LinkButton, ProgressBar } from '@/components/ui';
+import {
+  ContinueLearningCard,
+  OtherJourneysSection,
+  RecentActivityFeed,
+  RevisionOverviewCard,
+  UpNextQueueCard,
+} from '@/components/dashboard';
+import { Button, Card, EmptyState, LinkButton, StatTile } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { journeyService } from '@/services/api/journeys';
 import { progressService } from '@/services/api/progress';
@@ -16,9 +22,9 @@ import type { AdaptiveLearningSummary } from '@/types/recommendation';
 import type { RevisionDueItem } from '@/types/revision';
 import { ApiError } from '@/services/api/errors';
 import {
+  buildUpNextActions,
   deriveRecentLearningActivity,
   filterJourneysByStatus,
-  formatRecommendationType,
   getJourneyStatusCategory,
   getNextLearningStep,
   pickSpotlightJourney,
@@ -36,15 +42,6 @@ const INITIAL_STATS: DashboardStats = {
   inProgressTopics: 0,
   overallPercentage: 0,
 };
-
-function formatShortDate(iso: string): string {
-  const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) return '';
-  return new Date(parsed).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-  });
-}
 
 function DashboardContent() {
   const { user } = useAuth();
@@ -167,7 +164,11 @@ function DashboardContent() {
     [spotlightJourney, spotlightFullJourney]
   );
 
-  // Exclude the spotlight journey from the secondary roadmaps list so journey progress is never duplicated
+  const upNextActions = useMemo(
+    () => buildUpNextActions(nextStep, adaptiveSummary, 3),
+    [nextStep, adaptiveSummary]
+  );
+
   const otherJourneys = useMemo(() => {
     if (!spotlightJourney) return sortedJourneys;
     return sortedJourneys.filter((j) => j.id !== spotlightJourney.id);
@@ -183,18 +184,7 @@ function DashboardContent() {
     [journeys, spotlightFullJourney]
   );
 
-  const topGap = adaptiveSummary?.knowledge_gaps[0] ?? null;
-  const topRecommendation = adaptiveSummary?.recommendations[0] ?? null;
-  const topDueItem = dueItems[0] ?? null;
-
   const username = user?.email ? user.email.split('@')[0] : 'there';
-
-  const filterTabs: Array<{ key: JourneyFilter; label: string }> = [
-    { key: 'all', label: 'All' },
-    { key: 'in_progress', label: 'Active' },
-    { key: 'completed', label: 'Completed' },
-    { key: 'not_started', label: 'Not started' },
-  ];
 
   const headerSubtitle =
     journeys.length === 0
@@ -204,11 +194,11 @@ function DashboardContent() {
         : `${stats.inProgressJourneys > 0 ? `${stats.inProgressJourneys} active` : `${journeys.length} saved`} ${journeys.length === 1 ? 'roadmap' : 'roadmaps'} · ${stats.completedTopics} of ${stats.totalTopics} topics completed.`;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-7 pb-10">
+    <div className="max-w-5xl mx-auto space-y-6 pb-10">
       {/* 1. Compact Header with Clear Single Primary Hierarchy */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.025em] text-[var(--text-main)]">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.025em] text-[var(--text-main)] truncate">
             Welcome back, {username}
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-muted)]">
@@ -220,25 +210,28 @@ function DashboardContent() {
           <Button
             variant="ghost"
             size="icon"
+            isLoading={isRefreshing}
             onClick={() => fetchDashboardData(true)}
-            disabled={isRefreshing || isLoading}
+            disabled={isLoading}
             aria-label="Refresh dashboard"
             title="Refresh dashboard"
           >
-            <svg
-              className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-[var(--brand-accent)]' : ''}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.9}
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              />
-            </svg>
+            {!isRefreshing && (
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.9}
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                />
+              </svg>
+            )}
           </Button>
 
           <LinkButton href="/journeys" variant="primary" size="md">
@@ -264,7 +257,7 @@ function DashboardContent() {
       )}
 
       {isLoading ? (
-        <div className="space-y-6">
+        <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
           <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse h-44" />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-7 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse h-40" />
@@ -273,6 +266,16 @@ function DashboardContent() {
         </div>
       ) : !spotlightJourney ? (
         <EmptyState
+          icon={
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.8}
+                d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+              />
+            </svg>
+          }
           title="Create your first learning roadmap"
           description="Build a structured curriculum manually or let AI Mentor convert your goals or syllabus into clear phases and projects."
           actions={
@@ -289,464 +292,56 @@ function DashboardContent() {
       ) : (
         <>
           {/* 2. Primary Focus: Continue Learning */}
-          <Card aria-label="Continue learning" padding="lg">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="space-y-3 min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={spotlightCategory === 'completed' ? 'success' : 'brand'} dot>
-                    {spotlightCategory === 'in_progress'
-                      ? 'Continue learning'
-                      : spotlightCategory === 'not_started'
-                        ? 'Up next'
-                        : 'Completed roadmap'}
-                  </Badge>
-                  {nextStep?.sectionTitle && (
-                    <span className="text-xs text-[var(--text-muted)] truncate">
-                      {nextStep.sectionTitle}
-                    </span>
-                  )}
-                </div>
+          <ContinueLearningCard
+            journey={spotlightJourney}
+            progress={spotlightProgress}
+            category={spotlightCategory}
+            nextStep={nextStep}
+          />
 
-                <div className="space-y-1">
-                  <h2 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)] leading-snug">
-                    {spotlightJourney.title}
-                  </h2>
-                  {nextStep?.itemTitle ? (
-                    <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-                      Next {nextStep.itemType === 'project' ? 'project' : 'module'}:{' '}
-                      <span className="font-medium text-[var(--text-main)]">
-                        {nextStep.itemTitle}
-                      </span>
-                    </p>
-                  ) : spotlightJourney.description ? (
-                    <p className="text-xs sm:text-sm text-[var(--text-muted)] line-clamp-2 max-w-2xl">
-                      {spotlightJourney.description}
-                    </p>
-                  ) : null}
-                </div>
-
-                {spotlightProgress && (
-                  <div className="max-w-lg space-y-1.5 pt-0.5">
-                    <ProgressBar
-                      value={spotlightProgress.percentage}
-                      tone={spotlightCategory === 'completed' ? 'success' : 'brand'}
-                      size="md"
-                      label={`${spotlightJourney.title} progress`}
-                    />
-                    <div className="flex items-center justify-between text-xs text-[var(--text-muted)] tabular-nums">
-                      <span>
-                        {spotlightProgress.completed_topics} of {spotlightProgress.total_topics} topics done
-                        {spotlightProgress.sections.length > 0
-                          ? ` across ${spotlightProgress.sections.length} phases`
-                          : ''}
-                      </span>
-                      <span className="font-semibold text-[var(--text-main)]">
-                        {spotlightProgress.percentage}%
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap sm:flex-nowrap lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
-                <LinkButton
-                  href={nextStep?.href || `/journeys/${spotlightJourney.id}`}
-                  variant="primary"
-                  size="md"
-                >
-                  <span>
-                    {spotlightCategory === 'not_started' ? 'Start Journey' : 'Continue Learning'}
-                  </span>
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </LinkButton>
-
-                <Link
-                  href={`/journeys/${spotlightJourney.id}`}
-                  className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] px-2 py-1 text-center"
-                >
-                  View roadmap overview
-                </Link>
-              </div>
-            </div>
-          </Card>
-
-          {/* 3. Today's Learning & Revision Overview */}
+          {/* 3. Up Next & Recommendations + Revision Overview */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Today's Learning / Next Step */}
-            <Card className="lg:col-span-7 flex flex-col justify-between gap-4" padding="md">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-[var(--text-main)]">
-                    Today&apos;s Next Step
-                  </h2>
-                  <Link
-                    href="/assessments"
-                    className="text-xs font-medium text-[var(--brand-text)] hover:underline"
-                  >
-                    Assessments
-                  </Link>
-                </div>
-
-                <ul className="divide-y divide-[var(--border-subtle)]">
-                  {nextStep?.itemTitle && (
-                    <li className="py-2.5 first:pt-0 flex items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="brand">Up next</Badge>
-                          <span className="text-xs font-semibold text-[var(--text-main)] truncate">
-                            {nextStep.itemTitle}
-                          </span>
-                        </div>
-                        {nextStep.sectionTitle && (
-                          <p className="text-xs text-[var(--text-muted)] pl-1">
-                            {nextStep.sectionTitle}
-                          </p>
-                        )}
-                      </div>
-                      <Link
-                        href={nextStep.href}
-                        className="text-xs font-semibold text-[var(--brand-text)] hover:underline shrink-0 pt-0.5"
-                      >
-                        Open
-                      </Link>
-                    </li>
-                  )}
-
-                  {topGap ? (
-                    <li className="py-2.5 last:pb-0 flex items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="warning">Focus gap</Badge>
-                          <span className="text-xs font-semibold text-[var(--text-main)] truncate">
-                            {topGap.topic_name}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[var(--text-muted)] line-clamp-2">
-                          {topGap.remedy}
-                        </p>
-                      </div>
-                      <Link
-                        href={
-                          topGap.related_journey_id
-                            ? `/journeys/${topGap.related_journey_id}`
-                            : '/assessments'
-                        }
-                        className="text-xs font-semibold text-[var(--brand-text)] hover:underline shrink-0 pt-0.5"
-                      >
-                        Review
-                      </Link>
-                    </li>
-                  ) : topRecommendation ? (
-                    <li className="py-2.5 last:pb-0 flex items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="info">
-                            {formatRecommendationType(topRecommendation.recommendation_type)}
-                          </Badge>
-                          <span className="text-xs font-semibold text-[var(--text-main)] truncate">
-                            {topRecommendation.title}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[var(--text-muted)] line-clamp-2">
-                          {topRecommendation.reason}
-                        </p>
-                      </div>
-                      <Link
-                        href={
-                          topRecommendation.journey_id
-                            ? `/journeys/${topRecommendation.journey_id}`
-                            : '/journeys'
-                        }
-                        className="text-xs font-semibold text-[var(--brand-text)] hover:underline shrink-0 pt-0.5"
-                      >
-                        Open
-                      </Link>
-                    </li>
-                  ) : (
-                    <li className="py-2.5 last:pb-0 flex items-center justify-between gap-3 text-xs">
-                      <span className="text-[var(--text-muted)]">
-                        Test your understanding on any topic to unlock targeted recommendations.
-                      </span>
-                      <Link
-                        href="/assessments"
-                        className="font-semibold text-[var(--brand-text)] hover:underline shrink-0"
-                      >
-                        Take quiz
-                      </Link>
-                    </li>
-                  )}
-                </ul>
-              </div>
-            </Card>
-
-            {/* Revision Overview */}
-            <Card className="lg:col-span-5 flex flex-col justify-between gap-4" padding="md">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-[var(--text-main)]">
-                    Revision Overview
-                  </h2>
-                  <Badge
-                    variant={dueItems.length > 0 ? 'warning' : 'success'}
-                    dot
-                  >
-                    {dueItems.length > 0 ? `${dueItems.length} due` : 'Caught up'}
-                  </Badge>
-                </div>
-
-                {topDueItem ? (
-                  <div className="space-y-2">
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Next scheduled review:
-                    </p>
-                    <p className="text-sm font-semibold text-[var(--text-main)] leading-snug">
-                      {topDueItem.target_title}
-                    </p>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      {topDueItem.journey_title}
-                    </p>
-                    {dueItems.length > 1 && (
-                      <p className="text-[11px] text-[var(--text-subtle)]">
-                        +{dueItems.length - 1} more queued in Revision Center
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                    No spaced reviews are due right now. Completed modules automatically enter your recall queue.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <LinkButton
-                  href={
-                    topDueItem
-                      ? `/revision?targetType=${topDueItem.target_type}&targetId=${topDueItem.target_id}`
-                      : '/revision'
-                  }
-                  variant={topDueItem ? 'primary' : 'secondary'}
-                  size="sm"
-                  className="w-full"
-                >
-                  {topDueItem ? 'Start Spaced Review' : 'Open Revision Center'}
-                </LinkButton>
-              </div>
-            </Card>
+            <UpNextQueueCard items={upNextActions} className="lg:col-span-7" />
+            <RevisionOverviewCard dueItems={dueItems} className="lg:col-span-5" />
           </div>
 
           {/* 4. Overall Learning Progress Strip */}
-          <Card padding="sm" className="grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
-            <div className="px-2">
-              <span className="text-[11px] font-medium text-[var(--text-muted)] block">
-                Overall Mastery
-              </span>
-              <span className="mt-0.5 block text-xl font-semibold tabular-nums text-[var(--brand-text)]">
-                {stats.overallPercentage}%
-              </span>
-            </div>
-            <div className="px-2 pt-2 sm:pt-0">
-              <span className="text-[11px] font-medium text-[var(--text-muted)] block">
-                Topics Completed
-              </span>
-              <span className="mt-0.5 block text-xl font-semibold tabular-nums text-[var(--text-main)]">
-                {stats.completedTopics}
-                <span className="text-xs font-normal text-[var(--text-muted)]">
-                  /{stats.totalTopics}
-                </span>
-              </span>
-            </div>
-            <div className="px-2 pt-2 sm:pt-0">
-              <span className="text-[11px] font-medium text-[var(--text-muted)] block">
-                Active Roadmaps
-              </span>
-              <span className="mt-0.5 block text-xl font-semibold tabular-nums text-[var(--text-main)]">
-                {stats.inProgressJourneys}
-              </span>
-            </div>
-            <div className="px-2 pt-2 sm:pt-0">
-              <span className="text-[11px] font-medium text-[var(--text-muted)] block">
-                Completed Roadmaps
-              </span>
-              <span className="mt-0.5 block text-xl font-semibold tabular-nums text-[var(--text-main)]">
-                {stats.completedJourneys}
-              </span>
-            </div>
+          <Card padding="sm" className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-0 sm:divide-x divide-[var(--border-subtle)]">
+            <StatTile
+              label="Overall Mastery"
+              value={`${stats.overallPercentage}%`}
+              tone="brand"
+              className="sm:px-3 first:sm:pl-2"
+            />
+            <StatTile
+              label="Topics Completed"
+              value={stats.completedTopics}
+              suffix={`/${stats.totalTopics}`}
+              className="sm:px-3"
+            />
+            <StatTile
+              label="Active Roadmaps"
+              value={stats.inProgressJourneys}
+              className="sm:px-3"
+            />
+            <StatTile
+              label="Completed Roadmaps"
+              value={stats.completedJourneys}
+              className="sm:px-3"
+            />
           </Card>
 
-          {/* 5. Other Journeys (Non-Spotlight only — zero duplication) */}
-          {otherJourneys.length > 0 && (
-            <section className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-sm sm:text-base font-semibold text-[var(--text-main)]">
-                    Other Journeys ({otherJourneys.length})
-                  </h2>
-                  <Link
-                    href="/journeys"
-                    className="text-xs font-medium text-[var(--brand-text)] hover:underline"
-                  >
-                    Manage all
-                  </Link>
-                </div>
+          {/* 5. Other Journeys */}
+          <OtherJourneysSection
+            otherJourneys={otherJourneys}
+            visibleJourneys={visibleOtherJourneys}
+            journeyProgressMap={journeyProgressMap}
+            journeyFilter={journeyFilter}
+            onFilterChange={setJourneyFilter}
+          />
 
-                {otherJourneys.length > 2 && (
-                  <div
-                    role="tablist"
-                    aria-label="Filter other journeys"
-                    className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
-                  >
-                    {filterTabs.map((tab) => {
-                      const active = journeyFilter === tab.key;
-                      return (
-                        <button
-                          key={tab.key}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => setJourneyFilter(tab.key)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[var(--bg-surface)] text-[var(--text-main)]'
-                              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {visibleOtherJourneys.length === 0 ? (
-                <Card variant="subtle" padding="sm" className="text-center space-y-1.5">
-                  <p className="text-xs text-[var(--text-muted)]">
-                    No other journeys match this status filter.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setJourneyFilter('all')}
-                    className="text-xs font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
-                  >
-                    Show all
-                  </button>
-                </Card>
-              ) : (
-                <Card padding="none" className="overflow-hidden divide-y divide-[var(--border-subtle)]">
-                  {visibleOtherJourneys.map((journey) => {
-                    const prog = journeyProgressMap[journey.id] || {
-                      journey_id: journey.id,
-                      title: journey.title,
-                      completed_topics: 0,
-                      total_topics: 0,
-                      percentage: 0,
-                      is_complete: false,
-                      sections: [],
-                    };
-                    const category = getJourneyStatusCategory(prog);
-                    const badgeVariant =
-                      category === 'completed'
-                        ? 'success'
-                        : category === 'in_progress'
-                          ? 'info'
-                          : 'neutral';
-                    const progressTone =
-                      category === 'completed'
-                        ? 'success'
-                        : category === 'in_progress'
-                          ? 'brand'
-                          : 'neutral';
-
-                    return (
-                      <Link
-                        key={journey.id}
-                        href={`/journeys/${journey.id}`}
-                        className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[var(--bg-subtle)]/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]"
-                      >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2.5">
-                            <h3 className="text-sm font-semibold text-[var(--text-main)] truncate">
-                              {journey.title}
-                            </h3>
-                            <Badge variant={badgeVariant}>
-                              {category === 'completed'
-                                ? 'Done'
-                                : category === 'in_progress'
-                                  ? 'Active'
-                                  : 'New'}
-                            </Badge>
-                          </div>
-                          {journey.description && (
-                            <p className="text-xs text-[var(--text-muted)] line-clamp-1">
-                              {journey.description}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="w-full sm:w-48 shrink-0 space-y-1">
-                          <ProgressBar
-                            value={prog.percentage}
-                            tone={progressTone}
-                            size="sm"
-                            label={`${journey.title} progress`}
-                          />
-                          <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
-                            <span>
-                              {prog.completed_topics}/{prog.total_topics} topics
-                            </span>
-                            <span className="font-semibold text-[var(--text-main)]">
-                              {prog.percentage}%
-                            </span>
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </Card>
-              )}
-            </section>
-          )}
-
-          {/* 6. Recent Activity (Shown only when real timestamps exist) */}
-          {recentActivity.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-sm sm:text-base font-semibold text-[var(--text-main)]">
-                Recent Learning Activity
-              </h2>
-              <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
-                {recentActivity.map((event) => (
-                  <Link
-                    key={event.id}
-                    href={event.href}
-                    className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/50 transition-colors text-xs"
-                  >
-                    <div className="min-w-0 flex items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          event.kind === 'completed_item'
-                            ? 'bg-[var(--status-success-dot)]'
-                            : 'bg-[var(--brand-accent)]'
-                        }`}
-                      />
-                      <span className="font-medium text-[var(--text-main)] truncate">
-                        {event.title}
-                      </span>
-                      <span className="text-[var(--text-muted)] truncate hidden sm:inline">
-                        — {event.context}
-                      </span>
-                    </div>
-                    <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
-                      {formatShortDate(event.timestamp)}
-                    </span>
-                  </Link>
-                ))}
-              </Card>
-            </section>
-          )}
+          {/* 6. Recent Learning Activity */}
+          <RecentActivityFeed events={recentActivity} />
         </>
       )}
     </div>

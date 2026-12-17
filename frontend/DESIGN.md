@@ -37,8 +37,9 @@ Masar uses a focused **neutral workspace** (`slate`) paired with a **single prim
 ## 3. Core Primitives (`src/components/ui/`)
 
 - `BrandMark` — Unified Masar mark + wordmark across public header and sidebar.
-- `Button` / `LinkButton` — Variants: `primary`, `secondary`, `ghost`, `danger`; sizes: `sm`, `md`, `icon`.
-- `Badge` — Variants: `neutral`, `brand`, `success`, `warning`, `danger`, `info` (optional `dot`).
+- `Button` / `LinkButton` — Variants: `primary`, `secondary`, `tertiary`, `ghost`, `danger`; sizes: `sm`, `md`, `icon`; loading spinner state (`isLoading`).
+- `Badge` — Variants: `neutral`, `brand`, `success`, `warning`, `danger`, `info` (optional `dot` or `icon`).
 - `Card` — Variants: `default`, `subtle`, `interactive`.
 - `ProgressBar` — Accessible `progressbar` with `brand`, `success`, `info`, `warning`, `danger`, `neutral` tones.
 - `EmptyState` — Consistent empty/onboarding callout structure.
+- `StatTile` — Compact inline telemetry display with `tabular-nums`.

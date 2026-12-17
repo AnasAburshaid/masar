@@ -3,7 +3,7 @@
 import React from 'react';
 import Link, { type LinkProps } from 'next/link';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'icon';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
@@ -11,6 +11,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] border border-transparent font-semibold',
   secondary:
     'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] font-medium',
+  tertiary:
+    'bg-transparent hover:bg-[var(--brand-soft)] text-[var(--brand-text)] border border-transparent font-semibold',
   ghost:
     'bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-transparent font-medium',
   danger:
@@ -24,7 +26,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 };
 
 const BASE_CLASSES =
-  'inline-flex items-center justify-center transition-colors duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)] cursor-pointer select-none';
+  'inline-flex items-center justify-center transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[var(--ease-out-expo)] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)] cursor-pointer select-none';
 
 export function buttonClasses(
   variant: ButtonVariant = 'primary',
@@ -38,12 +40,15 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  isLoading?: boolean;
 }
 
 export function Button({
   variant = 'primary',
   size = 'md',
   type = 'button',
+  isLoading = false,
+  disabled,
   className = '',
   children,
   ...props
@@ -51,9 +56,33 @@ export function Button({
   return (
     <button
       type={type}
+      disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       className={buttonClasses(variant, size, className)}
       {...props}
     >
+      {isLoading && (
+        <svg
+          className="w-3.5 h-3.5 animate-spin shrink-0"
+          fill="none"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="3"
+          />
+          <path
+            className="opacity-90"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"
+          />
+        </svg>
+      )}
       {children}
     </button>
   );

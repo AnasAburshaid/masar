@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildUpNextActions,
   deriveRecentLearningActivity,
   filterJourneysByStatus,
   formatRecommendationType,
@@ -152,4 +153,55 @@ test('getNextLearningStep resolves first incomplete item and derives recent lear
   assert.equal(events.length, 2);
   assert.equal(events[0].title, 'HTTP Fundamentals');
   assert.equal(events[0].kind, 'completed_item');
+});
+
+test('buildUpNextActions prioritizes active curriculum step, gaps, and deduplicates overlapping recommendation targets', () => {
+  const actions = buildUpNextActions(
+    {
+      journeyId: 4,
+      journeyTitle: 'Backend Architecture',
+      sectionId: 10,
+      sectionTitle: 'Phase 1: Core APIs',
+      itemId: 102,
+      itemTitle: 'Auth Middleware',
+      itemType: 'module',
+      href: '/journeys/4/phases/10?item=102',
+    },
+    {
+      user_id: 1,
+      total_completed_topics: 2,
+      total_in_progress_topics: 1,
+      active_journey_titles: ['Backend Architecture'],
+      knowledge_gaps: [
+        {
+          topic_name: 'JWT Validation',
+          description: 'Weak accuracy on token expiry questions',
+          remedy: 'Review verification checks in Auth Middleware',
+          related_journey_id: 4,
+          related_journey_title: 'Backend Architecture',
+        },
+      ],
+      recommendations: [
+        {
+          title: 'Phase 2: Persistence Layer',
+          reason: 'Ready once Core APIs finishes',
+          recommendation_type: 'next_topic',
+          journey_id: 4,
+          section_id: 12,
+          confidence: 0.85,
+          created_at: '2026-12-16T10:00:00Z',
+        },
+      ],
+      generated_at: '2026-12-16T10:00:00Z',
+    },
+    3
+  );
+
+  assert.equal(actions.length, 3);
+  assert.equal(actions[0].priorityLabel, 'Up next');
+  assert.equal(actions[0].href, '/journeys/4/phases/10?item=102');
+  assert.equal(actions[1].priorityLabel, 'High priority');
+  assert.equal(actions[1].ctaLabel, 'Review gap');
+  assert.equal(actions[2].priorityLabel, 'Suggested');
+  assert.equal(actions[2].href, '/journeys/4/phases/12');
 });

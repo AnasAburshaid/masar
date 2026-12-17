@@ -1,6 +1,6 @@
 import { FullJourney, Journey } from '@/types/journey';
 import { JourneyProgress } from '@/types/progress';
-import { RecommendationType } from '@/types/recommendation';
+import { AdaptiveLearningSummary, RecommendationType } from '@/types/recommendation';
 
 export type JourneyStatusCategory = 'completed' | 'in_progress' | 'not_started';
 export type JourneyFilter = 'all' | JourneyStatusCategory;
@@ -225,4 +225,81 @@ export function deriveRecentLearningActivity(
     timestamp: e.timestamp,
     kind: e.kind,
   }));
+}
+
+export interface UpNextActionItem {
+  id: string;
+  priorityRank: 1 | 2 | 3;
+  priorityLabel: 'Up next' | 'High priority' | 'Suggested';
+  badgeVariant: 'brand' | 'warning' | 'info' | 'neutral';
+  title: string;
+  subtitle?: string;
+  ctaLabel: string;
+  href: string;
+}
+
+/**
+ * Build a deduplicated, prioritized queue of up-next actions for Today's Learning.
+ */
+export function buildUpNextActions(
+  nextStep: NextLearningStep | null,
+  adaptiveSummary: AdaptiveLearningSummary | null,
+  limit = 3
+): UpNextActionItem[] {
+  const items: UpNextActionItem[] = [];
+
+  if (nextStep?.itemTitle) {
+    items.push({
+      id: `next-${nextStep.journeyId}-${nextStep.itemId ?? nextStep.sectionId ?? 'step'}`,
+      priorityRank: 1,
+      priorityLabel: 'Up next',
+      badgeVariant: 'brand',
+      title: nextStep.itemTitle,
+      subtitle: nextStep.sectionTitle ?? nextStep.journeyTitle,
+      ctaLabel: nextStep.itemType === 'project' ? 'Open project' : 'Resume module',
+      href: nextStep.href,
+    });
+  }
+
+  const topGap = adaptiveSummary?.knowledge_gaps[0];
+  if (topGap && items.length < limit) {
+    items.push({
+      id: `gap-${topGap.related_journey_id ?? 'general'}-${topGap.topic_name}`,
+      priorityRank: items.length === 0 ? 1 : 2,
+      priorityLabel: 'High priority',
+      badgeVariant: 'warning',
+      title: topGap.topic_name,
+      subtitle: topGap.remedy || topGap.description,
+      ctaLabel: 'Review gap',
+      href: topGap.related_journey_id
+        ? `/journeys/${topGap.related_journey_id}`
+        : '/assessments',
+    });
+  }
+
+  const topRec = adaptiveSummary?.recommendations[0];
+  if (topRec && items.length < limit) {
+    const recHref =
+      topRec.journey_id && topRec.section_id
+        ? `/journeys/${topRec.journey_id}/phases/${topRec.section_id}`
+        : topRec.journey_id
+          ? `/journeys/${topRec.journey_id}`
+          : '/journeys';
+
+    const alreadyCovered = items.some((existing) => existing.href === recHref);
+    if (!alreadyCovered) {
+      items.push({
+        id: `rec-${topRec.recommendation_type}-${topRec.title}`,
+        priorityRank: (items.length + 1) as 1 | 2 | 3,
+        priorityLabel: 'Suggested',
+        badgeVariant: 'info',
+        title: topRec.title,
+        subtitle: topRec.reason,
+        ctaLabel: formatRecommendationType(topRec.recommendation_type),
+        href: recHref,
+      });
+    }
+  }
+
+  return items.slice(0, limit);
 }
