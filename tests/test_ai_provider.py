@@ -490,6 +490,40 @@ class TestOpenRouterProvider(unittest.TestCase):
             provider.complete("Auth failure test")
         self.assertEqual(models_tried, ["nvidia/nemotron-3-ultra-550b-a55b:free"])
 
+    def test_timeout_fails_over_immediately_when_fallback_exists(self) -> None:
+        models_tried: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content.decode("utf-8"))
+            models_tried.append(body["model"])
+            if body["model"] == "slow-primary:free":
+                raise httpx.ReadTimeout("Primary timed out")
+            return httpx.Response(
+                status_code=200,
+                json={
+                    "model": body["model"],
+                    "choices": [
+                        {
+                            "message": {"role": "assistant", "content": "Fast fallback response."},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                },
+            )
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            default_model="slow-primary:free",
+            fallback_models=("fast-fallback:free",),
+            http_client=client,
+            max_retries=2,
+            retry_delay_seconds=0.0,
+        )
+        resp = provider.complete("Timeout failover test")
+        self.assertEqual(resp.content, "Fast fallback response.")
+        self.assertEqual(models_tried, ["slow-primary:free", "fast-fallback:free"])
+
 
 if __name__ == "__main__":
     unittest.main()

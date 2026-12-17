@@ -76,7 +76,7 @@ class Settings(BaseSettings):
         description="Base URL for OpenAI-compatible or OpenRouter API",
     )
     ai_timeout_seconds: float = Field(
-        default=30.0,
+        default=45.0,
         validation_alias=AliasChoices("MASAR_AI_TIMEOUT_SECONDS", "AI_TIMEOUT_SECONDS"),
         description="Total wall-clock HTTP request timeout in seconds for AI completions",
     )

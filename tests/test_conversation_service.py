@@ -506,6 +506,113 @@ class TestConversationService(unittest.TestCase):
         assert proposal is not None
         self.assertGreaterEqual(proposal.created_at, assistant_msg.created_at)
 
+    def test_build_user_context_deduplicates_profile_items_and_bounds_inferred(self) -> None:
+        from masar.domain.models.profile import ProfileItem
+        from masar.infrastructure.repositories.in_memory.profile_repository import (
+            InMemoryProfileRepository,
+        )
+
+        profile_repo = InMemoryProfileRepository()
+        profile_repo.add_item(
+            ProfileItem(user_id=22, category="skill", name="Python", description="Basic", is_confirmed=True)
+        )
+        profile_repo.add_item(
+            ProfileItem(
+                user_id=22,
+                category="skill",
+                name="python",
+                description="Built data pipelines with pandas and asyncio",
+                tools_used=["pandas", "asyncio"],
+                is_confirmed=True,
+            )
+        )
+        for idx in range(16):
+            profile_repo.add_item(
+                ProfileItem(
+                    user_id=22,
+                    category="skill",
+                    name=f"InferredSkill{idx}",
+                    description="Long redundant inferred description " * 5,
+                    is_confirmed=False,
+                )
+            )
+
+        svc = ConversationService(
+            conversation_repository=self.repo,
+            ai_service=self.ai_service,
+            profile_repository=profile_repo,
+        )
+        ctx = svc._build_user_context(user_id=22)
+        # Confirmed duplicate collapsed keeping the richer entry
+        self.assertEqual(ctx.lower().count("python (skill)"), 1)
+        self.assertIn("pandas", ctx)
+        # Inferred items bounded cleanly to max 12 with summary counter
+        self.assertIn("+4 more pending", ctx)
+        self.assertNotIn("Long redundant inferred description", ctx)
+
+    def test_send_message_detailed_synthesizes_roadmap_proposal_when_ai_defers_after_answers(self) -> None:
+        from masar.application.services.action_service import ActionService
+        from masar.application.services.tool_registry import ToolRegistry
+        from masar.infrastructure.repositories.in_memory.action_proposal_repository import (
+            InMemoryActionProposalRepository,
+        )
+
+        j_repo = InMemoryJourneyRepository()
+        s_repo = InMemorySectionRepository()
+        t_repo = InMemoryTopicRepository()
+        n_repo = InMemoryNoteRepository()
+        bundle = ServicesBundle(
+            journey_service=JourneyService(j_repo, s_repo, t_repo, n_repo),
+            section_service=SectionService(s_repo, j_repo, t_repo, n_repo),
+            topic_service=TopicService(t_repo, s_repo, n_repo, j_repo),
+            note_service=NoteService(n_repo, t_repo, s_repo, j_repo),
+            progress_service=ProgressService(j_repo, s_repo, t_repo),
+        )
+        action_svc = ActionService(
+            proposal_repository=InMemoryActionProposalRepository(),
+            tool_registry=ToolRegistry(),
+            services_bundle=bundle,
+        )
+        svc = ConversationService(
+            conversation_repository=self.repo,
+            ai_service=self.ai_service,
+            action_service=action_svc,
+            services_bundle=bundle,
+        )
+
+        conv = svc.create_conversation(user_id=1, title="AI Roadmap")
+        # 1st AI response mimics the deferred Conversation #8 failure mode
+        self.mock_ai.enqueue_response(
+            "Here is your tailored AI Engineering sprint based on your Python and SQL background.\n\n"
+            "Ready to generate your journey?\n"
+            "Shall I proceed? If yes, I'll generate it immediately inside a `proposal` block."
+        )
+        # 2nd AI response is the automatic focused synthesis call
+        self.mock_ai.enqueue_response(
+            "```proposal\n"
+            '{"action_proposal": {"title": "AI Engineering Roadmap", "actions": [{"tool": "create_journey", "description": "Create tailored AI Engineering roadmap", "parameters": {"title": "AI Engineering Sprint", "description": "12-week LLM engineering roadmap", "sections": [{"title": "Phase 1: LLM Foundations", "topics": [{"title": "Prompt Engineering & APIs", "item_type": "module"}]}]}, "is_destructive": false}]}}\n'
+            "```"
+        )
+
+        _, assistant_msg, proposal, planning_quiz = svc.send_message_detailed(
+            conversation_id=conv.id or 1,
+            user_id=1,
+            content="Here are my answers to your planning questions:\n1. 3-4 hours/day\n2. 3 months",
+        )
+
+        self.assertIsNone(planning_quiz)
+        self.assertIsNotNone(proposal)
+        assert proposal is not None
+        self.assertEqual(proposal.title, "AI Engineering Roadmap")
+        self.assertNotIn("Shall I proceed?", assistant_msg.content)
+
+        # Verify approving the synthesized proposal actually creates the Journey + Section + Topic
+        approved, _ = action_svc.approve_and_execute_proposal(proposal.id or 1, user_id=1)
+        self.assertEqual(approved.status, "executed")
+        created_journeys = bundle.journey_service.list_journeys(user_id=1)
+        self.assertEqual(len(created_journeys), 1)
+        self.assertEqual(created_journeys[0].title, "AI Engineering Sprint")
+
 
 if __name__ == "__main__":
     unittest.main()

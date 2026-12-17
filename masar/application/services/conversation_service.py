@@ -116,6 +116,9 @@ DEFAULT_SYSTEM_PROMPT = (
     "}\n"
     "```\n"
     "   Do NOT emit ```planning_questions if the user has already answered the interview questions or explicitly supplied their track, daily hours, and direction.\n"
+    "   CRITICAL POST-INTERVIEW & CONFIRMATION RULE: Once the user submits answers to planning questions, replies confirming (e.g. 'yes', 'proceed', 'generate'), "
+    "or asks to create a roadmap from their profile with clear direction, IMMEDIATELY generate and include the COMPLETE `create_journey` inside a ```proposal block "
+    "in THAT VERY SAME RESPONSE. NEVER ask 'Shall I proceed?', NEVER say 'Ready to generate your journey?', and NEVER tell the user about `proposal` blocks or JSON.\n"
     "   ALSO DO NOT emit ```planning_questions when the user asks to extract/add/update/delete items on their Personal Knowledge Profile, update their bio, extract from an attached file, or modify/delete an existing journey, section, topic, or note — propose those actions directly in a ```proposal block so the user can execute them in one press.\n"
     "4. Realistic & Empathetic Guidance: Communicate like a seasoned senior engineer. Explain realistic timelines, "
     "prerequisites, and core trade-offs clearly using clean Markdown.\n\n"
@@ -123,7 +126,8 @@ DEFAULT_SYSTEM_PROMPT = (
     "Once you understand the user's goals, track, and daily hours (or when modifying an existing roadmap), propose concrete application changes.\n"
     "CRITICAL RULES FOR JOURNEY PROPOSALS:\n"
     "- NEVER propose an empty `create_journey` without sections and topics! Every new journey MUST contain structured sections and granular topics inside each section.\n"
-    "- Keep every journey, section, and topic title concise (under 90 characters); place detailed instructions and exercises inside the topic `note` field.\n"
+    "- Keep conversational prose before ```proposal brief (2-4 sentences tailored to the user's profile and goals). NEVER duplicate the entire week-by-week tables/curriculum in Markdown above the ```proposal block.\n"
+    "- Keep journeys focused and compact so they generate cleanly: typically 3-5 phases with 3-4 granular modules/projects per phase (unless an attached document defines more), concise titles under 90 characters, 1-sentence descriptions, and actionable topic `note` exercises under 220 characters.\n"
     "- NEVER expose raw tool names, JSON payloads, or schema internals in your conversational text.\n"
     "- Append the proposal at the very end of your response inside a ```proposal code block.\n"
     '- Preferred structure for creating a complete learning journey atomically with rich metadata, phases, modules, objectives, projects, and notes:\n'
@@ -222,8 +226,47 @@ class ConversationService:
         self._document_repo = document_repository
         self._profile_repo = profile_repository
 
+    @staticmethod
+    def _trim_context_text(raw: Optional[str], max_len: int) -> str:
+        """Trim descriptive profile/journey text cleanly at word boundaries."""
+        if not raw:
+            return ""
+        compact = " ".join(raw.split())
+        if len(compact) <= max_len:
+            return compact
+        clipped = compact[: max(1, max_len - 1)].rstrip()
+        if " " in clipped and len(clipped) > max_len // 2:
+            clipped = clipped.rsplit(" ", 1)[0].rstrip()
+        return f"{clipped}…"
+
+    @staticmethod
+    def _dedupe_profile_items(items: list[Any]) -> list[Any]:
+        """Deduplicate profile entries by (category, normalized name), keeping the richest detail."""
+        by_key: dict[tuple[str, str], Any] = {}
+        order: list[tuple[str, str]] = []
+
+        def richness_score(item: Any) -> tuple[int, int]:
+            return (
+                1 if getattr(item, "is_confirmed", False) else 0,
+                len(getattr(item, "description", "") or "")
+                + len(getattr(item, "tools_used", ()) or ()) * 15
+                + len(getattr(item, "highlights", ()) or ()) * 15,
+            )
+
+        for item in items:
+            norm_name = " ".join(str(getattr(item, "name", "") or "").split()).lower()
+            norm_cat = str(getattr(item, "category", "") or "").strip().lower()
+            key = (norm_cat, norm_name)
+            if key not in by_key:
+                by_key[key] = item
+                order.append(key)
+            elif richness_score(item) > richness_score(by_key[key]):
+                by_key[key] = item
+
+        return [by_key[k] for k in order]
+
     def _build_user_context(self, user_id: int) -> str:
-        """Construct a real-time contextual snapshot of roadmaps, Knowledge Profile, and documents."""
+        """Construct a concise contextual snapshot of roadmaps, Knowledge Profile, and documents."""
         lines: list[str] = []
 
         if self._services_bundle:
@@ -234,7 +277,8 @@ class ConversationService:
             else:
                 lines.append("### User's Current Learning Roadmaps in Masar:")
                 for j in journeys:
-                    desc = f" ({j.description})" if j.description else ""
+                    trimmed_desc = self._trim_context_text(j.description, 120)
+                    desc = f" ({trimmed_desc})" if trimmed_desc else ""
                     prog = self._services_bundle.progress_service.calculate_journey_progress(
                         j.id or 1, user_id=user_id
                     )
@@ -249,10 +293,13 @@ class ConversationService:
                         topics = self._services_bundle.topic_service.list_topics(
                             section_id=s.id or 1, user_id=user_id
                         )
+                        visible_topics = topics[:12]
                         topic_summaries = [
                             f"Topic #{t.id}: '{t.title}'" + (" [completed]" if t.is_completed else "")
-                            for t in topics
+                            for t in visible_topics
                         ]
+                        if len(topics) > 12:
+                            topic_summaries.append(f"+{len(topics) - 12} more")
                         topic_str = (
                             f" (Topics: {', '.join(topic_summaries)})"
                             if topic_summaries
@@ -265,7 +312,7 @@ class ConversationService:
             if profile.items or profile.bio:
                 lines.append("\n### User's Personal Knowledge Profile:")
                 if profile.bio:
-                    lines.append(f"Background Bio: {profile.bio}")
+                    lines.append(f"Background Bio: {self._trim_context_text(profile.bio, 400)}")
 
                 def format_item(item: Any) -> str:
                     parts = [f"[ID: #{item.id}] {item.name} ({item.category})"]
@@ -289,14 +336,23 @@ class ConversationService:
                     if item.duration:
                         meta.append(f"duration: {item.duration}")
                     if item.tools_used:
-                        meta.append(f"tools: {', '.join(item.tools_used)}")
+                        meta.append(f"tools: {', '.join(item.tools_used[:6])}")
                     if getattr(item, "highlights", None):
-                        meta.append(f"highlights: {'; '.join(item.highlights[:3])}")
+                        clipped_hl = [self._trim_context_text(h, 80) for h in item.highlights[:2]]
+                        meta.append(f"highlights: {'; '.join(clipped_hl)}")
                     detail = f" ({'; '.join(meta)})" if meta else ""
-                    desc = f" — {item.description}" if item.description else ""
+                    trimmed_desc = self._trim_context_text(item.description, 140)
+                    desc = f" — {trimmed_desc}" if trimmed_desc else ""
                     return f"{parts[0]}{detail}{desc}"
 
-                confirmed = profile.confirmed_items
+                confirmed = self._dedupe_profile_items(list(profile.confirmed_items))
+                confirmed_keys = {
+                    (
+                        str(getattr(i, "category", "") or "").strip().lower(),
+                        " ".join(str(getattr(i, "name", "") or "").split()).lower(),
+                    )
+                    for i in confirmed
+                }
                 if confirmed:
                     current_exp = [
                         format_item(i)
@@ -336,7 +392,9 @@ class ConversationService:
                         if i.category == "goal" and i.status not in {"completed", "paused"}
                     ]
                     if active_goals:
-                        lines.append(f"- Confirmed Active Career & Learning Goals (Desired targets, NOT existing proven skills): {', '.join(active_goals)}")
+                        lines.append(
+                            f"- Confirmed Active Career & Learning Goals (Desired targets, NOT existing proven skills): {', '.join(active_goals)}"
+                        )
 
                     past_goals = [
                         format_item(i)
@@ -346,11 +404,24 @@ class ConversationService:
                     if past_goals:
                         lines.append(f"- Past / Paused Goals: {', '.join(past_goals)}")
 
-                inferred = profile.inferred_items
+                raw_inferred = self._dedupe_profile_items(list(profile.inferred_items))
+                inferred = [
+                    i
+                    for i in raw_inferred
+                    if (
+                        str(getattr(i, "category", "") or "").strip().lower(),
+                        " ".join(str(getattr(i, "name", "") or "").split()).lower(),
+                    )
+                    not in confirmed_keys
+                ]
                 if inferred:
-                    inferred_parts = [format_item(i) for i in inferred]
+                    preview_inferred = [
+                        f"[ID: #{i.id}] {i.name} ({i.category})"
+                        for i in inferred[:12]
+                    ]
+                    extra_inf = f" (+{len(inferred) - 12} more pending)" if len(inferred) > 12 else ""
                     lines.append(
-                        f"- AI-Inferred Profile Items (Pending User Confirmation — do NOT treat as confirmed facts): {', '.join(inferred_parts)}"
+                        f"- AI-Inferred Profile Items (Pending User Confirmation — do NOT treat as confirmed facts): {', '.join(preview_inferred)}{extra_inf}"
                     )
 
         if self._document_repo:
@@ -544,6 +615,26 @@ class ConversationService:
         cleaned_content, proposal_data = self._extract_action_proposal(raw_reply)
         cleaned_content, planning_questions = self._extract_planning_questions(cleaned_content)
 
+        if (
+            self._action_service is not None
+            and self._needs_roadmap_proposal_followup(
+                clean_content=clean_content,
+                bounded_history=bounded_history,
+                cleaned_reply=cleaned_content,
+                proposal_data=proposal_data,
+                planning_questions=planning_questions,
+            )
+        ):
+            synthesized = self._synthesize_roadmap_proposal(
+                user_message=clean_content,
+                bounded_history=bounded_history,
+                assistant_preview=cleaned_content,
+                user_context=user_context,
+            )
+            if synthesized is not None:
+                proposal_data = synthesized
+                cleaned_content = self._strip_deferred_proposal_prompt(cleaned_content)
+
         proposed_actions: list[ProposedAction] = []
         if proposal_data and self._action_service is not None:
             raw_actions = proposal_data.get("actions", [])
@@ -621,6 +712,157 @@ class ConversationService:
         self._repo.update_conversation(conv)
 
         return saved_user_msg, saved_assistant_msg, proposal, planning_questions
+
+    @staticmethod
+    def _needs_roadmap_proposal_followup(
+        *,
+        clean_content: str,
+        bounded_history: list[ConversationMessage],
+        cleaned_reply: str,
+        proposal_data: Optional[dict[str, Any]],
+        planning_questions: Optional[dict[str, Any]],
+    ) -> bool:
+        """Detect when an AI reply deferred/omitted an expected create_journey proposal block."""
+        if proposal_data is not None or planning_questions is not None:
+            return False
+
+        lower_user = clean_content.lower()
+        lower_reply = cleaned_reply.lower()
+
+        # Did the AI explicitly defer emitting the proposal (e.g. "Shall I proceed?", "`proposal` block")?
+        ai_deferred_proposal = any(
+            phrase in lower_reply
+            for phrase in (
+                "shall i proceed",
+                "ready to generate your journey",
+                "ready to create your journey",
+                "inside a `proposal` block",
+                "inside a proposal block",
+                "if yes, i'll generate it",
+                "would you like me to generate",
+                "would you like me to create",
+            )
+        )
+        if ai_deferred_proposal:
+            return True
+
+        # Did the user submit planning questionnaire answers without getting a proposal?
+        if "answers to your planning questions" in lower_user:
+            return True
+
+        # Did the user reply affirmatively to generate/proceed after a roadmap assistant turn?
+        affirmative = bool(
+            re.match(
+                r"^(?:yes|yeah|yep|sure|ok|okay|please|go ahead|proceed|generate|create|build|start)\b",
+                lower_user,
+            )
+        )
+        if affirmative and bounded_history:
+            last_assistant = next(
+                (m.content.lower() for m in reversed(bounded_history) if m.role == "assistant"),
+                "",
+            )
+            if any(
+                kw in last_assistant
+                for kw in ("roadmap", "journey", "proposal", "shall i proceed", "ready to generate")
+            ):
+                return True
+
+        return False
+
+    @staticmethod
+    def _strip_deferred_proposal_prompt(cleaned_reply: str) -> str:
+        """Remove redundant 'Shall I proceed?' trailer when a proposal was synthesized."""
+        lines = cleaned_reply.splitlines()
+        cut_index: Optional[int] = None
+        for idx, line in enumerate(lines):
+            lower = line.lower()
+            if any(
+                marker in lower
+                for marker in (
+                    "ready to generate your journey",
+                    "shall i proceed",
+                    "if yes, i'll generate it",
+                    "proposal block",
+                )
+            ):
+                cut_index = idx
+                break
+        if cut_index is not None:
+            trimmed = "\n".join(lines[:cut_index]).rstrip(" -\n\t")
+            if trimmed:
+                return trimmed
+        return cleaned_reply
+
+    def _synthesize_roadmap_proposal(
+        self,
+        *,
+        user_message: str,
+        bounded_history: list[ConversationMessage],
+        assistant_preview: str,
+        user_context: str,
+    ) -> Optional[dict[str, Any]]:
+        """Run a compact JSON-only synthesis pass when the primary reply omitted ```proposal."""
+        if self._action_service is None:
+            return None
+
+        recent_turns = "\n".join(
+            f"{m.role.upper()}: {self._trim_context_text(m.content, 700)}"
+            for m in bounded_history[-6:]
+        )
+        synthesis_system = (
+            "You output ONLY a single ```proposal JSON block with NO extra conversational prose.\n"
+            "Emit valid JSON matching:\n"
+            "```proposal\n"
+            "{\n"
+            '  "action_proposal": {\n'
+            '    "title": "<Concise roadmap title>",\n'
+            '    "actions": [\n'
+            "      {\n"
+            '        "tool": "create_journey",\n'
+            '        "description": "Create structured learning roadmap",\n'
+            '        "parameters": {\n'
+            '          "title": "<Journey Title>",\n'
+            '          "description": "<1-sentence overview>",\n'
+            '          "estimated_duration": "<e.g. 12 weeks>",\n'
+            '          "weekly_study_schedule": "<e.g. 20 hrs/week>",\n'
+            '          "target_skills": ["<Skill 1>", "<Skill 2>"],\n'
+            '          "sections": [\n'
+            "            {\n"
+            '              "title": "Phase 1: <Title>",\n'
+            '              "duration": "Weeks 1-3",\n'
+            '              "topics": [\n'
+            '                {"title": "<Module Title>", "item_type": "module", "description": "<1-sentence summary>", "objectives": ["<Objective>"], "note": "<Concise practice task>"}\n'
+            "              ]\n"
+            "            }\n"
+            "          ]\n"
+            "        },\n"
+            '        "is_destructive": false\n'
+            "      }\n"
+            "    ]\n"
+            "  }\n"
+            "}\n"
+            "```\n"
+            "Keep 3-5 focused phases, 3-4 items per phase, concise strings (< 200 chars)."
+        )
+        synthesis_user = (
+            f"User context:\n{self._trim_context_text(user_context, 3000)}\n\n"
+            f"Conversation turns:\n{recent_turns}\nUSER: {user_message}\n\n"
+            f"Assistant roadmap summary:\n{self._trim_context_text(assistant_preview, 1800)}\n\n"
+            "Convert this into the exact ```proposal JSON block now."
+        )
+        try:
+            synth_resp = self._ai.chat(
+                messages=[
+                    ChatMessage(role="system", content=synthesis_system),
+                    ChatMessage(role="user", content=synthesis_user),
+                ],
+                temperature=0.3,
+            )
+            _, proposal_data = self._extract_action_proposal(synth_resp.content or "")
+            return proposal_data
+        except Exception:
+            return None
 
     def _extract_action_proposal(self, content: str) -> tuple[str, Optional[dict[str, Any]]]:
         """Extract action_proposal block from response content and return cleaned message text."""

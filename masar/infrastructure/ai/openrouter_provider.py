@@ -25,7 +25,7 @@ class OpenRouterProvider(AIProvider):
         *,
         base_url: str = "https://openrouter.ai/api/v1",
         default_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free",
-        timeout_seconds: float = 30.0,
+        timeout_seconds: float = 45.0,
         default_temperature: float = 0.7,
         default_max_tokens: Optional[int] = None,
         http_client: Optional[httpx.Client] = None,
@@ -182,6 +182,8 @@ class OpenRouterProvider(AIProvider):
                     selected_max_tokens=selected_max_tokens,
                     # Fail over faster when healthy fallback models are available.
                     max_retries=self._max_retries if is_last_candidate else min(1, self._max_retries),
+                    # Do not stall by retrying the exact same timed-out model when faster fallbacks exist.
+                    retry_on_timeout=is_last_candidate,
                 )
             except (AITimeoutError, AIRateLimitError, AIProviderError) as exc:
                 last_error = exc
@@ -201,6 +203,7 @@ class OpenRouterProvider(AIProvider):
         selected_temp: float,
         selected_max_tokens: Optional[int],
         max_retries: int,
+        retry_on_timeout: bool = True,
     ) -> AIResponse:
         """Execute chat completion attempts against a single OpenRouter model."""
         payload: dict[str, Any] = {
@@ -247,7 +250,7 @@ class OpenRouterProvider(AIProvider):
                             )
                     raw_body = b"".join(chunks)
             except (httpx.TimeoutException, AITimeoutError) as exc:
-                if attempt < max_retries:
+                if retry_on_timeout and attempt < max_retries:
                     delay = self._compute_retry_delay(attempt=attempt)
                     if delay > 0:
                         time.sleep(delay)

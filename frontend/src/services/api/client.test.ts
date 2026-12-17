@@ -95,3 +95,33 @@ test('ApiClient passes FormData untouched in post without application/json Conte
   assert.equal(capturedHeaders?.has('Content-Type'), false);
 });
 
+test('ApiClient aborts and maps stalled requests to structured 504 ApiError', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => {
+    return new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        const abortErr = new Error('The operation was aborted.');
+        abortErr.name = 'AbortError';
+        reject(abortErr);
+      });
+    });
+  }) as typeof fetch;
+
+  const client = new ApiClient('http://localhost:8000');
+
+  await assert.rejects(
+    async () => {
+      await client.post('/conversations/8/messages', { content: 'hello' }, { timeoutMs: 20 });
+    },
+    (err: unknown) =>
+      err instanceof Error &&
+      'status' in err &&
+      (err as { status: number }).status === 504 &&
+      err.message.toLowerCase().includes('timed out')
+  );
+});
+
