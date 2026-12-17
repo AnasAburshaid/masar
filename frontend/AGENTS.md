@@ -20,7 +20,7 @@ frontend/
 │   │   ├── dashboard/page.tsx  # Action-oriented learning dashboard (Continue Learning spotlight, Today's Next Step, Revision Overview, mastery strip, Other Journeys, Recent Activity)
 │   │   ├── profile/page.tsx    # Knowledge profile hub (overview, document library, completeness, populated section nav, review banner, modals)
 │   │   ├── journeys/
-│   │   │   ├── page.tsx        # Journeys grid with inline progress bars, durations, target skills, Import PDF modal, & pinned modals
+│   │   │   ├── page.tsx        # Learning Journeys workspace (action hierarchy, search, status tabs, JourneyCatalogCard grid, modals)
 │   │   │   ├── [id]/page.tsx   # Learning Journey Overview dashboard (metadata hero, full edit modal, phase/item reordering, & destructive confirmation)
 │   │   │   └── [id]/phases/[sectionId]/page.tsx # Dedicated Phase Workspace (outcomes, priorities, curriculum switcher, reordering, Module & Project detail workspaces)
 │   │   ├── assessments/
@@ -38,7 +38,7 @@ frontend/
 │   │   ├── dashboard/          # Modular dashboard views (ContinueLearningCard, UpNextQueueCard, RevisionOverviewCard, OtherJourneysSection, RecentActivityFeed)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
-│   │   ├── journeys/           # JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal
+│   │   ├── journeys/           # JourneyCatalogCard, JourneyCatalogModals, JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal
 │   │   ├── profile/            # ProfileHubNav, ProfileOverviewPanel, ProfileActivityPanel, ProfileDocumentsPanel, ProfileDocumentDetailModal, ProfileDocumentDeleteModal, ProfileReviewBanner, ProfileSectionList (timeline filters + source badges + search/filter/sort), ProfileSourceBadge, ProfileItemModal, ProfileItemDetailModal, ProfileDeleteConfirmModal, ProfileExtractModal
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
 │   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList

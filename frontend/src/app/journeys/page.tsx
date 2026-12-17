@@ -1,16 +1,26 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { documentService } from '@/services/api/documents';
+import { JourneyCatalogCard } from '@/components/journeys/JourneyCatalogCard';
+import {
+  JourneyDeleteModal,
+  JourneyFormModal,
+  JourneyImportModal,
+} from '@/components/journeys/JourneyCatalogModals';
+import { Button, Card, EmptyState, LinkButton } from '@/components/ui';
 import { journeyService } from '@/services/api/journeys';
 import { progressService } from '@/services/api/progress';
-import { Journey } from '@/types/journey';
-import { JourneyProgress } from '@/types/progress';
 import { ApiError } from '@/services/api/errors';
+import type { Journey } from '@/types/journey';
+import type { JourneyProgress } from '@/types/progress';
+import type { JourneyFilter } from '@/lib/dashboardHelpers';
+import {
+  computeJourneyListSummary,
+  filterAndSearchJourneys,
+} from '@/lib/journeysHelpers';
 
 function JourneysContent() {
   const router = useRouter();
@@ -19,21 +29,16 @@ function JourneysContent() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Browsing filters
+  const [statusFilter, setStatusFilter] = useState<JourneyFilter>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
   // Modal states
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isImportOpen, setIsImportOpen] = useState(false);
-  const [importFile, setImportFile] = useState<File | null>(null);
-  const [importInstructions, setImportInstructions] = useState('');
-  const [isImporting, setIsImporting] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingJourney, setEditingJourney] = useState<Journey | null>(null);
   const [deletingJourney, setDeletingJourney] = useState<Journey | null>(null);
-
-  // Form states
-  const [formTitle, setFormTitle] = useState('');
-  const [formDescription, setFormDescription] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const loadJourneys = useCallback(async () => {
     setErrorMessage(null);
@@ -91,614 +96,316 @@ function JourneysContent() {
       }
     }
 
-    initLoad();
+    void initLoad();
     return () => {
       isCancelled = true;
     };
   }, []);
 
+  const summary = useMemo(
+    () => computeJourneyListSummary(journeys, progressByJourney),
+    [journeys, progressByJourney]
+  );
+
+  const visibleJourneys = useMemo(
+    () => filterAndSearchJourneys(journeys, progressByJourney, statusFilter, searchQuery),
+    [journeys, progressByJourney, statusFilter, searchQuery]
+  );
+
+  const filterTabs: Array<{ key: JourneyFilter; label: string; count: number }> = [
+    { key: 'all', label: 'All', count: summary.total },
+    { key: 'in_progress', label: 'Active', count: summary.active },
+    { key: 'not_started', label: 'Not started', count: summary.notStarted },
+    { key: 'completed', label: 'Completed', count: summary.completed },
+  ];
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex = index;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % filterTabs.length;
+    else if (event.key === 'ArrowLeft')
+      nextIndex = (index - 1 + filterTabs.length) % filterTabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = filterTabs.length - 1;
+    else return;
+
+    event.preventDefault();
+    setStatusFilter(filterTabs[nextIndex].key);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
   const openCreateModal = () => {
-    setFormTitle('');
-    setFormDescription('');
-    setFormError(null);
-    setIsCreateOpen(true);
+    setEditingJourney(null);
+    setIsFormOpen(true);
   };
 
   const openEditModal = (journey: Journey) => {
     setEditingJourney(journey);
-    setFormTitle(journey.title);
-    setFormDescription(journey.description || '');
-    setFormError(null);
+    setIsFormOpen(true);
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formTitle.trim()) {
-      setFormError('Journey title is required.');
-      return;
-    }
-
-    setIsSubmitting(true);
-    setFormError(null);
-    try {
-      await journeyService.createJourney({
-        title: formTitle.trim(),
-        description: formDescription.trim(),
-      });
-      setIsCreateOpen(false);
-      await loadJourneys();
-    } catch (err: unknown) {
-      setFormError(err instanceof ApiError ? err.userMessage : 'Failed to create journey.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingJourney) return;
-    if (!formTitle.trim()) {
-      setFormError('Journey title is required.');
-      return;
-    }
-
-    setIsSubmitting(true);
-    setFormError(null);
-    try {
-      await journeyService.updateJourney(editingJourney.id, {
-        title: formTitle.trim(),
-        description: formDescription.trim(),
-      });
-      setEditingJourney(null);
-      await loadJourneys();
-    } catch (err: unknown) {
-      setFormError(err instanceof ApiError ? err.userMessage : 'Failed to update journey.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!deletingJourney) return;
-    setIsSubmitting(true);
-    try {
-      await journeyService.deleteJourney(deletingJourney.id);
-      setDeletingJourney(null);
-      await loadJourneys();
-    } catch (err: unknown) {
-      setErrorMessage(err instanceof ApiError ? err.userMessage : 'Failed to delete journey.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const subtitleText =
+    journeys.length === 0
+      ? 'Organize roadmaps into phases, modules, projects, and study notes.'
+      : `${summary.total} ${summary.total === 1 ? 'roadmap' : 'roadmaps'} · ${summary.active} active · ${summary.completed} completed`;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-main)]">
+    <div className="max-w-5xl mx-auto space-y-6 pb-24 sm:pb-12 min-w-0">
+      {/* 1. Compact Header with Clear Visual Action Hierarchy */}
+      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.025em] text-[var(--text-main)]">
             Learning Journeys
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Structured roadmaps organized into sections, topics, and study notes.
+          <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-muted)]">
+            {subtitleText}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setImportFile(null);
-              setImportInstructions('');
-              setImportError(null);
-              setIsImportOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer"
-          >
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <LinkButton href="/chat" variant="tertiary" size="md">
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-            </svg>
-            <span>Import PDF</span>
-          </button>
-          <Link
-            href="/chat"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-colors"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+              />
             </svg>
             <span>Plan with AI</span>
-          </Link>
-          <button
-            type="button"
+          </LinkButton>
+
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => setIsImportOpen(true)}
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+              />
+            </svg>
+            <span>Import PDF</span>
+          </Button>
+
+          <Button
+            variant="primary"
+            size="md"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M12 4v16m8-8H4" />
             </svg>
             <span>New Journey</span>
-          </button>
+          </Button>
         </div>
-      </div>
+      </header>
 
       {/* Error Banner */}
       {errorMessage && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
+          className="px-4 py-3 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--border-subtle)] text-xs text-[var(--status-danger-text)] flex items-center justify-between gap-3"
         >
           <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={() => setErrorMessage(null)}
-            className="font-semibold hover:underline cursor-pointer shrink-0"
-          >
+          <Button variant="danger" size="sm" onClick={() => setErrorMessage(null)}>
             Dismiss
-          </button>
+          </Button>
         </div>
       )}
 
-      {/* Content */}
+      {/* 2. Search & Status Filter Bar */}
+      {!isLoading && journeys.length > 0 && (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md min-w-0">
+            <svg
+              className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"
+              />
+            </svg>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search journeys by title, topic, or skill..."
+              aria-label="Search learning journeys"
+              className="w-full min-h-[40px] pl-10 pr-9 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs sm:text-[13px] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/25 focus:border-[var(--brand-accent)]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            )}
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Filter journeys by status"
+            className="max-w-full inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] self-start md:self-auto"
+          >
+            {filterTabs.map((tab, idx) => {
+              const active = statusFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => setStatusFilter(tab.key)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-[background-color,color] duration-150 cursor-pointer ${
+                    active
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-main)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 3. Main Catalog Content */}
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Loading journeys">
-          {[1, 2, 3].map((item) => (
+        <div
+          className="grid grid-cols-1 md:grid-cols-2 gap-4"
+          aria-busy="true"
+          aria-label="Loading journeys"
+        >
+          {[1, 2, 3, 4].map((item) => (
             <div
               key={item}
-              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4 animate-pulse"
+              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4 animate-pulse h-52"
             >
-              <div className="h-5 w-2/3 rounded-md bg-[var(--bg-subtle)]" />
+              <div className="flex items-center gap-2">
+                <div className="h-5 w-16 rounded-full bg-[var(--bg-subtle)]" />
+                <div className="h-4 w-20 rounded bg-[var(--bg-subtle)]" />
+              </div>
               <div className="space-y-2">
+                <div className="h-5 w-2/3 rounded bg-[var(--bg-subtle)]" />
                 <div className="h-3.5 w-full rounded bg-[var(--bg-subtle)]" />
-                <div className="h-3.5 w-4/5 rounded bg-[var(--bg-subtle)]" />
               </div>
               <div className="pt-4 border-t border-[var(--border-subtle)] flex justify-between">
-                <div className="h-4 w-24 rounded bg-[var(--bg-subtle)]" />
-                <div className="h-4 w-14 rounded bg-[var(--bg-subtle)]" />
+                <div className="h-4 w-28 rounded bg-[var(--bg-subtle)]" />
+                <div className="h-4 w-16 rounded bg-[var(--bg-subtle)]" />
               </div>
             </div>
           ))}
         </div>
       ) : journeys.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-12 text-center space-y-4">
-          <div className="mx-auto w-11 h-11 rounded-xl bg-teal-50 dark:bg-teal-500/15 border border-teal-200/70 dark:border-teal-500/25 flex items-center justify-center text-teal-600 dark:text-teal-400">
+        <EmptyState
+          icon={
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.8}
+                d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+              />
             </svg>
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-base font-semibold text-[var(--text-main)]">
-              Create your first learning journey
-            </h2>
-            <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
-              Break a technical goal into sections, topics, and study notes, or let AI Mentor build a roadmap for you.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
-            >
-              Create Journey
-            </button>
-            <Link
-              href="/chat"
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/30 transition-colors"
-            >
-              Ask AI Mentor
-            </Link>
-          </div>
-        </div>
+          }
+          title="Create your first learning journey"
+          description="Break a technical goal into structured phases, modules, and study notes — manually, from a PDF syllabus, or with AI Mentor."
+          actions={
+            <>
+              <Button variant="primary" size="md" onClick={openCreateModal}>
+                Create Journey
+              </Button>
+              <Button variant="secondary" size="md" onClick={() => setIsImportOpen(true)}>
+                Import PDF
+              </Button>
+              <LinkButton href="/chat" variant="tertiary" size="md">
+                Plan with AI Mentor
+              </LinkButton>
+            </>
+          }
+        />
+      ) : visibleJourneys.length === 0 ? (
+        <Card variant="subtle" padding="md" className="text-center space-y-2.5">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+            No learning journeys match your current filter or search query.
+          </p>
+          <Button
+            variant="tertiary"
+            size="sm"
+            onClick={() => {
+              setStatusFilter('all');
+              setSearchQuery('');
+            }}
+          >
+            Reset filters
+          </Button>
+        </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {journeys.map((journey) => {
-            const p = progressByJourney[journey.id];
-            const totalTopics = p?.total_topics ?? 0;
-            const completedTopics = p?.completed_topics ?? 0;
-            const rawPct =
-              p && typeof p.detailed_percentage === 'number'
-                ? p.detailed_percentage
-                : p?.percentage ?? 0;
-            const percentage = Math.round(rawPct);
-            const isComplete = Boolean(p && totalTopics > 0 && p.is_complete);
-            const isInProgress = Boolean(p && (completedTopics > 0 || percentage > 0) && !isComplete);
-
-            return (
-              <div
-                key={journey.id}
-                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-5 hover:border-teal-500/45 transition-colors duration-150"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2.5">
-                    <Link
-                      href={`/journeys/${journey.id}`}
-                      className="text-base font-semibold leading-snug text-[var(--text-main)] hover:text-teal-600 dark:hover:text-teal-400 transition-colors break-words"
-                    >
-                      {journey.title}
-                    </Link>
-                    <span
-                      className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                        isComplete
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          : isInProgress
-                            ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
-                            : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {isComplete ? 'Done' : isInProgress ? 'Active' : 'New'}
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed line-clamp-2">
-                    {journey.description || 'No description added yet.'}
-                  </p>
-
-                  {(journey.estimated_duration || (journey.target_skills?.length ?? 0) > 0) && (
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)] pt-0.5">
-                      {journey.estimated_duration && (
-                        <span className="px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-main)] font-medium">
-                          {journey.estimated_duration}
-                        </span>
-                      )}
-                      {(journey.target_skills?.length ?? 0) > 0 && (
-                        <span className="truncate">
-                          {journey.target_skills!.slice(0, 3).join(', ')}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-3.5">
-                  {/* Inline Progress Summary */}
-                  <div className="space-y-1.5">
-                    <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-[width] duration-300 ${
-                          isComplete
-                            ? 'bg-emerald-500'
-                            : isInProgress
-                              ? 'bg-sky-500'
-                              : 'bg-slate-300 dark:bg-slate-600'
-                        }`}
-                        style={{ width: `${percentage}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-[var(--text-muted)] tabular-nums">
-                      <span>
-                        {totalTopics > 0
-                          ? `${completedTopics} / ${totalTopics} topics`
-                          : 'No topics yet'}
-                      </span>
-                      <span className="font-semibold text-[var(--text-main)]">
-                        {totalTopics > 0 ? `${percentage}%` : '0%'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
-                    <Link
-                      href={`/journeys/${journey.id}`}
-                      className="font-semibold text-teal-600 dark:text-teal-400 hover:underline inline-flex items-center gap-1.5 transition-colors"
-                    >
-                      <span>Open roadmap</span>
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </Link>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(journey)}
-                        className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] rounded-lg transition-colors cursor-pointer"
-                        title="Edit journey"
-                        aria-label={`Edit ${journey.title}`}
-                      >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingJourney(journey)}
-                        className="p-1.5 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
-                        title="Delete journey"
-                        aria-label={`Delete ${journey.title}`}
-                      >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Create / Edit Modal */}
-      {(isCreateOpen || editingJourney) && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setIsCreateOpen(false);
-              setEditingJourney(null);
-            }
-          }}
+          className={`grid grid-cols-1 gap-4 ${
+            visibleJourneys.length > 1 ? 'md:grid-cols-2' : 'max-w-2xl'
+          }`}
         >
-          <div className="w-full max-w-md max-h-[85dvh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
-            <div className="shrink-0 px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-semibold text-[var(--text-main)]">
-                  {editingJourney ? 'Edit Learning Journey' : 'Create Learning Journey'}
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                  {editingJourney
-                    ? 'Update the title or focus description.'
-                    : 'Set a clear target title and optional cadence.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsCreateOpen(false);
-                  setEditingJourney(null);
-                }}
-                aria-label="Close modal"
-                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            <form
-              onSubmit={editingJourney ? handleUpdate : handleCreate}
-              className="flex flex-col flex-1 min-h-0 overflow-hidden"
-            >
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
-                {formError && (
-                  <div
-                    role="alert"
-                    className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300"
-                  >
-                    {formError}
-                  </div>
-                )}
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-medium text-[var(--text-main)]">
-                      Journey Title *
-                    </label>
-                    <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                      {formTitle.length}/100
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={formTitle}
-                    onChange={(e) => setFormTitle(e.target.value)}
-                    placeholder="e.g. Distributed Systems in Go"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Description (Optional)
-                  </label>
-                  <textarea
-                    rows={3}
-                    maxLength={1000}
-                    value={formDescription}
-                    onChange={(e) => setFormDescription(e.target.value)}
-                    placeholder="Key goals, architecture patterns, and learning objectives..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600 resize-none"
-                  />
-                </div>
-              </div>
-
-              <div className="shrink-0 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)] flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsCreateOpen(false);
-                    setEditingJourney(null);
-                  }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !formTitle.trim()}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 transition-colors cursor-pointer"
-                >
-                  {isSubmitting
-                    ? 'Saving...'
-                    : editingJourney
-                      ? 'Save Changes'
-                      : 'Create Roadmap'}
-                </button>
-              </div>
-            </form>
-          </div>
+          {visibleJourneys.map((journey) => (
+            <JourneyCatalogCard
+              key={journey.id}
+              journey={journey}
+              progress={progressByJourney[journey.id]}
+              onEdit={openEditModal}
+              onDelete={setDeletingJourney}
+            />
+          ))}
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
-      {deletingJourney && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDeletingJourney(null);
+      {/* Modals */}
+      {isFormOpen && (
+        <JourneyFormModal
+          key={editingJourney ? `edit-${editingJourney.id}` : 'create-journey'}
+          editingJourney={editingJourney}
+          onClose={() => {
+            setIsFormOpen(false);
+            setEditingJourney(null);
           }}
-        >
-          <div className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 shadow-2xl space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDeletingJourney(null)}
-                aria-label="Close modal"
-                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-[var(--text-main)]">Delete Journey?</h3>
-              <p className="mt-1 text-xs text-[var(--text-muted)] leading-relaxed break-words">
-                Are you sure you want to delete{' '}
-                <strong className="text-[var(--text-main)]">&ldquo;{deletingJourney.title}&rdquo;</strong>?
-                This permanently removes all its sections, topics, and study notes.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeletingJourney(null)}
-                className="px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={isSubmitting}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50 transition-[background-color,transform] duration-150 active:scale-[0.98] cursor-pointer"
-              >
-                {isSubmitting ? 'Deleting...' : 'Delete Permanently'}
-              </button>
-            </div>
-          </div>
-        </div>
+          onSaved={loadJourneys}
+        />
       )}
 
-      {/* Import Roadmap PDF / Document Modal */}
+      <JourneyDeleteModal
+        journey={deletingJourney}
+        onClose={() => setDeletingJourney(null)}
+        onDeleted={loadJourneys}
+        onError={(msg) => setErrorMessage(msg)}
+      />
+
       {isImportOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !isImporting) setIsImportOpen(false);
-          }}
-        >
-          <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-              <h3 className="text-base font-semibold text-[var(--text-main)]">
-                Import Roadmap Document
-              </h3>
-              <button
-                type="button"
-                disabled={isImporting}
-                onClick={() => setIsImportOpen(false)}
-                aria-label="Close modal"
-                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-main)] cursor-pointer disabled:opacity-50"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!importFile) {
-                  setImportError('Please select a PDF, TXT, or Markdown roadmap file.');
-                  return;
-                }
-                setIsImporting(true);
-                setImportError(null);
-                try {
-                  const uploaded = await documentService.uploadDocument(importFile);
-                  const created = await journeyService.generateFromDocument(
-                    uploaded.id,
-                    importInstructions.trim()
-                  );
-                  setIsImportOpen(false);
-                  router.push(`/journeys/${created.id}`);
-                } catch (err: unknown) {
-                  setImportError(
-                    err instanceof ApiError
-                      ? err.userMessage
-                      : 'Failed to import and generate journey from document.'
-                  );
-                } finally {
-                  setIsImporting(false);
-                }
-              }}
-              className="p-6 space-y-4"
-            >
-              {importError && (
-                <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300">
-                  {importError}
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-main)] mb-1.5">
-                  Roadmap File (.pdf, .md, .txt) *
-                </label>
-                <input
-                  type="file"
-                  accept=".pdf,.md,.markdown,.txt"
-                  onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
-                  className="w-full text-xs text-[var(--text-muted)] file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-600 file:text-white hover:file:bg-teal-700 cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                  Optional Guidance
-                </label>
-                <textarea
-                  rows={2}
-                  maxLength={500}
-                  value={importInstructions}
-                  onChange={(e) => setImportInstructions(e.target.value)}
-                  placeholder="e.g. Keep weekly pacing and emphasize practical capstone deliverables"
-                  className="w-full px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)] resize-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={isImporting}
-                  onClick={() => setIsImportOpen(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isImporting || !importFile}
-                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                >
-                  {isImporting ? 'Generating Journey...' : 'Generate Journey'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <JourneyImportModal
+          onClose={() => setIsImportOpen(false)}
+          onGenerated={(id) => router.push(`/journeys/${id}`)}
+        />
       )}
     </div>
   );
