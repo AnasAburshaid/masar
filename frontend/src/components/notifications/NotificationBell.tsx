@@ -149,8 +149,8 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
 
   const panelPositionClass =
     align === 'right'
-      ? 'right-0 top-full mt-2'
-      : 'left-0 top-full mt-2 md:left-0';
+      ? 'top-16 md:top-full md:right-0 md:mt-2'
+      : 'top-16 md:top-full md:left-0 md:mt-2';
 
   return (
     <div ref={containerRef} className="relative">
@@ -159,7 +159,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
         onClick={handleToggle}
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
         aria-expanded={isOpen}
-        className="relative w-9 h-9 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] border border-transparent hover:border-[var(--border-subtle)] transition-colors cursor-pointer"
+        className="relative w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] border border-transparent hover:border-[var(--border-subtle)] transition-colors cursor-pointer"
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path
@@ -194,7 +194,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                 type="button"
                 onClick={() => void handleMarkAllRead()}
                 disabled={isMarkingAll}
-                className="text-[11px] font-medium text-teal-600 dark:text-teal-400 hover:underline disabled:opacity-50 cursor-pointer"
+                className="text-[11px] font-medium text-[var(--brand-text)] hover:underline disabled:opacity-50 cursor-pointer"
               >
                 {isMarkingAll ? 'Updating…' : 'Mark all read'}
               </button>
@@ -208,7 +208,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                 <div className="h-12 rounded-xl bg-[var(--bg-subtle)]" />
               </div>
             ) : errorMsg ? (
-              <div className="p-4 text-xs text-rose-700 dark:text-rose-300 space-y-2">
+              <div className="p-4 text-xs text-[var(--status-danger-text)] space-y-2">
                 <p>{errorMsg}</p>
                 <button
                   type="button"
@@ -272,7 +272,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                       <button
                         type="button"
                         onClick={(e) => void handleMarkReadOnly(e, item)}
-                        className="text-[10px] font-medium text-teal-600 dark:text-teal-400 hover:underline shrink-0 cursor-pointer"
+                        className="text-[11px] font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer px-1.5 py-1 rounded"
                       >
                         Read
                       </button>

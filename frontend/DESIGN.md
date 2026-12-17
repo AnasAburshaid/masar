@@ -9,17 +9,17 @@ Masar uses a focused **neutral workspace** (`slate`) paired with a **single prim
   - `--bg-surface`: `#ffffff` / `#111827`
   - `--bg-subtle`: `#f1f5f9` / `#1e293b`
   - `--bg-elevated`: `#ffffff` / `#161f30`
-- **Borders & Typography Ink**:
+- **Borders & Typography Ink (WCAG AA >= 4.5:1)**:
   - `--border-subtle`: `#e2e8f0` / `#1f2937`
   - `--border-strong`: `#cbd5e1` / `#334155`
   - `--text-main`: `#0f172a` / `#f8fafc`
-  - `--text-muted`: `#475569` / `#94a3b8`
-  - `--text-subtle`: `#64748b` / `#64748b`
+  - `--text-muted`: `#475569` / `#b0becf`
+  - `--text-subtle`: `#475569` / `#94a3b8`
 - **Primary Brand Accent (Teal)**:
-  - `--brand-accent`: `#0d9488` / `#14b8a6`
-  - `--brand-hover`: `#0f766e` / `#2dd4bf`
-  - `--brand-soft`: `rgba(13, 148, 136, 0.10)` / `rgba(20, 184, 166, 0.14)`
-  - `--brand-border`: `rgba(13, 148, 136, 0.28)` / `rgba(20, 184, 166, 0.32)`
+  - `--brand-accent`: `#0f766e` / `#14b8a6`
+  - `--brand-hover`: `#115e59` / `#2dd4bf`
+  - `--brand-soft`: `rgba(15, 118, 110, 0.10)` / `rgba(20, 184, 166, 0.14)`
+  - `--brand-border`: `rgba(15, 118, 110, 0.28)` / `rgba(20, 184, 166, 0.32)`
   - `--brand-text`: `#0f766e` / `#5eead4`
   - `--brand-on-accent`: `#ffffff` / `#042f2e`
 - **Semantic Status Tokens**:
