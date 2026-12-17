@@ -2,31 +2,34 @@
 
 ## 1. Visual Identity
 
-Masar uses a focused **neutral workspace** (`slate`) paired with a **single primary brand accent (Teal)** and constrained semantic status colors.
+Masar uses a clean **Blue + Deep Navy + Cool Slate** productivity-platform palette built around restrained neutral surfaces, deep navy structural contrast, and focused blue accents.
 
 - **Surfaces (Light / Dark)**:
-  - `--bg-page`: `#f8fafc` / `#0b0f17`
-  - `--bg-surface`: `#ffffff` / `#111827`
-  - `--bg-subtle`: `#f1f5f9` / `#1e293b`
-  - `--bg-elevated`: `#ffffff` / `#161f30`
+  - `--bg-page`: `#F8FAFC` / `#0B1020`
+  - `--bg-surface`: `#FFFFFF` / `#111827`
+  - `--bg-subtle`: `#F1F5F9` / `#1E293B`
+  - `--bg-elevated`: `#FFFFFF` / `#161F30`
 - **Borders & Typography Ink (WCAG AA >= 4.5:1)**:
-  - `--border-subtle`: `#e2e8f0` / `#1f2937`
-  - `--border-strong`: `#cbd5e1` / `#334155`
-  - `--text-main`: `#0f172a` / `#f8fafc`
-  - `--text-muted`: `#475569` / `#b0becf`
-  - `--text-subtle`: `#475569` / `#94a3b8`
-- **Primary Brand Accent (Teal)**:
-  - `--brand-accent`: `#0f766e` / `#14b8a6`
-  - `--brand-hover`: `#115e59` / `#2dd4bf`
-  - `--brand-soft`: `rgba(15, 118, 110, 0.10)` / `rgba(20, 184, 166, 0.14)`
-  - `--brand-border`: `rgba(15, 118, 110, 0.28)` / `rgba(20, 184, 166, 0.32)`
-  - `--brand-text`: `#0f766e` / `#5eead4`
-  - `--brand-on-accent`: `#ffffff` / `#042f2e`
+  - `--border-subtle`: `#E2E8F0` / `#334155`
+  - `--border-strong`: `#CBD5E1` / `#475569`
+  - `--text-main`: `#0F172A` / `#F8FAFC`
+  - `--text-muted`: `#64748B` / `#94A3B8`
+  - `--text-subtle`: `#64748B` / `#94A3B8`
+  - `--text-on-subtle`: `#475569` / `#94A3B8`
+- **Primary Brand Identity (Blue + Deep Navy)**:
+  - `--brand-navy`: `#0F172A` / `#0B1020`
+  - `--brand-accent`: `#2563EB` / `#2563EB`
+  - `--brand-hover`: `#1D4ED8` / `#1D4ED8`
+  - `--brand-highlight`: `#2563EB` / `#60A5FA`
+  - `--brand-soft`: `rgba(37, 99, 235, 0.09)` / `rgba(96, 165, 250, 0.14)`
+  - `--brand-border`: `rgba(37, 99, 235, 0.24)` / `rgba(96, 165, 250, 0.34)`
+  - `--brand-text`: `#1D4ED8` / `#60A5FA`
+  - `--brand-on-accent`: `#FFFFFF` / `#FFFFFF`
 - **Semantic Status Tokens**:
-  - `success` (`--status-success-*`): completed items and healthy progress.
-  - `info` (`--status-info-*`): active progress and informational insights.
-  - `warning` (`--status-warning-*`): due revisions and review attention.
-  - `danger` (`--status-danger-*`): errors and destructive confirmations.
+  - `success` (`#16A34A`): completed items and healthy progress.
+  - `info` (`#2563EB` / `#60A5FA`): active progress and informational insights.
+  - `warning` (`#D97706`): due revisions and review attention.
+  - `danger` (`#DC2626`): errors and destructive confirmations.
 
 ## 2. Typography, Spacing & Elevation
 

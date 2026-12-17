@@ -20,34 +20,37 @@
 
   /* Typography Ink */
   --text-main: #0f172a;
-  --text-muted: #475569;
-  --text-subtle: #475569;
+  --text-muted: #64748b;
+  --text-subtle: #64748b;
+  --text-on-subtle: #475569;
 
-  /* Single Primary Brand (Teal — WCAG AA compliant for white button ink) */
+  /* Brand Identity: Blue + Deep Navy */
+  --brand-navy: #0f172a;
   --brand-primary: #0f172a;
-  --brand-accent: #0f766e;
-  --brand-hover: #115e59;
-  --brand-soft: rgba(15, 118, 110, 0.1);
-  --brand-border: rgba(15, 118, 110, 0.28);
-  --brand-text: #0f766e;
+  --brand-accent: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-highlight: #2563eb;
+  --brand-soft: rgba(37, 99, 235, 0.09);
+  --brand-border: rgba(37, 99, 235, 0.24);
+  --brand-text: #1d4ed8;
   --brand-on-accent: #ffffff;
 
-  /* Limited Status Semantics */
-  --status-success-bg: #ecfdf5;
-  --status-success-text: #047857;
-  --status-success-dot: #10b981;
+  /* Semantic Status Colors */
+  --status-success-bg: #f0fdf4;
+  --status-success-text: #15803d;
+  --status-success-dot: #16a34a;
 
   --status-warning-bg: #fffbeb;
   --status-warning-text: #b45309;
-  --status-warning-dot: #f59e0b;
+  --status-warning-dot: #d97706;
 
-  --status-danger-bg: #fff1f2;
-  --status-danger-text: #be123c;
-  --status-danger-dot: #f43f5e;
+  --status-danger-bg: #fef2f2;
+  --status-danger-text: #b91c1c;
+  --status-danger-dot: #dc2626;
 
-  --status-info-bg: #f0f9ff;
-  --status-info-text: #0369a1;
-  --status-info-dot: #0ea5e9;
+  --status-info-bg: #eff6ff;
+  --status-info-text: #1d4ed8;
+  --status-info-dot: #2563eb;
 
   /* Elevation & Shape */
   --radius-sm: 0.5rem;
@@ -59,45 +62,48 @@
 
 .dark {
   /* Surfaces */
-  --bg-page: #0b0f17;
+  --bg-page: #0b1020;
   --bg-surface: #111827;
   --bg-subtle: #1e293b;
   --bg-elevated: #161f30;
 
   /* Borders */
-  --border-subtle: #1f2937;
-  --border-strong: #334155;
+  --border-subtle: #334155;
+  --border-strong: #475569;
 
-  /* Typography Ink (WCAG AA compliant on surface and subtle dark backgrounds) */
+  /* Typography Ink (WCAG AA compliant) */
   --text-main: #f8fafc;
-  --text-muted: #b0becf;
+  --text-muted: #94a3b8;
   --text-subtle: #94a3b8;
+  --text-on-subtle: #94a3b8;
 
-  /* Single Primary Brand (Teal) */
+  /* Brand Identity: Blue + Deep Navy */
+  --brand-navy: #0b1020;
   --brand-primary: #f8fafc;
-  --brand-accent: #14b8a6;
-  --brand-hover: #2dd4bf;
-  --brand-soft: rgba(20, 184, 166, 0.14);
-  --brand-border: rgba(20, 184, 166, 0.32);
-  --brand-text: #5eead4;
-  --brand-on-accent: #042f2e;
+  --brand-accent: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-highlight: #60a5fa;
+  --brand-soft: rgba(96, 165, 250, 0.14);
+  --brand-border: rgba(96, 165, 250, 0.34);
+  --brand-text: #60a5fa;
+  --brand-on-accent: #ffffff;
 
-  /* Limited Status Semantics */
-  --status-success-bg: rgba(16, 185, 129, 0.14);
-  --status-success-text: #6ee7b7;
-  --status-success-dot: #34d399;
+  /* Semantic Status Colors */
+  --status-success-bg: rgba(22, 163, 74, 0.16);
+  --status-success-text: #4ade80;
+  --status-success-dot: #16a34a;
 
-  --status-warning-bg: rgba(245, 158, 11, 0.14);
-  --status-warning-text: #fcd34d;
-  --status-warning-dot: #fbbf24;
+  --status-warning-bg: rgba(217, 119, 6, 0.16);
+  --status-warning-text: #fbbf24;
+  --status-warning-dot: #d97706;
 
-  --status-danger-bg: rgba(244, 63, 94, 0.14);
-  --status-danger-text: #fda4af;
-  --status-danger-dot: #fb7185;
+  --status-danger-bg: rgba(220, 38, 38, 0.16);
+  --status-danger-text: #fca5a5;
+  --status-danger-dot: #dc2626;
 
-  --status-info-bg: rgba(14, 165, 233, 0.14);
-  --status-info-text: #7dd3fc;
-  --status-info-dot: #38bdf8;
+  --status-info-bg: rgba(96, 165, 250, 0.16);
+  --status-info-text: #60a5fa;
+  --status-info-dot: #60a5fa;
 
   /* Elevation */
   --shadow-popover: 0 20px 44px -12px rgba(0, 0, 0, 0.65);
@@ -122,22 +128,22 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  caret-color: var(--brand-accent);
+  caret-color: var(--brand-highlight);
   transition: background-color 180ms var(--ease-out-expo), color 180ms var(--ease-out-expo);
 }
 
 ::selection {
-  background-color: rgba(13, 148, 136, 0.2);
+  background-color: rgba(37, 99, 235, 0.18);
   color: var(--text-main);
 }
 
 .dark ::selection {
-  background-color: rgba(20, 184, 166, 0.28);
+  background-color: rgba(96, 165, 250, 0.28);
   color: #ffffff;
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand-accent);
+  outline: 2px solid var(--brand-highlight);
   outline-offset: 2px;
 }
 

@@ -58,9 +58,9 @@ const STATUS_STYLES: Record<PhaseStatus, { label: string; dotClass: string; badg
   },
   current: {
     label: 'Current phase',
-    dotClass: 'bg-teal-500 ring-4 ring-teal-500/20',
-    badgeClass: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
-    borderClass: 'border-teal-500/45 shadow-xs',
+    dotClass: 'bg-blue-500 ring-4 ring-blue-500/20',
+    badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-400',
+    borderClass: 'border-blue-500/45 shadow-xs',
   },
   upcoming: {
     label: 'Upcoming',
@@ -159,7 +159,7 @@ export function JourneyPhaseCard({
                 )}
               </div>
 
-              <h3 className="text-base sm:text-lg font-semibold text-[var(--text-main)] group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors break-words">
+              <h3 className="text-base sm:text-lg font-semibold text-[var(--text-main)] group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors break-words">
                 {section.title}
               </h3>
 
@@ -173,7 +173,7 @@ export function JourneyPhaseCard({
                 <span>{phaseMixLabel}</span>
                 <span>{pct}% complete</span>
                 {phaseProjects.length > 0 && (
-                  <span className="font-medium text-teal-700 dark:text-teal-300">
+                  <span className="font-medium text-blue-700 dark:text-blue-400">
                     Includes {phaseProjects[0].title}
                   </span>
                 )}
@@ -187,7 +187,7 @@ export function JourneyPhaseCard({
                   className={`h-full rounded-full transition-[width] duration-300 ${
                     status === 'completed'
                       ? 'bg-emerald-500'
-                      : 'bg-teal-500'
+                      : 'bg-blue-500'
                   }`}
                   style={{ width: `${pct}%` }}
                 />
@@ -195,7 +195,7 @@ export function JourneyPhaseCard({
 
               <Link
                 href={`/journeys/${journeyId}/phases/${section.id}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors"
               >
                 <span>Open phase</span>
               </Link>
@@ -323,7 +323,7 @@ export function JourneyPhaseCard({
                           checked={item.is_completed}
                           onChange={() => onToggleTopicCompletion(item)}
                           aria-label={`Mark "${item.title}" as ${item.is_completed ? 'pending' : 'completed'}`}
-                          className="mt-1 w-4 h-4 rounded text-teal-600 bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-teal-500 cursor-pointer shrink-0"
+                          className="mt-1 w-4 h-4 rounded text-blue-700 bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-blue-500 cursor-pointer shrink-0"
                         />
 
                         <button
@@ -346,7 +346,7 @@ export function JourneyPhaseCard({
                               className={`text-xs sm:text-sm font-medium leading-relaxed break-words ${
                                 item.is_completed
                                   ? 'line-through text-[var(--text-muted)]'
-                                  : 'text-[var(--text-main)] group-hover:text-teal-700 dark:group-hover:text-teal-300'
+                                  : 'text-[var(--text-main)] group-hover:text-blue-700 dark:group-hover:text-blue-400'
                               }`}
                             >
                               {item.title}
@@ -355,7 +355,7 @@ export function JourneyPhaseCard({
 
                           <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-muted)]">
                             {subCount > 0 && (
-                              <span className="tabular-nums font-medium text-teal-700 dark:text-teal-300">
+                              <span className="tabular-nums font-medium text-blue-700 dark:text-blue-400">
                                 {subCompleted}/{subCount} {isProject ? 'requirements' : 'objectives'}
                               </span>
                             )}
@@ -368,7 +368,7 @@ export function JourneyPhaseCard({
                       <div className="flex flex-wrap items-center gap-1 shrink-0 pl-7 sm:pl-0">
                         <Link
                           href={`/journeys/${journeyId}/phases/${section.id}?itemId=${item.id}`}
-                          className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-teal-500/35 bg-teal-500/10 hover:bg-teal-500/20 text-[11px] font-semibold text-teal-800 dark:text-teal-300 transition-colors"
+                          className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-blue-500/35 bg-blue-500/10 hover:bg-blue-500/20 text-[11px] font-semibold text-blue-800 dark:text-blue-400 transition-colors"
                         >
                           {isProject ? 'Open project' : 'Open'}
                         </Link>
@@ -392,7 +392,7 @@ export function JourneyPhaseCard({
                           onClick={() => onToggleNotesCollapse(item)}
                           className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                             isNotesOpen
-                              ? 'border-teal-600/40 bg-teal-500/10 text-teal-700 dark:text-teal-300'
+                              ? 'border-blue-600/40 bg-blue-500/10 text-blue-700 dark:text-blue-400'
                               : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
                           }`}
                         >
@@ -491,7 +491,7 @@ export function JourneyPhaseCard({
                           <button
                             type="button"
                             onClick={() => onSetOpenAddNote(item.id, (prev) => !prev)}
-                            className="text-teal-700 dark:text-teal-300 font-semibold hover:underline cursor-pointer"
+                            className="text-blue-700 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
                           >
                             {openAddNoteByTopic[item.id] ? 'Cancel add' : '+ Add note'}
                           </button>
@@ -536,7 +536,7 @@ export function JourneyPhaseCard({
                                           type="button"
                                           disabled={savingNoteTopicId === item.id || !editingNoteContent.trim()}
                                           onClick={() => onUpdateNote(item.id, note.id)}
-                                          className="px-2.5 py-1 rounded bg-teal-600 text-white font-semibold cursor-pointer disabled:opacity-50"
+                                          className="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold cursor-pointer disabled:opacity-50"
                                         >
                                           Save
                                         </button>
@@ -570,7 +570,7 @@ export function JourneyPhaseCard({
                             <button
                               type="submit"
                               disabled={savingNoteTopicId === item.id || !noteDraft.trim()}
-                              className="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                              className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer disabled:opacity-50 shrink-0"
                             >
                               {savingNoteTopicId === item.id ? 'Saving...' : 'Save'}
                             </button>

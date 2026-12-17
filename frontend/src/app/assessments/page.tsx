@@ -212,7 +212,7 @@ function AssessmentsHubContent() {
                 </p>
                 <Link
                   href="/journeys"
-                  className="inline-flex px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors"
+                  className="inline-flex px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors"
                 >
                   Go to Journeys
                 </Link>
@@ -233,7 +233,7 @@ function AssessmentsHubContent() {
                       onChange={(e) =>
                         setSelectedJourneyId(e.target.value ? Number(e.target.value) : '')
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
                     >
                       {journeys.map((j) => (
                         <option key={j.id} value={j.id}>
@@ -257,7 +257,7 @@ function AssessmentsHubContent() {
                       onChange={(e) =>
                         setSelectedSectionId(e.target.value ? Number(e.target.value) : '')
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
                     >
                       {sections.length === 0 ? (
                         <option value="">
@@ -287,7 +287,7 @@ function AssessmentsHubContent() {
                       onChange={(e) =>
                         setSelectedTopicId(e.target.value ? Number(e.target.value) : '')
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
                     >
                       {topics.length === 0 ? (
                         <option value="">
@@ -307,7 +307,7 @@ function AssessmentsHubContent() {
                 <button
                   type="submit"
                   disabled={!selectedTopicId}
-                  className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-slate-950 text-sm font-semibold transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-sm font-semibold transition-colors cursor-pointer"
                 >
                   Open Topic Assessment
                 </button>
@@ -340,7 +340,7 @@ function AssessmentsHubContent() {
                 {savedAssessments.map((assessment) => (
                   <li
                     key={assessment.id}
-                    className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] hover:border-teal-500/40 flex items-center justify-between gap-3 transition-colors"
+                    className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] hover:border-blue-500/40 flex items-center justify-between gap-3 transition-colors"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <p className="text-sm font-medium text-[var(--text-main)] break-words">

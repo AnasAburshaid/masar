@@ -55,12 +55,12 @@ export function ProfileItemDetailModal({
                 </span>
               )}
               {statusLabel && (
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300">
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400">
                   {statusLabel}
                 </span>
               )}
               {item.level && (
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 capitalize">
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400 capitalize">
                   {item.level}
                 </span>
               )}
@@ -195,7 +195,7 @@ export function ProfileItemDetailModal({
             <button
               type="button"
               onClick={() => onEdit(item)}
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] cursor-pointer"
             >
               Edit entry
             </button>

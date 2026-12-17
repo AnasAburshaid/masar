@@ -26,17 +26,18 @@ function contrastRatio(hexA: string, hexB: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-test('Light theme design tokens meet WCAG AA contrast (>= 4.5:1) for text and primary CTAs', () => {
+test('Light theme Blue + Navy + Cool Slate tokens meet WCAG AA contrast (>= 4.5:1)', () => {
   const lightSurfacePairs: Array<[string, string, string]> = [
     ['--text-main on --bg-page', '#0f172a', '#f8fafc'],
-    ['--text-muted on --bg-surface', '#475569', '#ffffff'],
-    ['--text-subtle on --bg-subtle', '#475569', '#f1f5f9'],
-    ['--brand-on-accent on --brand-accent', '#ffffff', '#0f766e'],
-    ['--brand-text on --bg-surface', '#0f766e', '#ffffff'],
-    ['--status-success-text on --status-success-bg', '#047857', '#ecfdf5'],
+    ['--text-muted on --bg-page', '#64748b', '#f8fafc'],
+    ['--text-muted on --bg-surface', '#64748b', '#ffffff'],
+    ['--text-on-subtle on --bg-subtle', '#475569', '#f1f5f9'],
+    ['--brand-on-accent on --brand-accent', '#ffffff', '#2563eb'],
+    ['--brand-text on --bg-surface', '#1d4ed8', '#ffffff'],
+    ['--status-success-text on --status-success-bg', '#15803d', '#f0fdf4'],
     ['--status-warning-text on --status-warning-bg', '#b45309', '#fffbeb'],
-    ['--status-danger-text on --status-danger-bg', '#be123c', '#fff1f2'],
-    ['--status-info-text on --status-info-bg', '#0369a1', '#f0f9ff'],
+    ['--status-danger-text on --status-danger-bg', '#b91c1c', '#fef2f2'],
+    ['--status-info-text on --status-info-bg', '#1d4ed8', '#eff6ff'],
   ];
 
   for (const [label, fg, bg] of lightSurfacePairs) {
@@ -45,15 +46,15 @@ test('Light theme design tokens meet WCAG AA contrast (>= 4.5:1) for text and pr
   }
 });
 
-test('Dark theme design tokens meet WCAG AA contrast (>= 4.5:1) for text and primary CTAs', () => {
+test('Dark theme Blue + Navy + Cool Slate tokens meet WCAG AA contrast (>= 4.5:1)', () => {
   const darkSurfacePairs: Array<[string, string, string]> = [
-    ['--text-main on --bg-page', '#f8fafc', '#0b0f17'],
-    ['--text-muted on --bg-surface', '#b0becf', '#111827'],
-    ['--text-muted on --bg-subtle', '#b0becf', '#1e293b'],
-    ['--text-subtle on --bg-surface', '#94a3b8', '#111827'],
-    ['--text-subtle on --bg-subtle', '#94a3b8', '#1e293b'],
-    ['--brand-on-accent on --brand-accent', '#042f2e', '#14b8a6'],
-    ['--brand-text on --bg-surface', '#5eead4', '#111827'],
+    ['--text-main on --bg-page', '#f8fafc', '#0b1020'],
+    ['--text-muted on --bg-page', '#94a3b8', '#0b1020'],
+    ['--text-muted on --bg-surface', '#94a3b8', '#111827'],
+    ['--text-muted on --bg-subtle', '#94a3b8', '#1e293b'],
+    ['--brand-on-accent on --brand-accent', '#ffffff', '#2563eb'],
+    ['--brand-highlight on --bg-surface', '#60a5fa', '#111827'],
+    ['--brand-highlight on --bg-subtle', '#60a5fa', '#1e293b'],
   ];
 
   for (const [label, fg, bg] of darkSurfacePairs) {

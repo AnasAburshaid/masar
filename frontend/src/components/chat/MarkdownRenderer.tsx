@@ -30,7 +30,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
   return (
     <div className="my-3 rounded-xl overflow-hidden border border-slate-700/60 bg-slate-950 shadow-sm text-xs">
       <div className="flex items-center justify-between px-3.5 py-1.5 bg-slate-900 border-b border-slate-800 text-[11px] text-slate-400 font-mono">
-        <span className="uppercase font-semibold tracking-wider text-emerald-400">
+        <span className="uppercase font-semibold tracking-wider text-blue-400">
           {language || 'code'}
         </span>
         <button
@@ -40,7 +40,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
           title="Copy to clipboard"
         >
           {copied ? (
-            <span className="text-emerald-400 font-semibold">Copied</span>
+            <span className="text-[var(--status-success-dot)] font-semibold">Copied</span>
           ) : (
             <span className="inline-flex items-center gap-1">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -94,7 +94,7 @@ function renderInlineText(text: string): React.ReactNode[] {
       tokens.push(
         <code
           key={match.index}
-          className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] border border-slate-200 dark:border-slate-700"
+          className="px-1.5 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--brand-text)] font-mono text-[11px] border border-[var(--border-subtle)]"
         >
           {token.slice(1, -1)}
         </code>

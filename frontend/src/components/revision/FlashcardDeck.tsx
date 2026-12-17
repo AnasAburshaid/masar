@@ -43,17 +43,19 @@ const OUTCOME_BUTTONS: Array<{
     outcome: 'good',
     label: 'Good',
     hint: 'Recalled correctly',
-    activeClass: 'border-emerald-600 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+    activeClass:
+      'border-[var(--status-success-dot)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]',
     idleClass:
-      'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-emerald-600/50 hover:bg-emerald-500/8',
+      'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--status-success-dot)] hover:bg-[var(--status-success-bg)]',
   },
   {
     outcome: 'easy',
     label: 'Easy',
     hint: 'Effortless recall',
-    activeClass: 'border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-300',
+    activeClass:
+      'border-[var(--brand-highlight)] bg-[var(--brand-soft)] text-[var(--brand-text)]',
     idleClass:
-      'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-sky-500/50 hover:bg-sky-500/8',
+      'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--brand-border)] hover:bg-[var(--brand-soft)]',
   },
 ];
 
@@ -138,7 +140,7 @@ export function FlashcardDeck({
               setIsRevealed(false);
               onGenerate(desiredCount, false);
             }}
-            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
           >
             {isGenerating ? 'Generating Flashcards…' : 'Generate Flashcards'}
           </button>
@@ -172,10 +174,10 @@ export function FlashcardDeck({
                   aria-label={`Go to card ${idx + 1}`}
                   onClick={() => handleSelectCard(idx)}
                   className={`h-2 rounded-full transition-all cursor-pointer ${
-                    isCurrent ? 'w-6 bg-teal-600 dark:bg-teal-400' : 'w-2'
+                    isCurrent ? 'w-6 bg-blue-600 dark:bg-blue-500' : 'w-2'
                   } ${
                     !isCurrent && rated
-                      ? 'bg-teal-500/50'
+                      ? 'bg-blue-500/50'
                       : !isCurrent
                         ? 'bg-[var(--border-strong)]'
                         : ''
@@ -205,7 +207,7 @@ export function FlashcardDeck({
         <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
           <div className="p-6 sm:p-8 space-y-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-teal-700 dark:text-teal-400">
+              <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
                 Prompt
               </span>
               {currentRating && (
@@ -233,7 +235,7 @@ export function FlashcardDeck({
                 <button
                   type="button"
                   onClick={() => setIsRevealed(true)}
-                  className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Show Answer
                 </button>

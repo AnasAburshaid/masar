@@ -106,7 +106,7 @@ export function ProfileDocumentsPanel({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploading}
-          className="self-start sm:self-auto px-3.5 py-2 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+          className="self-start sm:self-auto px-3.5 py-2 text-xs font-semibold rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 transition-colors cursor-pointer shrink-0"
         >
           {isUploading ? 'Uploading...' : 'Upload document'}
         </button>
@@ -152,7 +152,7 @@ export function ProfileDocumentsPanel({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading}
-                className="text-teal-700 dark:text-teal-300 hover:underline font-semibold cursor-pointer"
+                className="text-blue-700 dark:text-blue-400 hover:underline font-semibold cursor-pointer"
               >
                 browse your device
               </button>
@@ -168,7 +168,7 @@ export function ProfileDocumentsPanel({
             type="checkbox"
             checked={autoExtractOnUpload}
             onChange={(e) => setAutoExtractOnUpload(e.target.checked)}
-            className="h-3.5 w-3.5 rounded accent-teal-600"
+            className="h-3.5 w-3.5 rounded accent-[var(--brand-accent)]"
           />
           <span>Automatically extract profile details into the review queue after upload</span>
         </label>
@@ -210,7 +210,7 @@ export function ProfileDocumentsPanel({
                     <button
                       type="button"
                       onClick={() => onInspectDocument(doc)}
-                      className="text-sm font-semibold text-[var(--text-main)] hover:text-teal-700 dark:hover:text-teal-300 text-left break-words cursor-pointer"
+                      className="text-sm font-semibold text-[var(--text-main)] hover:text-blue-700 dark:hover:text-blue-400 text-left break-words cursor-pointer"
                     >
                       {doc.filename}
                     </button>
@@ -270,7 +270,7 @@ export function ProfileDocumentsPanel({
                     type="button"
                     onClick={() => void onExtractDocument(doc)}
                     disabled={isBusy}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-600/12 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300 hover:bg-teal-600/20 dark:hover:bg-teal-500/25 disabled:opacity-50 transition-colors cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600/12 text-blue-800 dark:bg-blue-500/15 dark:text-blue-400 hover:bg-blue-600/20 dark:hover:bg-blue-500/25 disabled:opacity-50 transition-colors cursor-pointer"
                   >
                     {isBusy ? 'Processing...' : statusInfo.actionLabel}
                   </button>

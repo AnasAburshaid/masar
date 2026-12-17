@@ -5,7 +5,7 @@ import React from 'react';
 export type ProgressTone = 'brand' | 'success' | 'info' | 'warning' | 'danger' | 'neutral';
 
 const TONE_CLASSES: Record<ProgressTone, string> = {
-  brand: 'bg-[var(--brand-accent)]',
+  brand: 'bg-[var(--brand-highlight)]',
   success: 'bg-[var(--status-success-dot)]',
   info: 'bg-[var(--status-info-dot)]',
   warning: 'bg-[var(--status-warning-dot)]',
