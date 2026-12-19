@@ -5,6 +5,7 @@ import {
   computeProfileCompleteness,
   filterAndSortProfileItems,
   formatDateRangeLabel,
+  formatProfileDisplayName,
   getItemsForHubSection,
   getRecentProfileActivity,
   getTopSkillsHighlight,
@@ -173,4 +174,11 @@ test('filterAndSortProfileItems searches organization/tools/highlights, filters,
     filterAndSortProfileItems(items, { timeline: 'current' }).map((i) => i.name),
     ['Platform Engineer']
   );
+});
+
+test('formatProfileDisplayName prefers explicit name and formats email local part cleanly', () => {
+  assert.equal(formatProfileDisplayName('amjad@example.com', 'Amjad Dev'), 'Amjad Dev');
+  assert.equal(formatProfileDisplayName('john.doe@example.com'), 'John Doe');
+  assert.equal(formatProfileDisplayName('shellqa@masar.test'), 'Shellqa');
+  assert.equal(formatProfileDisplayName(null, ''), 'Developer Profile');
 });

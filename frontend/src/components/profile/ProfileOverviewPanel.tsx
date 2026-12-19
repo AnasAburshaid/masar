@@ -1,6 +1,12 @@
 'use client';
 
 import React from 'react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Pencil,
+  Plus,
+} from 'lucide-react';
 import type {
   ProfileCategory,
   ProfileIntelligenceResponse,
@@ -9,6 +15,7 @@ import type {
 import {
   formatCategoryLabel,
   formatDateRangeLabel,
+  formatProfileDisplayName,
   formatRelativeDateLabel,
   formatStatusLabel,
   getItemsForHubSection,
@@ -19,9 +26,16 @@ import {
   type ProfileCompletenessSummary,
   type ProfileHubSectionId,
 } from '@/lib/profileHubHelpers';
+import {
+  Badge,
+  Button,
+  Card,
+  ProgressBar,
+} from '@/components/ui';
 
 interface ProfileOverviewPanelProps {
   userEmail?: string;
+  displayName?: string;
   bio: string;
   bioInput: string;
   isEditingBio: boolean;
@@ -42,6 +56,7 @@ interface ProfileOverviewPanelProps {
 
 export function ProfileOverviewPanel({
   userEmail,
+  displayName,
   bio,
   bioInput,
   isEditingBio,
@@ -59,6 +74,7 @@ export function ProfileOverviewPanel({
   onInspectItem,
   onReviewPending,
 }: ProfileOverviewPanelProps) {
+  const headingName = formatProfileDisplayName(userEmail, displayName);
   const topSkills = getTopSkillsHighlight(confirmedItems, 10);
   const totalSkillsCount = getItemsForHubSection(confirmedItems, 'skills').length;
   const experienceItems = getItemsForHubSection(confirmedItems, 'experience');
@@ -100,79 +116,76 @@ export function ProfileOverviewPanel({
 
   return (
     <div className="space-y-6">
-      {/* Band 1: Calm Hero Summary & 3 Scannable Metrics */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-7">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-4 min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-3">
+      {/* Compact Profile Identity & Readiness Header */}
+      <Card variant="default" padding="lg">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+          <div className="space-y-3.5 min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-xl bg-[var(--brand-accent)]/15 dark:bg-[var(--brand-highlight)]/20 text-[var(--brand-text)] font-semibold text-base flex items-center justify-center shrink-0">
-                  {userEmail?.charAt(0).toUpperCase() || 'M'}
+                <div
+                  aria-hidden="true"
+                  className="w-11 h-11 rounded-[var(--radius-md)] bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand-text)] font-semibold text-[16px] flex items-center justify-center shrink-0"
+                >
+                  {headingName.charAt(0).toUpperCase() || 'M'}
                 </div>
-                <div className="min-w-0">
-                  <h2 className="text-lg font-semibold tracking-tight text-[var(--text-main)] truncate">
-                    {userEmail || 'Developer Profile'}
-                  </h2>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {confirmedItems.length} confirmed {confirmedItems.length === 1 ? 'record' : 'records'}
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-[var(--text-main)] truncate">
+                      {headingName}
+                    </h2>
+                    <Badge variant="success" dot>
+                      {confirmedItems.length} confirmed
+                    </Badge>
+                  </div>
+                  <p className="text-[12px] text-[var(--text-muted)] truncate">
+                    {userEmail ? `${userEmail} · ` : ''}
                     {intelligence?.timeline
-                      ? ` · ${intelligence.timeline.current_count} active · ${intelligence.timeline.historical_count} historical`
-                      : ''}
+                      ? `${intelligence.timeline.current_count} active · ${intelligence.timeline.historical_count} historical`
+                      : `${confirmedItems.length} ${confirmedItems.length === 1 ? 'record' : 'records'} in profile`}
                   </p>
                 </div>
               </div>
 
               {!isEditingBio && (
-                <button
-                  type="button"
-                  onClick={onStartEditBio}
-                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--bg-surface)]/90 border border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer shrink-0"
-                >
-                  {bio ? 'Edit bio' : 'Add bio'}
-                </button>
+                <Button variant="secondary" size="sm" onClick={onStartEditBio} className="shrink-0">
+                  <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{bio ? 'Edit summary' : 'Add summary'}</span>
+                </Button>
               )}
             </div>
 
             {isEditingBio ? (
-              <form onSubmit={onSaveBio} className="space-y-3">
+              <form onSubmit={onSaveBio} className="space-y-2.5">
                 <textarea
                   value={bioInput}
                   onChange={(e) => onChangeBioInput(e.target.value)}
                   placeholder="Summarize your engineering role, strengths, and career focus..."
                   rows={3}
                   maxLength={1000}
-                  className="w-full text-sm p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)] focus:border-[var(--brand-accent)]"
+                  className="w-full text-[13px] p-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/25 focus:border-[var(--brand-accent)]"
                 />
                 <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={onCancelEditBio}
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                  >
+                  <Button variant="secondary" size="sm" onClick={onCancelEditBio}>
                     Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSavingBio}
-                    className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 cursor-pointer"
-                  >
-                    {isSavingBio ? 'Saving...' : 'Save bio'}
-                  </button>
+                  </Button>
+                  <Button type="submit" variant="primary" size="sm" disabled={isSavingBio}>
+                    {isSavingBio ? 'Saving...' : 'Save summary'}
+                  </Button>
                 </div>
               </form>
             ) : (
-              <p className="text-sm text-[var(--text-muted)] leading-relaxed max-w-[70ch]">
+              <p className="text-[14px] text-[var(--text-muted)] leading-relaxed max-w-[70ch]">
                 {bio ||
-                  'Add a concise summary of your technical background so AI Mentor and generated roadmaps match your experience.'}
+                  'Add a concise summary of your technical background so AI Mentor and generated roadmaps reflect your real experience.'}
               </p>
             )}
           </div>
 
-          {/* 3 Quiet Overview Numbers */}
-          <div className="grid grid-cols-3 gap-5 lg:pl-7 lg:border-l border-[var(--border-subtle)] shrink-0">
+          {/* Quiet Right Metrics Column */}
+          <div className="grid grid-cols-3 gap-5 lg:pl-6 lg:border-l border-[var(--border-subtle)] shrink-0">
             <div>
-              <span className="text-xs text-[var(--text-muted)] block">Readiness</span>
-              <span className="mt-1 block text-2xl font-semibold tabular-nums text-[var(--brand-text)]">
+              <span className="text-[12px] text-[var(--text-muted)] block">Readiness</span>
+              <span className="mt-1 block text-[22px] font-semibold font-mono tabular-nums text-[var(--brand-text)]">
                 {readinessScore}%
               </span>
             </div>
@@ -182,10 +195,10 @@ export function ProfileOverviewPanel({
               onClick={() => onNavigateSection('skills')}
               className="text-left group cursor-pointer"
             >
-              <span className="text-xs text-[var(--text-muted)] group-hover:text-[var(--text-main)] block">
+              <span className="text-[12px] text-[var(--text-muted)] group-hover:text-[var(--text-main)] block">
                 Active
               </span>
-              <span className="mt-1 block text-2xl font-semibold tabular-nums text-[var(--text-main)]">
+              <span className="mt-1 block text-[22px] font-semibold font-mono tabular-nums text-[var(--text-main)]">
                 {currentCount}
               </span>
             </button>
@@ -201,13 +214,13 @@ export function ProfileOverviewPanel({
               }}
               className="text-left group cursor-pointer"
             >
-              <span className="text-xs text-[var(--text-muted)] group-hover:text-[var(--text-main)] block">
+              <span className="text-[12px] text-[var(--text-muted)] group-hover:text-[var(--text-main)] block">
                 {pendingCount > 0 ? 'Pending' : 'Alerts'}
               </span>
               <span
-                className={`mt-1 block text-2xl font-semibold tabular-nums ${
+                className={`mt-1 block text-[22px] font-semibold font-mono tabular-nums ${
                   pendingCount > 0 || suggestionCount > 0
-                    ? 'text-amber-600 dark:text-amber-400'
+                    ? 'text-[var(--status-warning-text)]'
                     : 'text-[var(--text-main)]'
                 }`}
               >
@@ -216,85 +229,97 @@ export function ProfileOverviewPanel({
             </button>
           </div>
         </div>
-      </section>
+      </Card>
 
-      {/* Band 2: Clean 6-Section Readiness Grid + Indigo Career Focus */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
+      {/* Band 2: Compact Category Readiness Rows + Career Goals */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <Card variant="default" padding="none" className="lg:col-span-7 overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-[var(--text-main)]">
+              <h3 className="text-[14px] font-semibold text-[var(--text-main)]">
                 Profile Readiness
               </h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Section-by-section coverage used by AI Mentor and recommendations
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                Confirmed coverage used for roadmap personalization
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigateSection('activity')}
-              className="text-xs font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
-            >
+            <Button variant="ghost" size="sm" onClick={() => onNavigateSection('activity')}>
               Quality audit
-            </button>
+            </Button>
+          </div>
+
+          <div className="px-5 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/40">
+            <ProgressBar
+              value={readinessScore}
+              tone={readinessScore >= 80 ? 'success' : 'brand'}
+              size="sm"
+              label="Overall profile readiness"
+            />
           </div>
 
           {intelligence ? (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <ul className="divide-y divide-[var(--border-subtle)]">
                 {intelligence.completeness.sections.map((sec) => {
-                  const dotClass =
+                  const statusBadge =
                     sec.status === 'complete'
-                      ? 'bg-emerald-500'
+                      ? { label: 'Complete', variant: 'success' as const }
                       : sec.status === 'partial'
-                        ? 'bg-amber-500'
-                        : 'bg-slate-300 dark:bg-slate-600';
-                  const tileTone =
-                    sec.status === 'complete'
-                      ? 'bg-emerald-500/5 border-emerald-500/20 text-[var(--text-main)]'
-                      : sec.status === 'partial'
-                        ? 'bg-amber-500/6 border-amber-500/25 text-[var(--text-main)] hover:border-amber-500/50'
-                        : 'bg-[var(--bg-page)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)]';
+                        ? { label: 'Needs detail', variant: 'warning' as const }
+                        : { label: 'Missing', variant: 'neutral' as const };
 
                   return (
-                    <button
+                    <li
                       key={sec.id}
-                      type="button"
-                      onClick={() => {
-                        if (sec.id === 'summary') {
-                          onStartEditBio();
-                        } else if (sec.action_section) {
-                          onNavigateSection(sec.action_section as ProfileHubSectionId);
-                        }
-                      }}
-                      title={sec.summary}
-                      className={`p-3 rounded-xl border text-left transition-colors cursor-pointer space-y-1 ${tileTone}`}
+                      className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/35 transition-colors"
                     >
-                      <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
-                        <span className="text-xs font-semibold truncate">{sec.label}</span>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[13px] font-medium text-[var(--text-main)]">
+                            {sec.label}
+                          </span>
+                          <Badge variant={statusBadge.variant} dot>
+                            {statusBadge.label}
+                          </Badge>
+                        </div>
+                        {sec.summary && (
+                          <p className="text-[12px] text-[var(--text-muted)] truncate">
+                            {sec.summary}
+                          </p>
+                        )}
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate pl-4">
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          if (sec.id === 'summary') {
+                            onStartEditBio();
+                          } else if (sec.action_section) {
+                            onNavigateSection(sec.action_section as ProfileHubSectionId);
+                          }
+                        }}
+                        className="shrink-0"
+                      >
                         {sec.status === 'complete'
-                          ? 'Complete'
-                          : sec.status === 'partial'
-                            ? 'Needs detail'
-                            : 'Missing'}
-                      </p>
-                    </button>
+                          ? 'View'
+                          : sec.action_label || 'Complete'}
+                      </Button>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
 
               {(firstActionableSection || suggestionCount > 0) && (
-                <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="px-5 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/35 flex flex-wrap items-center justify-between gap-2 text-[12px]">
                   <span className="text-[var(--text-muted)]">
                     {firstActionableSection
-                      ? `Next step: ${firstActionableSection.detail}`
-                      : `${suggestionCount} quality ${suggestionCount === 1 ? 'check' : 'checks'} ready for review.`}
+                      ? `Suggested next step: ${firstActionableSection.detail}`
+                      : `${suggestionCount} quality ${suggestionCount === 1 ? 'check' : 'checks'} flagged in audit.`}
                   </span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
                       if (!firstActionableSection) {
                         onNavigateSection('activity');
@@ -306,128 +331,123 @@ export function ProfileOverviewPanel({
                         );
                       }
                     }}
-                    className="font-semibold text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
                   >
-                    {firstActionableSection?.action_label || 'Review alerts'}
-                  </button>
+                    <span>{firstActionableSection?.action_label || 'Review audit'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                  </Button>
                 </div>
               )}
             </>
           ) : (
-            <div className="space-y-2.5">
-              {completeness.attentionItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 py-2 border-b last:border-b-0 border-[var(--border-subtle)] text-xs"
-                >
-                  <span className="text-[var(--text-muted)]">{item.label}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleAttentionAction(item.actionType)}
-                    className="shrink-0 font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {completeness.attentionItems.length === 0 ? (
+                <li className="px-5 py-4 text-[13px] text-[var(--text-muted)] flex items-center gap-2">
+                  <CheckCircle2
+                    className="w-4 h-4 text-[var(--status-success-text)] shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>Core profile sections look complete.</span>
+                </li>
+              ) : (
+                completeness.attentionItems.map((item) => (
+                  <li
+                    key={item.id}
+                    className="px-5 py-3 flex items-center justify-between gap-3 text-[13px]"
                   >
-                    {item.actionLabel}
-                  </button>
-                </div>
-              ))}
-            </div>
+                    <span className="text-[var(--text-muted)]">{item.label}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleAttentionAction(item.actionType)}
+                      className="shrink-0"
+                    >
+                      {item.actionLabel}
+                    </Button>
+                  </li>
+                ))
+              )}
+            </ul>
           )}
-        </section>
+        </Card>
 
-        {/* Career Focus (Clean Sky Accent matching Dashboard palette) */}
-        <section className="lg:col-span-5 rounded-2xl border border-sky-200/75 dark:border-sky-500/25 bg-sky-50/55 dark:bg-sky-950/15 p-5 sm:p-6 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-[var(--text-main)]">
-                Career Goals
-              </h3>
-              <div className="flex items-center gap-3">
-                {goalItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateSection('goals')}
-                    className="text-xs font-medium text-sky-700 dark:text-sky-300 hover:underline cursor-pointer"
-                  >
-                    View all ({goalItems.length})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onOpenAddModal('goal')}
-                  className="text-xs font-semibold text-sky-700 dark:text-sky-300 hover:underline cursor-pointer"
-                >
-                  + Add
-                </button>
-              </div>
+        {/* Career Goals Summary */}
+        <Card variant="default" padding="none" className="lg:col-span-5 overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+            <h3 className="text-[14px] font-semibold text-[var(--text-main)]">
+              Career Goals
+            </h3>
+            <div className="flex items-center gap-1.5">
+              {goalItems.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={() => onNavigateSection('goals')}>
+                  All ({goalItems.length})
+                </Button>
+              )}
+              <Button variant="secondary" size="sm" onClick={() => onOpenAddModal('goal')}>
+                <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                <span>Add</span>
+              </Button>
             </div>
+          </div>
 
-            {goalItems.length === 0 ? (
-              <p className="text-xs text-[var(--text-muted)] leading-relaxed pt-1">
-                Set target engineering roles or certifications so AI Mentor aligns your learning milestones.
-              </p>
-            ) : (
-              <ul className="divide-y divide-sky-200/60 dark:divide-sky-500/20">
-                {goalItems.slice(0, 3).map((goal) => (
-                  <li key={goal.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-0.5">
-                      <button
-                        type="button"
-                        onClick={() => onInspectItem(goal)}
-                        className="text-xs font-semibold text-[var(--text-main)] hover:text-sky-700 dark:hover:text-sky-300 text-left cursor-pointer"
-                      >
-                        {goal.name}
-                      </button>
-                      <p className="text-[11px] text-[var(--text-muted)]">
-                        {[formatStatusLabel(goal.status), formatDateRangeLabel(goal)]
-                          .filter(Boolean)
-                          .join(' · ') || 'Active target'}
-                      </p>
-                    </div>
+          {goalItems.length === 0 ? (
+            <div className="px-5 py-4 text-[13px] text-[var(--text-muted)] leading-relaxed">
+              No career goals added yet. Set target roles or certifications so generated roadmaps stay aligned.
+            </div>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {goalItems.slice(0, 4).map((goal) => (
+                <li
+                  key={goal.id}
+                  className="px-5 py-3 flex items-start justify-between gap-3 hover:bg-[var(--bg-subtle)]/35 transition-colors"
+                >
+                  <div className="min-w-0 space-y-0.5">
                     <button
                       type="button"
-                      onClick={() => onOpenEditModal(goal)}
-                      className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0 cursor-pointer"
+                      onClick={() => onInspectItem(goal)}
+                      className="text-[13px] font-medium text-[var(--text-main)] hover:text-[var(--brand-text)] text-left cursor-pointer"
                     >
-                      Edit
+                      {goal.name}
                     </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </section>
+                    <p className="text-[12px] text-[var(--text-muted)]">
+                      {[formatStatusLabel(goal.status), formatDateRangeLabel(goal)]
+                        .filter(Boolean)
+                        .join(' · ') || 'Active target'}
+                    </p>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => onOpenEditModal(goal)}>
+                    Edit
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       </div>
 
-      {/* Band 3: Core Stack + Experience, Projects & Education Highlights */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 space-y-4">
+      {/* Band 3: Confirmed Stack + Experience/Projects/Education */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <Card variant="default" padding="md" className="lg:col-span-5 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[var(--text-main)]">
-              Core Stack
+            <h3 className="text-[14px] font-semibold text-[var(--text-main)]">
+              Confirmed Skills &amp; Stack
             </h3>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5">
               {totalSkillsCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onNavigateSection('skills')}
-                  className="text-xs font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
-                >
+                <Button variant="ghost" size="sm" onClick={() => onNavigateSection('skills')}>
                   All ({totalSkillsCount})
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                onClick={() => onOpenAddModal('skill')}
-                className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
-              >
-                + Add
-              </button>
+              <Button variant="ghost" size="sm" onClick={() => onOpenAddModal('skill')}>
+                <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                <span>Add</span>
+              </Button>
             </div>
           </div>
 
           {topSkills.length === 0 ? (
-            <p className="text-xs text-[var(--text-muted)]">
-              Add skills or extract them from a resume in Document Library.
+            <p className="text-[13px] text-[var(--text-muted)]">
+              No confirmed skills recorded yet. Add entries directly or extract from your resume in Documents.
             </p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
@@ -438,15 +458,15 @@ export function ProfileOverviewPanel({
                     key={skill.id}
                     type="button"
                     onClick={() => onInspectItem(skill)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] text-[12px] border transition-colors cursor-pointer ${
                       isStrong
-                        ? 'bg-[var(--brand-soft)] border-[var(--brand-border)] text-[var(--text-main)] hover:border-[var(--brand-border)]'
+                        ? 'bg-[var(--brand-soft)] border-[var(--brand-border)] text-[var(--text-main)] hover:border-[var(--brand-accent)]'
                         : 'bg-[var(--bg-page)] border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     <span className="font-medium">{skill.name}</span>
                     {skill.level && (
-                      <span className="text-[10px] capitalize text-[var(--brand-text)]">
+                      <span className="text-[11px] capitalize text-[var(--brand-text)]">
                         {skill.level}
                       </span>
                     )}
@@ -457,7 +477,7 @@ export function ProfileOverviewPanel({
           )}
 
           {(languageItems.length > 0 || knowledgeItems.length > 0) && (
-            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2 text-xs">
+            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2 text-[12px]">
               {languageItems.length > 0 && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[var(--text-muted)] truncate">
@@ -466,9 +486,9 @@ export function ProfileOverviewPanel({
                   <button
                     type="button"
                     onClick={() => onNavigateSection('languages')}
-                    className="text-[11px] font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
+                    className="font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
                   >
-                    {languageItems.length}
+                    View ({languageItems.length})
                   </button>
                 </div>
               )}
@@ -480,22 +500,22 @@ export function ProfileOverviewPanel({
                   <button
                     type="button"
                     onClick={() => onNavigateSection('knowledge')}
-                    className="text-[11px] font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
+                    className="font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
                   >
-                    {knowledgeItems.length}
+                    View ({knowledgeItems.length})
                   </button>
                 </div>
               )}
             </div>
           )}
-        </section>
+        </Card>
 
-        <section className="lg:col-span-7 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[var(--text-main)]">
+        <Card variant="default" padding="none" className="lg:col-span-7 overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[14px] font-semibold text-[var(--text-main)]">
               Experience, Projects &amp; Education
             </h3>
-            <div className="flex items-center gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
               {experienceItems.length > 0 && (
                 <button
                   type="button"
@@ -527,25 +547,17 @@ export function ProfileOverviewPanel({
           </div>
 
           {experienceItems.length === 0 && projectItems.length === 0 && educationItems.length === 0 ? (
-            <div className="py-2 space-y-2.5">
-              <p className="text-xs text-[var(--text-muted)]">
-                Add roles, engineering projects, or degrees to give AI Mentor real context about what you have built.
+            <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[13px] text-[var(--text-muted)]">
+                Add roles, engineering projects, or degrees to ground AI recommendations in your background.
               </p>
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => onOpenAddModal('experience')}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                >
+                <Button variant="secondary" size="sm" onClick={() => onOpenAddModal('experience')}>
                   Add experience
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenAddModal('project')}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                >
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => onOpenAddModal('project')}>
                   Add project
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
@@ -553,99 +565,97 @@ export function ProfileOverviewPanel({
               {[...experienceItems.slice(0, 2), ...projectItems.slice(0, 2), ...educationItems.slice(0, 1)]
                 .slice(0, 4)
                 .map((entry) => (
-                  <li key={entry.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-0.5">
+                  <li
+                    key={entry.id}
+                    className="px-5 py-3 flex items-start justify-between gap-3 hover:bg-[var(--bg-subtle)]/35 transition-colors"
+                  >
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => onInspectItem(entry)}
-                          className="text-xs font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] text-left cursor-pointer"
+                          className="text-[13px] font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] text-left cursor-pointer"
                         >
                           {entry.name}
                         </button>
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                        <Badge variant="neutral">
                           {formatCategoryLabel(entry.category)}
-                        </span>
+                        </Badge>
                         {entry.is_current && (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
-                            Current
-                          </span>
+                          <Badge variant="success">Current</Badge>
                         )}
                       </div>
                       {(entry.organization || entry.role || formatDateRangeLabel(entry)) && (
-                        <p className="text-[11px] text-[var(--text-muted)] truncate">
+                        <p className="text-[12px] text-[var(--text-muted)] truncate">
                           {[entry.organization, entry.role, formatDateRangeLabel(entry)]
                             .filter(Boolean)
                             .join(' · ')}
                         </p>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onOpenEditModal(entry)}
-                      className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0 cursor-pointer"
-                    >
+                    <Button variant="ghost" size="sm" onClick={() => onOpenEditModal(entry)}>
                       Edit
-                    </button>
+                    </Button>
                   </li>
                 ))}
             </ul>
           )}
-        </section>
+        </Card>
       </div>
 
       {/* Band 4: Compact Recent Activity Strip */}
-      <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-5 py-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold text-[var(--text-main)]">
+      <Card variant="default" padding="none" className="overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+          <h3 className="text-[13px] font-semibold text-[var(--text-main)]">
             Recent Activity
           </h3>
-          <button
-            type="button"
-            onClick={() => onNavigateSection('activity')}
-            className="text-xs font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
-          >
-            View full timeline
-          </button>
+          <Button variant="ghost" size="sm" onClick={() => onNavigateSection('activity')}>
+            Full timeline
+          </Button>
         </div>
 
-        {intelligence && intelligence.activities.length > 0 ? (
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {intelligence.activities.slice(0, 3).map((act, idx) => (
-              <li
-                key={act.id ? `ov-act-${act.id}` : `ov-synth-${act.event_type}-${idx}`}
-                className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs"
-              >
-                <span className="text-[var(--text-main)] truncate">{act.description}</span>
-                <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                  {formatRelativeDateLabel(act.created_at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : recentActivity.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">
-            Uploads, extractions, and profile changes will appear here chronologically.
-          </p>
-        ) : (
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {recentActivity.slice(0, 3).map((item) => (
-              <li key={item.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
-                <button
-                  type="button"
-                  onClick={() => onNavigateSection(SECTION_BY_CATEGORY[item.category])}
-                  className="text-[var(--text-main)] hover:text-[var(--brand-text)] truncate text-left cursor-pointer"
+        <div className="px-5 py-3">
+          {intelligence && intelligence.activities.length > 0 ? (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {intelligence.activities.slice(0, 3).map((act, idx) => (
+                <li
+                  key={act.id ? `ov-act-${act.id}` : `ov-synth-${act.event_type}-${idx}`}
+                  className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-[13px]"
                 >
-                  {item.name} ({formatCategoryLabel(item.category)})
-                </button>
-                <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                  {formatRelativeDateLabel(item.updated_at || item.created_at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  <span className="text-[var(--text-main)] truncate">{act.description}</span>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)] shrink-0">
+                    {formatRelativeDateLabel(act.created_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : recentActivity.length === 0 ? (
+            <p className="text-[13px] text-[var(--text-muted)]">
+              Uploads, extractions, and profile updates appear here chronologically.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {recentActivity.slice(0, 3).map((item) => (
+                <li
+                  key={item.id}
+                  className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-[13px]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onNavigateSection(SECTION_BY_CATEGORY[item.category])}
+                    className="text-[var(--text-main)] hover:text-[var(--brand-text)] truncate text-left cursor-pointer"
+                  >
+                    {item.name} ({formatCategoryLabel(item.category)})
+                  </button>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)] shrink-0">
+                    {formatRelativeDateLabel(item.updated_at || item.created_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Card>
     </div>
   );
 }

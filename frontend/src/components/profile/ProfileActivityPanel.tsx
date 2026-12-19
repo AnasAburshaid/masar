@@ -8,6 +8,14 @@ import type {
   ProfileTimelineSummary,
 } from '@/types/profile';
 import { formatCategoryLabel, formatRelativeDateLabel } from '@/lib/profileHubHelpers';
+import {
+  Badge,
+  type BadgeVariant,
+  Button,
+  Card,
+  Tabs,
+  type TabItem,
+} from '@/components/ui';
 
 interface ProfileActivityPanelProps {
   activities: ProfileActivityItem[];
@@ -48,15 +56,12 @@ function getEventDotColor(eventType: string): string {
   switch (eventType) {
     case 'document_extraction_failed':
     case 'item_removed':
-      return 'bg-rose-500';
+      return 'bg-[var(--status-danger-dot)]';
     case 'document_uploaded':
     case 'document_extracted':
-      return 'bg-sky-500';
-    case 'bio_updated':
-      return 'bg-[var(--brand-highlight)]';
+      return 'bg-[var(--status-info-dot)]';
     case 'item_confirmed':
-    case 'item_added':
-    case 'item_updated':
+      return 'bg-[var(--status-success-dot)]';
     default:
       return 'bg-[var(--brand-highlight)]';
   }
@@ -64,30 +69,18 @@ function getEventDotColor(eventType: string): string {
 
 function getKindBadge(kind: ProfileMaintenanceSuggestion['kind']): {
   label: string;
-  badgeClass: string;
+  variant: BadgeVariant;
 } {
   switch (kind) {
     case 'conflict':
-      return {
-        label: 'Conflict',
-        badgeClass: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
-      };
+      return { label: 'Conflict', variant: 'danger' };
     case 'duplicate':
-      return {
-        label: 'Duplicate',
-        badgeClass: 'bg-amber-500/12 text-amber-800 dark:text-amber-200',
-      };
+      return { label: 'Duplicate', variant: 'warning' };
     case 'needs_update':
-      return {
-        label: 'Review',
-        badgeClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
-      };
+      return { label: 'Review', variant: 'info' };
     case 'missing_details':
     default:
-      return {
-        label: 'Missing detail',
-        badgeClass: 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
-      };
+      return { label: 'Missing detail', variant: 'neutral' };
   }
 }
 
@@ -127,82 +120,77 @@ export function ProfileActivityPanel({
     });
   }, [activities, activityFilter]);
 
+  const filterTabs: TabItem<ActivityFilter>[] = [
+    { id: 'all', label: 'All' },
+    { id: 'documents', label: 'Docs' },
+    { id: 'confirmations', label: 'Approved' },
+    { id: 'items', label: 'Edits' },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Compact Inline Timeline Bar (instead of 4 separate loud boxes) */}
+      {/* Compact Inline Timeline Bar */}
       {timeline && (
-        <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+        <Card
+          variant="default"
+          padding="none"
+          className="px-5 py-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]"
+        >
           <div className="pt-1 sm:pt-0">
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">Current / Active</p>
-            <p className="text-xl font-semibold tabular-nums text-[var(--text-main)] mt-0.5">
+            <p className="text-[12px] text-[var(--text-muted)]">Current / Active</p>
+            <p className="text-[20px] font-semibold font-mono tabular-nums text-[var(--text-main)] mt-0.5">
               {timeline.current_count}
             </p>
           </div>
           <div className="pt-2 sm:pt-0 sm:pl-4">
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">Historical / Past</p>
-            <p className="text-xl font-semibold tabular-nums text-[var(--text-main)] mt-0.5">
+            <p className="text-[12px] text-[var(--text-muted)]">Historical / Past</p>
+            <p className="text-[20px] font-semibold font-mono tabular-nums text-[var(--text-main)] mt-0.5">
               {timeline.historical_count}
             </p>
           </div>
           <div className="pt-2 sm:pt-0 sm:pl-4">
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">Confirmed</p>
-            <p className="text-xl font-semibold tabular-nums text-[var(--brand-text)] mt-0.5">
+            <p className="text-[12px] text-[var(--text-muted)]">Confirmed</p>
+            <p className="text-[20px] font-semibold font-mono tabular-nums text-[var(--brand-text)] mt-0.5">
               {timeline.confirmed_count}
             </p>
           </div>
           <div className="pt-2 sm:pt-0 sm:pl-4">
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">Pending review</p>
-            <p className="text-xl font-semibold tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+            <p className="text-[12px] text-[var(--text-muted)]">Pending review</p>
+            <p className="text-[20px] font-semibold font-mono tabular-nums text-[var(--status-warning-text)] mt-0.5">
               {timeline.pending_count}
             </p>
           </div>
-        </section>
+        </Card>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Visual Activity Timeline */}
-        <section className="lg:col-span-7 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
-          <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Activity Timeline */}
+        <Card variant="default" padding="none" className="lg:col-span-7 overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-[var(--text-main)]">
+              <h2 className="text-[14px] font-semibold text-[var(--text-main)]">
                 Activity Timeline ({filteredActivities.length})
               </h2>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Significant uploads, extractions, confirmations, and profile updates
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                Document uploads, extractions, confirmations, and updates
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-1">
-              {(
-                [
-                  ['all', 'All'],
-                  ['documents', 'Docs'],
-                  ['confirmations', 'Approved'],
-                  ['items', 'Edits'],
-                ] as const
-              ).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setActivityFilter(val)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
-                    activityFilter === val
-                      ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
-                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              variant="segmented"
+              ariaLabel="Filter activity events"
+              items={filterTabs}
+              value={activityFilter}
+              onChange={setActivityFilter}
+            />
           </div>
 
           {filteredActivities.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+            <div className="p-8 text-center text-[13px] text-[var(--text-muted)]">
               No events match the selected filter yet.
             </div>
           ) : (
-            <div className="p-6">
+            <div className="p-5">
               <ol className="relative border-l border-[var(--border-subtle)] ml-2 space-y-5">
                 {filteredActivities.map((act, index) => {
                   const linked = act.item_id ? itemsById[act.item_id] : undefined;
@@ -217,27 +205,23 @@ export function ProfileActivityPanel({
                       />
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                            <span className="font-semibold text-[var(--text-main)]">
                               {formatEventLabel(act.event_type)}
                             </span>
-                            <span className="text-[11px] text-[var(--text-muted)]">
+                            <span className="font-mono">
                               {formatRelativeDateLabel(act.created_at)}
                             </span>
                           </div>
-                          <p className="text-xs text-[var(--text-main)] leading-relaxed">
+                          <p className="text-[13px] text-[var(--text-main)] leading-relaxed">
                             {act.description}
                           </p>
                         </div>
 
                         {linked && (
-                          <button
-                            type="button"
-                            onClick={() => onInspectItem(linked)}
-                            className="text-[11px] font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
-                          >
+                          <Button variant="ghost" size="sm" onClick={() => onInspectItem(linked)}>
                             View
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </li>
@@ -246,21 +230,21 @@ export function ProfileActivityPanel({
               </ol>
             </div>
           )}
-        </section>
+        </Card>
 
-        {/* Reviewable Quality & Maintenance Audit */}
-        <section className="lg:col-span-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
+        {/* Quality & Maintenance Audit */}
+        <Card variant="default" padding="none" className="lg:col-span-5 overflow-hidden">
           <div className="px-5 py-4 border-b border-[var(--border-subtle)]">
-            <h2 className="text-sm font-semibold text-[var(--text-main)]">
+            <h2 className="text-[14px] font-semibold text-[var(--text-main)]">
               Quality Audit ({suggestions.length})
             </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Reviewable suggestions — confirmed data is never auto-overwritten
+            <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+              Duplicates, conflicts, and gaps — confirmed data is never auto-overwritten
             </p>
           </div>
 
           {suggestions.length === 0 ? (
-            <div className="p-6 text-xs text-[var(--text-muted)]">
+            <div className="p-6 text-[13px] text-[var(--text-muted)]">
               Your profile looks clean — no duplicates, conflicts, or missing-detail warnings detected.
             </div>
           ) : (
@@ -274,46 +258,39 @@ export function ProfileActivityPanel({
                 return (
                   <li key={sug.id} className="p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${badge.badgeClass}`}>
+                      <Badge variant={badge.variant} dot>
                         {badge.label}
-                      </span>
+                      </Badge>
 
                       {sug.id === 'pending-review-queue' ? (
-                        <button
-                          type="button"
-                          onClick={onJumpToPendingReview}
-                          className="text-[11px] font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
-                        >
+                        <Button variant="ghost" size="sm" onClick={onJumpToPendingReview}>
                           Review
-                        </button>
+                        </Button>
                       ) : linkedItems[0] ? (
-                        <button
-                          type="button"
-                          onClick={() => onEditItem(linkedItems[0])}
-                          className="text-[11px] font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
-                        >
+                        <Button variant="ghost" size="sm" onClick={() => onEditItem(linkedItems[0])}>
                           Edit
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
 
-                    <p className="text-xs font-semibold text-[var(--text-main)]">
-                      {sug.title}
-                    </p>
-                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    <p className="text-[13px] font-semibold text-[var(--text-main)]">{sug.title}</p>
+                    <p className="text-[12px] text-[var(--text-muted)] leading-relaxed">
                       {sug.description}
                     </p>
 
                     {linkedItems.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {linkedItems.map((linked) => (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {linkedItems.map((item) => (
                           <button
-                            key={linked.id}
+                            key={item.id}
                             type="button"
-                            onClick={() => onInspectItem(linked)}
-                            className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--brand-border)] cursor-pointer"
+                            onClick={() => onInspectItem(item)}
+                            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--brand-border)] cursor-pointer"
                           >
-                            {linked.name} ({formatCategoryLabel(linked.category)})
+                            <span>{item.name}</span>
+                            <span className="text-[var(--text-muted)]">
+                              · {formatCategoryLabel(item.category)}
+                            </span>
                           </button>
                         ))}
                       </div>
@@ -323,7 +300,7 @@ export function ProfileActivityPanel({
               })}
             </ul>
           )}
-        </section>
+        </Card>
       </div>
     </div>
   );

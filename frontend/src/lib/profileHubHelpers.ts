@@ -471,3 +471,32 @@ export function formatRelativeDateLabel(isoString?: string | null): string {
     year: 'numeric',
   });
 }
+
+/**
+ * Derive a clean human-readable display name from an explicit name or email local-part,
+ * avoiding raw email addresses as primary headings.
+ */
+export function formatProfileDisplayName(
+  email?: string | null,
+  explicitName?: string | null
+): string {
+  const cleanedExplicit = explicitName?.trim();
+  if (cleanedExplicit) return cleanedExplicit;
+
+  const cleanedEmail = email?.trim();
+  if (!cleanedEmail) return 'Developer Profile';
+
+  const localPart = cleanedEmail.split('@')[0]?.trim() || '';
+  if (!localPart) return 'Developer Profile';
+
+  const tokens = localPart
+    .split(/[._-]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (tokens.length === 0) return 'Developer Profile';
+
+  return tokens
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}

@@ -1,8 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { FileText, Plus } from 'lucide-react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
+import {
+  Button,
+  Card,
+  InlineAlert,
+  PageHeader,
+  SkeletonCard,
+} from '@/components/ui';
 import { ProfileActivityPanel } from '@/components/profile/ProfileActivityPanel';
 import { ProfileDeleteConfirmModal } from '@/components/profile/ProfileDeleteConfirmModal';
 import { ProfileDocumentDeleteModal } from '@/components/profile/ProfileDocumentDeleteModal';
@@ -547,96 +555,73 @@ function ProfileContent() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+    <div className="max-w-5xl mx-auto space-y-6 pb-24 sm:pb-12 min-w-0">
       {/* Page Header */}
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-main)]">
-            Knowledge Profile
-          </h1>
-          <p className="text-sm text-[var(--text-muted)] mt-1">
-            Skills, experience, projects, documents, and career direction in one place.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={openExtractModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 dark:text-sky-300 border border-sky-200/80 dark:border-sky-500/30 transition-colors cursor-pointer"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <span>Extract from Document</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openAddModal(activeSectionDef?.defaultAddCategory || 'skill')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] transition-colors cursor-pointer"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Add to profile</span>
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title="Knowledge Profile"
+        description="Skills, experience, projects, documents, and career direction in one place."
+        actions={
+          <>
+            <Button variant="secondary" size="md" onClick={openExtractModal}>
+              <FileText className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Extract from Document</span>
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => openAddModal(activeSectionDef?.defaultAddCategory || 'skill')}
+            >
+              <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+              <span>Add to profile</span>
+            </Button>
+          </>
+        }
+      />
 
       {/* Feedback Alerts */}
       {errorMsg && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-3"
-        >
-          <span>{errorMsg}</span>
-          <button type="button" onClick={() => setErrorMsg(null)} className="font-semibold shrink-0 cursor-pointer">
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert
+          variant="error"
+          message={errorMsg}
+          onDismiss={() => setErrorMsg(null)}
+        />
       )}
 
       {successMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs flex items-center justify-between gap-3">
-          <span>{successMsg}</span>
-          <button type="button" onClick={() => setSuccessMsg(null)} className="font-semibold shrink-0 cursor-pointer">
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert
+          variant="success"
+          message={successMsg}
+          onDismiss={() => setSuccessMsg(null)}
+        />
       )}
 
       {extractionNotice && (
-        <div className="p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs space-y-2">
+        <Card variant="default" padding="md" className="text-[13px] space-y-2">
           <div className="flex items-start justify-between gap-3">
             <p className="font-semibold text-[var(--text-main)]">
               Document analysis complete
               {extractionNotice.filename ? ` (${extractionNotice.filename})` : ''}: added{' '}
               {extractionNotice.extractedCount} new{' '}
-              {extractionNotice.extractedCount === 1 ? 'item' : 'items'} for review.
+              {extractionNotice.extractedCount === 1 ? 'suggestion' : 'suggestions'} for review.
             </p>
-            <button
-              type="button"
-              onClick={() => setExtractionNotice(null)}
-              className="text-[var(--text-muted)] hover:text-[var(--text-main)] font-semibold cursor-pointer shrink-0"
-            >
+            <Button variant="ghost" size="sm" onClick={() => setExtractionNotice(null)}>
               Dismiss
-            </button>
+            </Button>
           </div>
           {extractionNotice.skippedDuplicates.length > 0 && (
-            <p className="text-[var(--text-muted)]">
-              <span className="font-medium text-amber-600 dark:text-amber-400">
+            <p className="text-[12px] text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--status-warning-text)]">
                 Already in profile ({extractionNotice.skippedDuplicates.length}):
               </span>{' '}
               {extractionNotice.skippedDuplicates.join(', ')}
             </p>
           )}
           {extractionNotice.potentialConflicts.length > 0 && (
-            <div className="p-3 rounded-lg bg-amber-500/8 border border-amber-500/25 space-y-1.5">
-              <p className="font-medium text-amber-800 dark:text-amber-300">
-                Differing details found ({extractionNotice.potentialConflicts.length}) — existing items were preserved:
+            <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] space-y-1.5">
+              <p className="text-[12px] font-medium text-[var(--status-warning-text)]">
+                Differing details found ({extractionNotice.potentialConflicts.length}) — existing confirmed records were preserved:
               </p>
-              <ul className="space-y-1 text-[11px] text-[var(--text-muted)]">
+              <ul className="space-y-1 text-[12px] text-[var(--text-muted)]">
                 {extractionNotice.potentialConflicts.map((conflict) => (
                   <li key={`${conflict.name}-${conflict.category}`}>
                     <span className="font-semibold text-[var(--text-main)]">{conflict.name}:</span>{' '}
@@ -647,14 +632,14 @@ function ProfileContent() {
             </div>
           )}
           {extractionNotice.ignoredUnknown.length > 0 && (
-            <p className="text-[var(--text-muted)]">
-              <span className="font-medium text-rose-600 dark:text-rose-400">
+            <p className="text-[12px] text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--status-danger-text)]">
                 Ignored unrecognized entries ({extractionNotice.ignoredUnknown.length}):
               </span>{' '}
               {extractionNotice.ignoredUnknown.join(', ')}
             </p>
           )}
-        </div>
+        </Card>
       )}
 
       {/* Pending AI Review Banner */}
@@ -675,23 +660,21 @@ function ProfileContent() {
         onConfirmAllVisible={(visible) => void handleConfirmAllVisible(visible)}
       />
 
-      {/* Main Responsive Two-Pane Hub Layout */}
+      {/* Local Horizontal Profile Navigation (replaces permanent secondary sidebar) */}
       {isLoading ? (
-        <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-12 text-center text-xs text-[var(--text-muted)]">
-          Loading your Knowledge Profile...
+        <div className="space-y-4" aria-busy="true" aria-label="Loading Knowledge Profile">
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
       ) : (
-        <div className="flex flex-col lg:flex-row items-start gap-6">
+        <div className="space-y-6">
           <ProfileHubNav
             sections={visibleSections}
             activeSection={activeSection}
             onSelectSection={setActiveSection}
-            completenessScore={intelligence?.completeness.score ?? completeness.score}
-            inferredCount={inferredList.length}
-            onReviewPending={() => handleJumpToPendingReview()}
           />
 
-          <div className="flex-1 min-w-0 w-full">
+          <div className="min-w-0">
             {activeSection === 'overview' ? (
               <ProfileOverviewPanel
                 userEmail={user?.email}
