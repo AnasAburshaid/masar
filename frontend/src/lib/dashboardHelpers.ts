@@ -80,11 +80,11 @@ export function pickSpotlightJourney(
 }
 
 const RECOMMENDATION_LABELS: Record<RecommendationType, string> = {
-  next_topic: 'Next Topic',
-  knowledge_gap: 'Knowledge Gap',
-  review_refresher: 'Refresher',
-  prerequisite: 'Prerequisite',
-  journey_update: 'Roadmap Update',
+  next_topic: 'Next topic',
+  knowledge_gap: 'Assessment',
+  review_refresher: 'Revision',
+  prerequisite: 'Profile',
+  journey_update: 'Roadmap',
 };
 
 export function formatRecommendationType(type: RecommendationType | string): string {
@@ -173,7 +173,7 @@ export interface RecentLearningEvent {
 export function deriveRecentLearningActivity(
   journeys: Journey[],
   fullJourney?: FullJourney | null,
-  limit = 4
+  limit = 5
 ): RecentLearningEvent[] {
   const events: Array<RecentLearningEvent & { tsMs: number }> = [];
 
@@ -227,8 +227,16 @@ export function deriveRecentLearningActivity(
   }));
 }
 
+export type DashboardRecommendationCategory =
+  | 'assessment'
+  | 'revision'
+  | 'next_topic'
+  | 'roadmap';
+
 export interface UpNextActionItem {
   id: string;
+  category: DashboardRecommendationCategory;
+  categoryLabel: string;
   priorityRank: 1 | 2 | 3;
   priorityLabel: 'Up next' | 'High priority' | 'Suggested';
   badgeVariant: 'brand' | 'warning' | 'info' | 'neutral';
@@ -238,67 +246,150 @@ export interface UpNextActionItem {
   href: string;
 }
 
+function isRedundantNextTopicReason(reason?: string): boolean {
+  if (!reason) return true;
+  const trimmed = reason.trim();
+  if (!trimmed) return true;
+  return trimmed.startsWith('This is the immediate next incomplete topic in section');
+}
+
 /**
- * Build a deduplicated, prioritized queue of up-next actions for Today's Learning.
+ * Build a deduplicated recommendation list that removes duplicates of the primary
+ * Continue Learning item, suppresses generic boilerplate reasons, and clearly
+ * distinguishes Assessment, Revision, and Next Topic actions.
  */
 export function buildUpNextActions(
   nextStep: NextLearningStep | null,
   adaptiveSummary: AdaptiveLearningSummary | null,
-  limit = 3
+  limit = 4
 ): UpNextActionItem[] {
+  if (!adaptiveSummary) return [];
+
   const items: UpNextActionItem[] = [];
+  const seenKeys = new Set<string>();
 
-  if (nextStep?.itemTitle) {
+  const primaryItemTitle = nextStep?.itemTitle?.trim().toLowerCase() ?? '';
+  const primaryJourneyId = nextStep?.journeyId;
+  const primaryItemId = nextStep?.itemId;
+  const primarySectionHref =
+    nextStep?.journeyId && nextStep?.sectionId
+      ? `/journeys/${nextStep.journeyId}/phases/${nextStep.sectionId}`
+      : null;
+
+  // 1. Knowledge gaps -> Assessment recommendations
+  for (const gap of adaptiveSummary.knowledge_gaps || []) {
+    if (items.length >= limit) break;
+    const key = `gap-${gap.topic_name.trim().toLowerCase()}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+
+    const href = gap.related_journey_id
+      ? `/assessments?journeyId=${gap.related_journey_id}`
+      : '/assessments';
+
     items.push({
-      id: `next-${nextStep.journeyId}-${nextStep.itemId ?? nextStep.sectionId ?? 'step'}`,
+      id: `gap-${gap.related_journey_id ?? 'general'}-${gap.topic_name}`,
+      category: 'assessment',
+      categoryLabel: 'Assessment',
       priorityRank: 1,
-      priorityLabel: 'Up next',
-      badgeVariant: 'brand',
-      title: nextStep.itemTitle,
-      subtitle: nextStep.sectionTitle ?? nextStep.journeyTitle,
-      ctaLabel: nextStep.itemType === 'project' ? 'Open project' : 'Resume module',
-      href: nextStep.href,
-    });
-  }
-
-  const topGap = adaptiveSummary?.knowledge_gaps[0];
-  if (topGap && items.length < limit) {
-    items.push({
-      id: `gap-${topGap.related_journey_id ?? 'general'}-${topGap.topic_name}`,
-      priorityRank: items.length === 0 ? 1 : 2,
       priorityLabel: 'High priority',
       badgeVariant: 'warning',
-      title: topGap.topic_name,
-      subtitle: topGap.remedy || topGap.description,
-      ctaLabel: 'Review gap',
-      href: topGap.related_journey_id
-        ? `/journeys/${topGap.related_journey_id}`
-        : '/assessments',
+      title: `Verify ${gap.topic_name}`,
+      subtitle: gap.remedy || gap.description || undefined,
+      ctaLabel: 'Take assessment',
+      href,
     });
   }
 
-  const topRec = adaptiveSummary?.recommendations[0];
-  if (topRec && items.length < limit) {
-    const recHref =
-      topRec.journey_id && topRec.section_id
-        ? `/journeys/${topRec.journey_id}/phases/${topRec.section_id}`
-        : topRec.journey_id
-          ? `/journeys/${topRec.journey_id}`
-          : '/journeys';
+  // 2. Backend adaptive recommendations (excluding primary Continue Learning duplicate)
+  for (const rec of adaptiveSummary.recommendations || []) {
+    if (items.length >= limit) break;
 
-    const alreadyCovered = items.some((existing) => existing.href === recHref);
-    if (!alreadyCovered) {
-      items.push({
-        id: `rec-${topRec.recommendation_type}-${topRec.title}`,
-        priorityRank: (items.length + 1) as 1 | 2 | 3,
-        priorityLabel: 'Suggested',
-        badgeVariant: 'info',
-        title: topRec.title,
-        subtitle: topRec.reason,
-        ctaLabel: formatRecommendationType(topRec.recommendation_type),
-        href: recHref,
-      });
+    const payloadTopicId =
+      typeof rec.action_payload?.topic_id === 'number'
+        ? rec.action_payload.topic_id
+        : undefined;
+    const payloadTitle =
+      typeof rec.action_payload?.title === 'string'
+        ? rec.action_payload.title.trim().toLowerCase()
+        : '';
+
+    const duplicatesPrimaryNextTopic =
+      rec.recommendation_type === 'next_topic' &&
+      ((primaryItemId !== undefined && payloadTopicId === primaryItemId) ||
+        (primaryItemTitle !== '' && payloadTitle === primaryItemTitle) ||
+        (primaryJourneyId !== undefined &&
+          rec.journey_id === primaryJourneyId &&
+          rec.section_id === nextStep?.sectionId));
+
+    if (duplicatesPrimaryNextTopic) continue;
+
+    let category: DashboardRecommendationCategory = 'roadmap';
+    let badgeVariant: UpNextActionItem['badgeVariant'] = 'neutral';
+    let ctaLabel = formatRecommendationType(rec.recommendation_type);
+    let href = '/journeys';
+
+    if (rec.recommendation_type === 'knowledge_gap') {
+      category = 'assessment';
+      badgeVariant = 'warning';
+      ctaLabel = 'Take assessment';
+      href = payloadTopicId
+        ? `/topics/${payloadTopicId}/assessment`
+        : '/assessments';
+    } else if (rec.recommendation_type === 'review_refresher') {
+      category = 'revision';
+      badgeVariant = 'info';
+      ctaLabel = 'Review topic';
+      href =
+        rec.journey_id && rec.section_id && payloadTopicId
+          ? `/journeys/${rec.journey_id}/phases/${rec.section_id}?item=${payloadTopicId}`
+          : rec.journey_id && rec.section_id
+            ? `/journeys/${rec.journey_id}/phases/${rec.section_id}`
+            : '/revision';
+    } else if (rec.recommendation_type === 'next_topic') {
+      category = 'next_topic';
+      badgeVariant = 'brand';
+      ctaLabel = 'Open topic';
+      href =
+        rec.journey_id && rec.section_id && payloadTopicId
+          ? `/journeys/${rec.journey_id}/phases/${rec.section_id}?item=${payloadTopicId}`
+          : rec.journey_id && rec.section_id
+            ? `/journeys/${rec.journey_id}/phases/${rec.section_id}`
+            : rec.journey_id
+              ? `/journeys/${rec.journey_id}`
+              : '/journeys';
+    } else if (rec.recommendation_type === 'prerequisite') {
+      category = 'roadmap';
+      badgeVariant = 'neutral';
+      ctaLabel = 'Review profile';
+      href = '/profile';
+    } else {
+      category = 'roadmap';
+      badgeVariant = 'neutral';
+      ctaLabel = 'Plan in AI Mentor';
+      href = rec.journey_id ? `/journeys/${rec.journey_id}` : '/chat';
     }
+
+    if (href === nextStep?.href || (primarySectionHref && href === primarySectionHref && category === 'next_topic')) {
+      continue;
+    }
+
+    const dedupeKey = `${category}-${rec.title.trim().toLowerCase()}`;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
+
+    items.push({
+      id: `rec-${rec.recommendation_type}-${rec.title}`,
+      category,
+      categoryLabel: formatRecommendationType(rec.recommendation_type),
+      priorityRank: (items.length === 0 ? 1 : 2) as 1 | 2 | 3,
+      priorityLabel: rec.recommendation_type === 'review_refresher' ? 'High priority' : 'Suggested',
+      badgeVariant,
+      title: rec.title,
+      subtitle: isRedundantNextTopicReason(rec.reason) ? undefined : rec.reason,
+      ctaLabel,
+      href,
+    });
   }
 
   return items.slice(0, limit);

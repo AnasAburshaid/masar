@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { BookOpen, CheckCircle2, ChevronRight } from 'lucide-react';
 import { Card } from '@/components/ui';
 import type { RecentLearningEvent } from '@/lib/dashboardHelpers';
 
@@ -9,85 +10,80 @@ interface RecentActivityFeedProps {
   events: RecentLearningEvent[];
 }
 
-function formatShortDate(iso: string): string {
+function formatActivityTimestamp(iso: string): string {
   const parsed = Date.parse(iso);
   if (Number.isNaN(parsed)) return '';
-  return new Date(parsed).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-  });
+  const date = new Date(parsed);
+  const now = new Date();
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (isSameDay) {
+    return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  }
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 export function RecentActivityFeed({ events }: RecentActivityFeedProps) {
-  if (events.length === 0) return null;
-
   return (
     <section className="space-y-3 min-w-0" aria-label="Recent learning activity">
-      <h2 className="text-sm sm:text-base font-semibold text-[var(--text-main)]">
+      <h2 className="text-[18px] sm:text-[20px] font-semibold tracking-[-0.015em] text-[var(--text-main)]">
         Recent Learning Activity
       </h2>
-      <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
-        {events.map((event) => {
-          const isCompleted = event.kind === 'completed_item';
-          return (
-            <Link
-              key={event.id}
-              href={event.href}
-              className="group min-h-[44px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/60 transition-[background-color] duration-150 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]"
-            >
-              <div className="min-w-0 flex items-center gap-2.5">
-                {isCompleted ? (
-                  <svg
-                    className="w-3.5 h-3.5 text-[var(--status-success-text)] shrink-0"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M5 13l4 4L19 7" />
-                  </svg>
-                ) : (
-                  <svg
-                    className="w-3.5 h-3.5 text-[var(--brand-text)] shrink-0"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+
+      {events.length > 0 ? (
+        <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
+          {events.map((event) => {
+            const isCompleted = event.kind === 'completed_item';
+            return (
+              <Link
+                key={event.id}
+                href={event.href}
+                className="group min-h-[44px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/55 transition-colors duration-[140ms] text-[13px]"
+              >
+                <div className="min-w-0 flex items-center gap-2.5">
+                  {isCompleted ? (
+                    <CheckCircle2
+                      className="w-4 h-4 text-[var(--status-success-text)] shrink-0"
+                      aria-hidden="true"
                     />
-                  </svg>
-                )}
-                <span className="sr-only">
-                  {isCompleted ? 'Completed item:' : 'Roadmap update:'}
+                  ) : (
+                    <BookOpen
+                      className="w-4 h-4 text-[var(--brand-text)] shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="sr-only">
+                    {isCompleted ? 'Completed item:' : 'Roadmap update:'}
+                  </span>
+                  <span className="font-medium text-[var(--text-main)] truncate">
+                    {event.title}
+                  </span>
+                  <span className="text-[12px] text-[var(--text-muted)] truncate hidden sm:inline">
+                    — {event.context}
+                  </span>
+                </div>
+
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-mono text-[var(--text-muted)] tabular-nums shrink-0">
+                  <span>{formatActivityTimestamp(event.timestamp)}</span>
+                  <ChevronRight
+                    className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-[opacity,transform] duration-[140ms]"
+                    aria-hidden="true"
+                  />
                 </span>
-                <span className="font-medium text-[var(--text-main)] truncate">
-                  {event.title}
-                </span>
-                <span className="text-[var(--text-muted)] truncate hidden sm:inline">
-                  — {event.context}
-                </span>
-              </div>
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
-                <span>{formatShortDate(event.timestamp)}</span>
-                <svg
-                  className="w-3 h-3 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-[opacity,transform] duration-150"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  aria-hidden="true"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </span>
-            </Link>
-          );
-        })}
-      </Card>
+              </Link>
+            );
+          })}
+        </Card>
+      ) : (
+        <Card padding="md">
+          <p className="text-[13px] text-[var(--text-muted)]">
+            No learning activity recorded yet. Complete a topic or create a roadmap to populate your timeline.
+          </p>
+        </Card>
+      )}
     </section>
   );
 }

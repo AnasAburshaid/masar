@@ -4,8 +4,10 @@ import {
   classifyPhaseStatuses,
   extractProjectHighlights,
   formatPhaseMixLabel,
+  getChecklistCompletionPercentage,
   getEffectivePercentage,
   getPhaseSummaryText,
+  getTopicCompletionPercentage,
 } from './journeyOverviewHelpers';
 import { FullSection } from '@/types/journey';
 
@@ -108,10 +110,19 @@ test('classifyPhaseStatuses marks completed, first active current, and remaining
   });
 });
 
-test('getEffectivePercentage prefers detailed_percentage and bounds 0-100', () => {
+test('getTopicCompletionPercentage and getChecklistCompletionPercentage distinguish topic vs checklist metrics cleanly', () => {
   assert.equal(
-    getEffectivePercentage({ percentage: 0, detailed_percentage: 66.7 }),
-    67
+    getTopicCompletionPercentage({ completed_topics: 27, total_topics: 45, percentage: 60 }),
+    60
+  );
+  assert.equal(
+    getChecklistCompletionPercentage({ completed_subitems: 17, total_subitems: 100 }),
+    17
+  );
+  assert.equal(getChecklistCompletionPercentage({ total_subitems: 0 }), null);
+  assert.equal(
+    getEffectivePercentage({ percentage: 60, detailed_percentage: 17 }),
+    60
   );
   assert.equal(getEffectivePercentage({ percentage: 50 }), 50);
   assert.equal(getEffectivePercentage(null), 0);

@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { FullJourney } from '@/types/journey';
 import {
-  getEffectivePercentage,
+  getChecklistCompletionPercentage,
+  getTopicCompletionPercentage,
   ProjectHighlight,
 } from '@/lib/journeyOverviewHelpers';
 
@@ -22,7 +23,8 @@ export function JourneyOverviewHero({
   const [showBrief, setShowBrief] = useState(true);
 
   const progress = journey.progress;
-  const pct = getEffectivePercentage(progress);
+  const pct = getTopicCompletionPercentage(progress);
+  const checklistPct = getChecklistCompletionPercentage(progress);
   const hasRichBrief =
     (journey.goals?.length ?? 0) > 0 ||
     (journey.expected_outcomes?.length ?? 0) > 0 ||
@@ -95,26 +97,23 @@ export function JourneyOverviewHero({
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] tabular-nums">
                 <span>
-                  {totalSubitems > 0 ? (
-                    <>
-                      <strong className="font-semibold text-[var(--text-main)]">
-                        {completedSubitems}
-                      </strong>{' '}
-                      of {totalSubitems} checklist items completed
-                    </>
-                  ) : (
-                    <>
-                      <strong className="font-semibold text-[var(--text-main)]">
-                        {progress.completed_topics}
-                      </strong>{' '}
-                      of {progress.total_topics} topics completed
-                    </>
-                  )}
+                  <strong className="font-semibold text-[var(--text-main)]">
+                    {progress.completed_topics}
+                  </strong>{' '}
+                  of {progress.total_topics} topics completed
                 </span>
                 <span className="font-semibold text-[var(--brand-text)]">
-                  {pct}% mastery
+                  {pct}% topic completion
                 </span>
               </div>
+              {totalSubitems > 0 && checklistPct !== null && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
+                  <span>
+                    Checklist completion: {completedSubitems} of {totalSubitems} items
+                  </span>
+                  <span>{checklistPct}%</span>
+                </div>
+              )}
             </div>
           </div>
 

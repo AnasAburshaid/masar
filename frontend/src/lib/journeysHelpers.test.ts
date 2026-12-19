@@ -27,23 +27,39 @@ const makeProgress = (
   journey_id: number,
   completed_topics: number,
   total_topics: number,
-  detailed_percentage?: number
+  opts?: {
+    detailed_percentage?: number;
+    completed_subitems?: number;
+    total_subitems?: number;
+  }
 ): JourneyProgress => ({
   journey_id,
   title: `J${journey_id}`,
   completed_topics,
   total_topics,
   percentage: total_topics > 0 ? Math.round((completed_topics / total_topics) * 100) : 0,
-  detailed_percentage,
+  detailed_percentage: opts?.detailed_percentage,
+  completed_subitems: opts?.completed_subitems,
+  total_subitems: opts?.total_subitems,
   is_complete: total_topics > 0 && completed_topics >= total_topics,
   sections: [],
 });
 
-test('getJourneyProgressStats prefers detailed_percentage and bounds 0-100', () => {
-  const stats = getJourneyProgressStats(makeProgress(1, 2, 5, 46.8));
-  assert.equal(stats.percentage, 47);
-  assert.equal(stats.completedTopics, 2);
-  assert.equal(stats.totalTopics, 5);
+test('getJourneyProgressStats computes consistent topic completion and separate checklist completion', () => {
+  // 27 of 45 topics completed = 60%, even if detailed_percentage from sub-items differs (17%)
+  const stats = getJourneyProgressStats(
+    makeProgress(1, 27, 45, {
+      detailed_percentage: 17.0,
+      completed_subitems: 10,
+      total_subitems: 60,
+    })
+  );
+  assert.equal(stats.percentage, 60);
+  assert.equal(stats.completedTopics, 27);
+  assert.equal(stats.totalTopics, 45);
+  assert.equal(stats.checklistCompleted, 10);
+  assert.equal(stats.checklistTotal, 60);
+  assert.equal(stats.checklistPercentage, 17);
   assert.equal(stats.category, 'in_progress');
 });
 
@@ -89,15 +105,12 @@ test('filterAndSearchJourneys filters by status and searches title, description,
     3: makeProgress(3, 0, 3),
   };
 
-  // Search by target skill
   const bySkill = filterAndSearchJourneys(journeys, progressMap, 'all', 'tailwind');
   assert.deepEqual(bySkill.map((j) => j.id), [2]);
 
-  // Filter active only
   const activeOnly = filterAndSearchJourneys(journeys, progressMap, 'in_progress', '');
   assert.deepEqual(activeOnly.map((j) => j.id), [1]);
 
-  // Combine status filter + non-matching search
   const emptyMatch = filterAndSearchJourneys(journeys, progressMap, 'completed', 'fastapi');
   assert.equal(emptyMatch.length, 0);
 });
