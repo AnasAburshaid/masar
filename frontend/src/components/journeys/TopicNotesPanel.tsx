@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
+import { FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { noteService } from '@/services/api/notes';
 import { ApiError } from '@/services/api/errors';
 import { Note } from '@/types/journey';
+import { Button } from '@/components/ui';
 
 interface TopicNotesPanelProps {
   topicId: number;
@@ -76,23 +78,25 @@ export function TopicNotesPanel({
   return (
     <section
       aria-label="Study notes"
-      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)]/50 p-4 sm:p-5 space-y-3"
+      className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/35 p-4 sm:p-5 space-y-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[var(--text-main)]">
-          Study Notes ({notes.length})
+        <h3 className="text-[14px] font-semibold text-[var(--text-main)] flex items-center gap-2">
+          <FileText className="w-4 h-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+          <span>Study Notes ({notes.length})</span>
         </h3>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => setIsAdding((prev) => !prev)}
-          className="text-xs font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
         >
-          {isAdding ? 'Cancel' : '+ Add Note'}
-        </button>
+          {!isAdding && <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />}
+          <span>{isAdding ? 'Cancel' : 'Add Note'}</span>
+        </Button>
       </div>
 
       {notes.length === 0 && !isAdding ? (
-        <p className="text-xs text-[var(--text-muted)]">
+        <p className="text-[13px] text-[var(--text-muted)]">
           No notes saved yet. Capture commands, architecture decisions, or key takeaways here.
         </p>
       ) : (
@@ -105,7 +109,7 @@ export function TopicNotesPanel({
                 setEditingContent(note.content);
               }}
               title="Double-click to edit note"
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs"
+              className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-[13px]"
             >
               {editingNoteId === note.id ? (
                 <div className="space-y-2">
@@ -113,36 +117,38 @@ export function TopicNotesPanel({
                     rows={3}
                     value={editingContent}
                     onChange={(e) => setEditingContent(e.target.value)}
-                    className="w-full p-2.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs resize-none"
+                    className="w-full p-2.5 rounded-[var(--radius-sm)] bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] text-[13px] resize-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/25"
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       disabled={isSaving}
                       onClick={() => void handleDelete(note.id)}
-                      className="text-rose-600 dark:text-rose-400 hover:underline font-medium cursor-pointer"
+                      className="text-[var(--status-danger-text)]"
                     >
-                      Delete note
-                    </button>
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Delete note</span>
+                    </Button>
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => {
                           setEditingNoteId(null);
                           setEditingContent('');
                         }}
-                        className="px-2.5 py-1 rounded border border-[var(--border-subtle)] text-[var(--text-muted)] cursor-pointer"
                       >
                         Cancel
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
                         disabled={isSaving || !editingContent.trim()}
                         onClick={() => void handleUpdate(note.id)}
-                        className="px-3 py-1 rounded bg-[var(--brand-accent)] text-[var(--brand-on-accent)] font-semibold cursor-pointer disabled:opacity-50"
                       >
                         Save
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -151,16 +157,18 @@ export function TopicNotesPanel({
                   <p className="text-[var(--text-main)] whitespace-pre-wrap leading-relaxed break-words flex-1">
                     {note.content}
                   </p>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
                       setEditingNoteId(note.id);
                       setEditingContent(note.content);
                     }}
-                    className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0 cursor-pointer"
+                    className="shrink-0"
                   >
-                    Edit
-                  </button>
+                    <Pencil className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Edit</span>
+                  </Button>
                 </div>
               )}
             </div>
@@ -176,16 +184,17 @@ export function TopicNotesPanel({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Write a study note, code snippet, or exercise reminder..."
-            className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)] resize-none"
+            className="w-full px-3 py-2 rounded-[var(--radius-md)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-main)] resize-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/25"
           />
           <div className="flex justify-end">
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="sm"
               disabled={isSaving || !draft.trim()}
-              className="px-4 py-1.5 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
               {isSaving ? 'Saving...' : 'Save Note'}
-            </button>
+            </Button>
           </div>
         </form>
       )}

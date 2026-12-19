@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getAdjacentPhases,
+  getAdjacentTopics,
+  resolveRequestedItemId,
   selectActivePhaseItem,
   sortObjectives,
   splitProjectRequirements,
@@ -70,4 +72,38 @@ test('getAdjacentPhases computes previous and next phase pointers cleanly', () =
   const first = getAdjacentPhases(sections, 10);
   assert.equal(first.previous, null);
   assert.equal(first.next?.id, 20);
+});
+
+test('resolveRequestedItemId supports both itemId and item query params', () => {
+  assert.equal(
+    resolveRequestedItemId(new URLSearchParams('itemId=42')),
+    42
+  );
+  assert.equal(
+    resolveRequestedItemId(new URLSearchParams('item=17')),
+    17
+  );
+  assert.equal(
+    resolveRequestedItemId(new URLSearchParams('itemId=99&item=17')),
+    99
+  );
+  assert.equal(resolveRequestedItemId(new URLSearchParams('item=invalid')), null);
+  assert.equal(resolveRequestedItemId(new URLSearchParams('')), null);
+});
+
+test('getAdjacentTopics computes previous and next items inside a phase', () => {
+  const items = [
+    { id: 101, title: 'Intro', item_type: 'module' as const },
+    { id: 102, title: 'Lab', item_type: 'project' as const },
+    { id: 103, title: 'Wrap-up', item_type: 'module' as const },
+  ];
+
+  const mid = getAdjacentTopics(items, 102);
+  assert.equal(mid.currentIndex, 1);
+  assert.equal(mid.previous?.id, 101);
+  assert.equal(mid.next?.id, 103);
+
+  const last = getAdjacentTopics(items, 103);
+  assert.equal(last.previous?.id, 102);
+  assert.equal(last.next, null);
 });

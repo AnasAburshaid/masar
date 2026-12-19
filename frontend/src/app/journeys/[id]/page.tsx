@@ -5,7 +5,35 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { JourneyOverviewHero } from '@/components/journeys/JourneyOverviewHero';
+import {
+  ArrowRight,
+  ChevronRight,
+  Layers,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import {
+  Button,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  EmptyState,
+  IconButton,
+  InlineAlert,
+  LinkButton,
+  PageHeader,
+  SkeletonCard,
+  Tabs,
+  type TabItem,
+} from '@/components/ui';
+import {
+  JourneyOverviewTab,
+  JourneyProjectsTab,
+  JourneySummaryCard,
+} from '@/components/journeys/JourneyOverviewHero';
 import { JourneyPhaseCard } from '@/components/journeys/JourneyPhaseCard';
 import { EditJourneyModal } from '@/components/journeys/EditJourneyModal';
 import { EditPhaseModal } from '@/components/journeys/EditPhaseModal';
@@ -36,6 +64,14 @@ interface JourneyDetailPageProps {
 }
 
 type TopicFilter = 'all' | 'pending' | 'completed';
+type JourneyDetailTab = 'path' | 'overview' | 'projects';
+
+interface ConfirmDeleteState {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  onConfirm: () => Promise<void>;
+}
 
 function JourneyDetailContent({ journeyId }: { journeyId: number }) {
   const router = useRouter();
@@ -43,6 +79,9 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
   const [fullJourney, setFullJourney] = useState<FullJourney | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<JourneyDetailTab>('path');
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmDeleteState | null>(null);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState<boolean>(false);
 
   const [expandedPhases, setExpandedPhases] = useState<Record<number, boolean>>({});
   const [hasInitializedExpansion, setHasInitializedExpansion] = useState(false);
@@ -152,16 +191,6 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     }));
   };
 
-  const handleJumpToPhase = (sectionId: number) => {
-    setExpandedPhases((prev) => ({ ...prev, [sectionId]: true }));
-    requestAnimationFrame(() => {
-      const target = document.getElementById(`phase-${sectionId}`);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    });
-  };
-
   const setAllPhasesExpanded = (expand: boolean) => {
     const next: Record<number, boolean> = {};
     for (const sec of sections) {
@@ -178,7 +207,18 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     setExpandedNotes((prev) => ({ ...prev, [topic.id]: !prev[topic.id] }));
   };
 
-  const handleDeleteJourney = async () => {
+  const executeConfirmedDelete = async () => {
+    if (!confirmTarget) return;
+    setIsConfirmingDelete(true);
+    try {
+      await confirmTarget.onConfirm();
+      setConfirmTarget(null);
+    } finally {
+      setIsConfirmingDelete(false);
+    }
+  };
+
+  const handleDeleteJourney = () => {
     if (!fullJourney) return;
     const msg = getDestructiveConfirmMessage(
       'learning journey',
@@ -186,15 +226,21 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
       fullJourney.progress.completed_topics,
       'completed modules/projects'
     );
-    if (!confirm(msg)) return;
-    try {
-      await journeyService.deleteJourney(fullJourney.id);
-      router.push('/journeys');
-    } catch (err: unknown) {
-      setErrorBanner(
-        err instanceof ApiError ? err.userMessage : 'Failed to delete journey.'
-      );
-    }
+    setConfirmTarget({
+      title: 'Delete learning journey',
+      description: msg,
+      confirmLabel: 'Delete journey',
+      onConfirm: async () => {
+        try {
+          await journeyService.deleteJourney(fullJourney.id);
+          router.push('/journeys');
+        } catch (err: unknown) {
+          setErrorBanner(
+            err instanceof ApiError ? err.userMessage : 'Failed to delete journey.'
+          );
+        }
+      },
+    });
   };
 
   const handleMovePhase = async (phaseIdx: number, direction: 'up' | 'down') => {
@@ -212,22 +258,28 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     }
   };
 
-  const handleDeleteSection = async (section: FullSection) => {
+  const handleDeleteSection = (section: FullSection) => {
     const msg = getDestructiveConfirmMessage(
       'phase',
       section.title,
       section.progress.completed_topics,
       'completed learning items'
     );
-    if (!confirm(msg)) return;
-    try {
-      await sectionService.deleteSection(section.id);
-      await refreshJourneyData();
-    } catch (err: unknown) {
-      setErrorBanner(
-        err instanceof ApiError ? err.userMessage : 'Failed to delete phase.'
-      );
-    }
+    setConfirmTarget({
+      title: 'Delete phase',
+      description: msg,
+      confirmLabel: 'Delete phase',
+      onConfirm: async () => {
+        try {
+          await sectionService.deleteSection(section.id);
+          await refreshJourneyData();
+        } catch (err: unknown) {
+          setErrorBanner(
+            err instanceof ApiError ? err.userMessage : 'Failed to delete phase.'
+          );
+        }
+      },
+    });
   };
 
   const handleMoveItem = async (
@@ -264,7 +316,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     }
   };
 
-  const handleDeleteTopic = async (item: FullTopicItem) => {
+  const handleDeleteTopic = (item: FullTopicItem) => {
     const completedSub =
       item.item_type === 'project'
         ? item.requirements.filter((r) => r.is_completed).length
@@ -276,15 +328,21 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
       affected,
       completedSub > 0 ? 'completed checkpoints' : 'completed item'
     );
-    if (!confirm(msg)) return;
-    try {
-      await topicService.deleteTopic(item.id);
-      await refreshJourneyData();
-    } catch (err: unknown) {
-      setErrorBanner(
-        err instanceof ApiError ? err.userMessage : 'Failed to delete learning item.'
-      );
-    }
+    setConfirmTarget({
+      title: `Delete ${item.item_type === 'project' ? 'project' : 'learning module'}`,
+      description: msg,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        try {
+          await topicService.deleteTopic(item.id);
+          await refreshJourneyData();
+        } catch (err: unknown) {
+          setErrorBanner(
+            err instanceof ApiError ? err.userMessage : 'Failed to delete learning item.'
+          );
+        }
+      },
+    });
   };
 
   // ==================== NOTE ACTIONS ====================
@@ -338,255 +396,282 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto space-y-6">
-        <div className="h-10 w-64 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl animate-pulse" />
-        <div className="h-44 w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl animate-pulse" />
-        <div className="h-52 w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl animate-pulse" />
+      <div className="max-w-5xl mx-auto space-y-5" aria-busy="true" aria-label="Loading journey">
+        <SkeletonCard />
+        <SkeletonCard />
+        <SkeletonCard />
       </div>
     );
   }
 
   if (!fullJourney) {
     return (
-      <div className="max-w-3xl mx-auto py-16 text-center space-y-4">
-        <h2 className="text-xl font-bold text-[var(--text-main)]">
-          Learning Journey Not Found
-        </h2>
-        <p className="text-sm text-[var(--text-muted)]">
-          {errorBanner || 'The requested learning journey does not exist or you do not have access.'}
-        </p>
-        <Link
-          href="/journeys"
-          className="inline-flex items-center px-4 py-2 rounded-xl bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-xs font-semibold"
-        >
-          Back to Journeys
-        </Link>
+      <div className="max-w-3xl mx-auto py-12">
+        <EmptyState
+          icon={<Layers className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />}
+          title="Learning Journey Not Found"
+          description={
+            errorBanner || 'The requested learning journey does not exist or you do not have access.'
+          }
+          actions={
+            <LinkButton href="/journeys" variant="primary" size="md">
+              Back to Journeys
+            </LinkButton>
+          }
+        />
       </div>
     );
   }
 
+  const nextPendingSection = sections.find((sec) => sec.items.some((item) => !item.is_completed));
+  const nextPendingItem = nextPendingSection?.items.find((item) => !item.is_completed);
+  const continueHref =
+    nextPendingSection && nextPendingItem
+      ? `/journeys/${journeyId}/phases/${nextPendingSection.id}?itemId=${nextPendingItem.id}`
+      : sections[0]?.items[0]
+        ? `/journeys/${journeyId}/phases/${sections[0].id}?itemId=${sections[0].items[0].id}`
+        : null;
+
+  const allPhasesExpanded =
+    sections.length > 0 && sections.every((sec) => Boolean(expandedPhases[sec.id]));
+
+  const detailTabs: TabItem<JourneyDetailTab>[] = [
+    { id: 'path', label: 'Learning Path', count: sections.length },
+    { id: 'overview', label: 'Overview' },
+    { id: 'projects', label: 'Projects', count: projectHighlights.length },
+  ];
+
+  const itemFilterTabs: TabItem<TopicFilter>[] = [
+    { id: 'all', label: 'All', count: allItems.length },
+    {
+      id: 'pending',
+      label: 'Remaining',
+      count: allItems.filter((t) => !t.is_completed).length,
+    },
+    {
+      id: 'completed',
+      label: 'Completed',
+      count: allItems.filter((t) => t.is_completed).length,
+    },
+  ];
+
   return (
-    <div className="max-w-5xl mx-auto space-y-7 pb-12">
-      <header className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-        <div className="space-y-2 min-w-0 max-w-3xl">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex items-center flex-wrap gap-1.5 text-xs text-[var(--text-muted)]"
-          >
-            <Link href="/journeys" className="hover:text-[var(--text-main)] font-medium transition-colors">
-              Journeys
+    <div className="max-w-5xl mx-auto space-y-6 pb-24 sm:pb-12 min-w-0">
+      <PageHeader
+        breadcrumb={
+          <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1">
+            <Link
+              href="/journeys"
+              className="hover:text-[var(--text-main)] font-medium transition-colors"
+            >
+              Learning Journeys
             </Link>
-            <span aria-hidden="true">/</span>
-            <span className="text-[var(--text-main)] font-medium break-words">
+            <ChevronRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span className="text-[var(--text-main)] font-medium truncate max-w-[260px] sm:max-w-md">
               {fullJourney.title}
             </span>
           </nav>
-
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-main)] break-words">
-            {fullJourney.title}
-          </h1>
-
-          {fullJourney.description && (
-            <p className="text-sm text-[var(--text-muted)] leading-relaxed break-words">
-              {fullJourney.description}
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsJourneyEditOpen(true)}
-            className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
-          >
-            Edit Journey
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingPhase(null);
-              setIsPhaseModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Add Phase</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleDeleteJourney()}
-            className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-900/60 text-xs font-medium text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-          >
-            Delete
-          </button>
-        </div>
-      </header>
-
-      {errorBanner && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
-        >
-          <span>{errorBanner}</span>
-          <button
-            type="button"
-            onClick={() => setErrorBanner(null)}
-            className="font-semibold hover:underline cursor-pointer shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      <JourneyOverviewHero
-        journey={fullJourney}
-        projectHighlights={projectHighlights}
-        onJumpToPhase={handleJumpToPhase}
-      />
-
-      {sections.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-[var(--text-main)] mr-2">
-              Learning path
-            </h2>
-            <div className="flex items-center gap-1.5" role="group" aria-label="Filter items">
-              {(
-                [
-                  { value: 'all', label: `All (${allItems.length})` },
-                  {
-                    value: 'pending',
-                    label: `Remaining (${allItems.filter((t) => !t.is_completed).length})`,
-                  },
-                  {
-                    value: 'completed',
-                    label: `Completed (${allItems.filter((t) => t.is_completed).length})`,
-                  },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => setTopicFilter(tab.value)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    topicFilter === tab.value
-                      ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
-                      : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setAllPhasesExpanded(true)}
-              className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-            >
-              Expand all
-            </button>
-            <button
-              type="button"
-              onClick={() => setAllPhasesExpanded(false)}
-              className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-            >
-              Collapse all
-            </button>
-          </div>
-        </div>
-      )}
-
-      {sections.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] py-14 px-6 text-center space-y-3">
-          <h3 className="text-base font-semibold text-[var(--text-main)]">
-            No learning phases yet
-          </h3>
-          <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
-            Organize this roadmap into ordered phases with study modules, checklists, and practical projects.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingPhase(null);
-              setIsPhaseModalOpen(true);
-            }}
-            className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold cursor-pointer"
-          >
-            Create First Phase
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {sections.map((section, idx) => (
-            <JourneyPhaseCard
-              key={section.id}
-              journeyId={journeyId}
-              section={section}
-              phaseIndex={idx}
-              status={phaseStatuses[section.id] ?? 'upcoming'}
-              isExpanded={Boolean(expandedPhases[section.id])}
-              isLast={idx === sections.length - 1}
-              canMoveUp={idx > 0}
-              canMoveDown={idx < sections.length - 1}
-              topicFilter={topicFilter}
-              expandedTopics={expandedTopics}
-              expandedNotes={expandedNotes}
-              loadingNotesTopicIds={{}}
-              openAddNoteByTopic={openAddNoteByTopic}
-              noteDraftByTopic={noteDraftByTopic}
-              savingNoteTopicId={savingNoteTopicId}
-              editingNoteId={editingNoteId}
-              editingNoteContent={editingNoteContent}
-              onToggleSectionExpand={togglePhaseExpand}
-              onAddTopic={(secId) => {
-                setTargetSectionIdForTopic(secId);
-                setEditingTopic(null);
-              }}
-              onRenameSection={(sec) => {
-                setEditingPhase(sec);
+        }
+        title={fullJourney.title}
+        description={fullJourney.description || undefined}
+        actions={
+          <>
+            {continueHref && (
+              <LinkButton href={continueHref} variant="primary" size="md">
+                <span>{nextPendingItem ? 'Continue' : 'Open workspace'}</span>
+                <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+              </LinkButton>
+            )}
+            <Button
+              variant={continueHref ? 'secondary' : 'primary'}
+              size="md"
+              onClick={() => {
+                setEditingPhase(null);
                 setIsPhaseModalOpen(true);
               }}
-              onDeleteSection={(sec) => void handleDeleteSection(sec)}
-              onMovePhase={(pIdx, dir) => void handleMovePhase(pIdx, dir)}
-              onMoveItem={(sec, iIdx, dir) => void handleMoveItem(sec, iIdx, dir)}
-              onToggleTopicCompletion={(topic) => void handleToggleTopicCompletion(topic)}
-              onToggleTopicPanel={toggleTopicPanel}
-              onToggleNotesCollapse={toggleNotesCollapse}
-              onOpenRenameTopic={(topic) => {
-                setEditingTopic(topic);
-                setTargetSectionIdForTopic(topic.section_id);
-              }}
-              onDeleteTopic={(item) => void handleDeleteTopic(item)}
-              onSetOpenAddNote={(topicId, updater) =>
-                setOpenAddNoteByTopic((prev) => ({
-                  ...prev,
-                  [topicId]: updater(Boolean(prev[topicId])),
-                }))
+            >
+              <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+              <span>Add Phase</span>
+            </Button>
+
+            <DropdownMenu
+              align="right"
+              label={`Options for ${fullJourney.title}`}
+              trigger={
+                <IconButton label={`Journey options for ${fullJourney.title}`}>
+                  <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </IconButton>
               }
-              onStartEditNote={(note: Note) => {
-                setEditingNoteId(note.id);
-                setEditingNoteContent(note.content);
-              }}
-              onCancelEditNote={() => {
-                setEditingNoteId(null);
-                setEditingNoteContent('');
-              }}
-              onChangeEditingNoteContent={setEditingNoteContent}
-              onUpdateNote={(topicId, noteId) => void handleUpdateNote(topicId, noteId)}
-              onDeleteNote={(topicId, noteId) => void handleDeleteNote(topicId, noteId)}
-              onChangeNoteDraft={(topicId, val) =>
-                setNoteDraftByTopic((prev) => ({ ...prev, [topicId]: val }))
-              }
-              onCreateNote={(topicId, e) => void handleCreateNote(topicId, e)}
-            />
-          ))}
-        </div>
+            >
+              <DropdownMenuItem
+                icon={<Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                onClick={() => setIsJourneyEditOpen(true)}
+              >
+                Edit journey details
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                danger
+                icon={<Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                onClick={handleDeleteJourney}
+              >
+                Delete journey
+              </DropdownMenuItem>
+            </DropdownMenu>
+          </>
+        }
+      />
+
+      {errorBanner && (
+        <InlineAlert
+          variant="error"
+          message={errorBanner}
+          onDismiss={() => setErrorBanner(null)}
+        />
       )}
+
+      <JourneySummaryCard journey={fullJourney} />
+
+      <Tabs
+        variant="underline"
+        ariaLabel="Journey sections"
+        items={detailTabs}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
+
+      {activeTab === 'path' ? (
+        <div className="space-y-4">
+          {sections.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Tabs
+                variant="segmented"
+                ariaLabel="Filter learning items"
+                items={itemFilterTabs}
+                value={topicFilter}
+                onChange={setTopicFilter}
+              />
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setAllPhasesExpanded(!allPhasesExpanded)}
+              >
+                {allPhasesExpanded ? 'Collapse all phases' : 'Expand all phases'}
+              </Button>
+            </div>
+          )}
+
+          {sections.length === 0 ? (
+            <EmptyState
+              icon={<Layers className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />}
+              title="No learning phases yet"
+              description="Organize this roadmap into ordered phases with study modules, checklists, and practical projects."
+              actions={
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => {
+                    setEditingPhase(null);
+                    setIsPhaseModalOpen(true);
+                  }}
+                >
+                  <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                  <span>Create First Phase</span>
+                </Button>
+              }
+            />
+          ) : (
+            <div className="space-y-4">
+              {sections.map((section, idx) => (
+                <JourneyPhaseCard
+                  key={section.id}
+                  journeyId={journeyId}
+                  section={section}
+                  phaseIndex={idx}
+                  status={phaseStatuses[section.id] ?? 'upcoming'}
+                  isExpanded={Boolean(expandedPhases[section.id])}
+                  isLast={idx === sections.length - 1}
+                  canMoveUp={idx > 0}
+                  canMoveDown={idx < sections.length - 1}
+                  topicFilter={topicFilter}
+                  expandedTopics={expandedTopics}
+                  expandedNotes={expandedNotes}
+                  loadingNotesTopicIds={{}}
+                  openAddNoteByTopic={openAddNoteByTopic}
+                  noteDraftByTopic={noteDraftByTopic}
+                  savingNoteTopicId={savingNoteTopicId}
+                  editingNoteId={editingNoteId}
+                  editingNoteContent={editingNoteContent}
+                  onToggleSectionExpand={togglePhaseExpand}
+                  onAddTopic={(secId) => {
+                    setTargetSectionIdForTopic(secId);
+                    setEditingTopic(null);
+                  }}
+                  onRenameSection={(sec) => {
+                    setEditingPhase(sec);
+                    setIsPhaseModalOpen(true);
+                  }}
+                  onDeleteSection={handleDeleteSection}
+                  onMovePhase={(pIdx, dir) => void handleMovePhase(pIdx, dir)}
+                  onMoveItem={(sec, iIdx, dir) => void handleMoveItem(sec, iIdx, dir)}
+                  onToggleTopicCompletion={(topic) => void handleToggleTopicCompletion(topic)}
+                  onToggleTopicPanel={toggleTopicPanel}
+                  onToggleNotesCollapse={toggleNotesCollapse}
+                  onOpenRenameTopic={(topic) => {
+                    setEditingTopic(topic);
+                    setTargetSectionIdForTopic(topic.section_id);
+                  }}
+                  onDeleteTopic={handleDeleteTopic}
+                  onSetOpenAddNote={(topicId, updater) =>
+                    setOpenAddNoteByTopic((prev) => ({
+                      ...prev,
+                      [topicId]: updater(Boolean(prev[topicId])),
+                    }))
+                  }
+                  onStartEditNote={(note: Note) => {
+                    setEditingNoteId(note.id);
+                    setEditingNoteContent(note.content);
+                  }}
+                  onCancelEditNote={() => {
+                    setEditingNoteId(null);
+                    setEditingNoteContent('');
+                  }}
+                  onChangeEditingNoteContent={setEditingNoteContent}
+                  onUpdateNote={(topicId, noteId) => void handleUpdateNote(topicId, noteId)}
+                  onDeleteNote={(topicId, noteId) => void handleDeleteNote(topicId, noteId)}
+                  onChangeNoteDraft={(topicId, val) =>
+                    setNoteDraftByTopic((prev) => ({ ...prev, [topicId]: val }))
+                  }
+                  onCreateNote={(topicId, e) => void handleCreateNote(topicId, e)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      ) : activeTab === 'overview' ? (
+        <JourneyOverviewTab
+          journey={fullJourney}
+          onEditJourney={() => setIsJourneyEditOpen(true)}
+        />
+      ) : (
+        <JourneyProjectsTab
+          journeyId={journeyId}
+          projectHighlights={projectHighlights}
+          onAddPhaseOrSwitchToPath={() => setActiveTab('path')}
+        />
+      )}
+
+      <ConfirmDialog
+        open={confirmTarget !== null}
+        onClose={() => setConfirmTarget(null)}
+        onConfirm={executeConfirmedDelete}
+        title={confirmTarget?.title ?? 'Confirm delete'}
+        description={confirmTarget?.description ?? ''}
+        confirmLabel={confirmTarget?.confirmLabel ?? 'Delete'}
+        variant="danger"
+        isLoading={isConfirmingDelete}
+      />
 
       {isJourneyEditOpen && (
         <EditJourneyModal
