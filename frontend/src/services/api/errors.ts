@@ -145,6 +145,15 @@ export class ApiError extends Error {
    * Create an ApiError representing a network or connection failure.
    */
   public static networkError(error: unknown): ApiError {
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return new ApiError({
+        message: 'The request timed out while waiting for the server. Please try again.',
+        detail: 'The request timed out while waiting for the server. Please try again.',
+        status: 504,
+        isNetworkError: false,
+        rawResponse: error,
+      });
+    }
     const rawMessage = error instanceof Error ? error.message : String(error);
     return new ApiError({
       message: `Network Error: ${rawMessage}`,

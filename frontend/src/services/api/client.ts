@@ -42,7 +42,7 @@ export class ApiClient {
    * Execute an HTTP request with centralized error handling and authentication headers.
    */
   public async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const { params, token, headers, ...restOptions } = options;
+    const { params, token, headers, timeoutMs = 120_000, signal, ...restOptions } = options;
     const url = this.buildUrl(path, params);
 
     const requestHeaders = new Headers(headers);
@@ -61,14 +61,33 @@ export class ApiClient {
       requestHeaders.set('Authorization', `Bearer ${authToken}`);
     }
 
+    const controller = !signal && timeoutMs > 0 ? new AbortController() : null;
+    let didTimeout = false;
+    const timerId = controller
+      ? setTimeout(() => {
+          didTimeout = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
     let response: Response;
     try {
       response = await fetch(url, {
         ...restOptions,
+        signal: signal ?? controller?.signal,
         headers: requestHeaders,
       });
     } catch (networkErr) {
+      if (didTimeout) {
+        const timeoutErr = new Error('Request timed out');
+        timeoutErr.name = 'TimeoutError';
+        throw ApiError.networkError(timeoutErr);
+      }
       throw ApiError.networkError(networkErr);
+    } finally {
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
     }
 
     if (!response.ok) {
