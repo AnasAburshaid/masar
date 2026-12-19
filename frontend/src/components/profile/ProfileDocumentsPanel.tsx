@@ -1,9 +1,34 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import {
+  Eye,
+  FileText,
+  MoreHorizontal,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import type { DocumentItem } from '@/types/document';
 import type { ProfileItem } from '@/types/profile';
 import { formatRelativeDateLabel } from '@/lib/profileHubHelpers';
+import {
+  Badge,
+  type BadgeVariant,
+  Button,
+  Card,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  EmptyState,
+  IconButton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHeadCell,
+  TableHeader,
+  TableRow,
+} from '@/components/ui';
 
 interface ProfileDocumentsPanelProps {
   documents: DocumentItem[];
@@ -36,31 +61,28 @@ function formatFileTypeLabel(fileType: DocumentItem['file_type']): string {
 
 function getStatusDisplay(doc: DocumentItem): {
   label: string;
-  badgeClass: string;
+  badgeVariant: BadgeVariant;
   actionLabel: string;
 } {
   const status = doc.extraction_status || 'uploaded';
   if (status === 'failed') {
     return {
-      label: 'Extraction failed',
-      badgeClass:
-        'bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25',
+      label: 'Failed',
+      badgeVariant: 'danger',
       actionLabel: 'Retry extraction',
     };
   }
   if (status === 'extracted') {
     return {
       label: 'Processed',
-      badgeClass:
-        'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25',
+      badgeVariant: 'success',
       actionLabel: 'Re-extract',
     };
   }
   return {
-    label: 'Not extracted yet',
-    badgeClass:
-      'bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]',
-    actionLabel: 'Extract profile info',
+    label: 'Uploaded',
+    badgeVariant: 'neutral',
+    actionLabel: 'Extract records',
   };
 }
 
@@ -91,29 +113,32 @@ export function ProfileDocumentsPanel({
   };
 
   return (
-    <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
-      <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-[var(--text-main)]">
+          <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-[var(--text-main)]">
             Document Library ({documents.length})
           </h2>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Upload resumes, project specs, or learning materials in PDF, Markdown, or Text format to extract reviewable profile details.
+          <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
+            Upload resumes, syllabi, or project notes (PDF, Markdown, Text) to extract reviewable profile records.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
+        <Button
+          variant="primary"
+          size="sm"
           disabled={isUploading}
-          className="self-start sm:self-auto px-3.5 py-2 text-xs font-semibold rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+          onClick={() => fileInputRef.current?.click()}
+          className="self-start sm:self-auto shrink-0"
         >
-          {isUploading ? 'Uploading...' : 'Upload document'}
-        </button>
+          <Upload className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span>{isUploading ? 'Uploading...' : 'Upload document'}</span>
+        </Button>
       </div>
 
-      {/* Upload Dropzone */}
-      <div className="p-5 sm:p-6 border-b border-[var(--border-subtle)] bg-[var(--bg-page)] space-y-3">
+      {/* Upload Dropzone Card */}
+      <Card variant="default" padding="md" className="space-y-3">
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -125,10 +150,10 @@ export function ProfileDocumentsPanel({
             setIsDragging(false);
             void handleFiles(e.dataTransfer.files);
           }}
-          className={`rounded-xl border border-dashed p-5 text-center transition-colors ${
+          className={`rounded-[var(--radius-md)] border border-dashed p-5 text-center transition-colors ${
             isDragging
-              ? 'border-sky-500 bg-sky-500/8'
-              : 'border-[var(--border-strong)] hover:border-sky-500/60 bg-[var(--bg-surface)]'
+              ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)]'
+              : 'border-[var(--border-strong)] hover:border-[var(--brand-border)] bg-[var(--bg-page)]/50'
           }`}
         >
           <input
@@ -140,13 +165,11 @@ export function ProfileDocumentsPanel({
             aria-label="Upload document file"
           />
 
-          <div className="space-y-2">
-            <div className="mx-auto w-9 h-9 rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300 flex items-center justify-center">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              </svg>
+          <div className="space-y-1.5">
+            <div className="mx-auto w-9 h-9 rounded-[var(--radius-md)] bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand-text)] flex items-center justify-center">
+              <Upload className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <p className="text-xs font-medium text-[var(--text-main)]">
+            <p className="text-[13px] font-medium text-[var(--text-main)]">
               Drop a PDF, TXT, or Markdown file here, or{' '}
               <button
                 type="button"
@@ -154,140 +177,277 @@ export function ProfileDocumentsPanel({
                 disabled={isUploading}
                 className="text-[var(--brand-text)] hover:underline font-semibold cursor-pointer"
               >
-                browse your device
+                browse files
               </button>
             </p>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Maximum size 10 MB. Extracted items remain awaiting your review before entering your confirmed profile.
+            <p className="text-[12px] text-[var(--text-muted)]">
+              Up to 10 MB. Extracted items remain awaiting review before entering your confirmed profile.
             </p>
           </div>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer select-none">
+        <label className="inline-flex items-center gap-2 text-[12px] text-[var(--text-muted)] cursor-pointer select-none">
           <input
             type="checkbox"
             checked={autoExtractOnUpload}
             onChange={(e) => setAutoExtractOnUpload(e.target.checked)}
             className="h-3.5 w-3.5 rounded accent-[var(--brand-accent)]"
           />
-          <span>Automatically extract profile details into the review queue after upload</span>
+          <span>Automatically extract profile suggestions into the review queue after upload</span>
         </label>
-      </div>
+      </Card>
 
-      {/* Document List */}
+      {/* Document Table / Mobile Cards */}
       {isLoadingDocs ? (
-        <div className="p-10 text-center text-xs text-[var(--text-muted)]">
+        <Card variant="default" padding="lg" className="text-center text-[13px] text-[var(--text-muted)]">
           Loading document library...
-        </div>
+        </Card>
       ) : documents.length === 0 ? (
-        <div className="p-10 text-center space-y-2">
-          <p className="text-sm font-medium text-[var(--text-main)]">
-            No documents uploaded yet
-          </p>
-          <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
-            Upload your resume, portfolio notes, or course syllabus above to let Masar extract structured skills, projects, experience, and education for your review.
-          </p>
-        </div>
+        <EmptyState
+          icon={<FileText className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />}
+          title="No documents uploaded yet"
+          description="Upload your resume, portfolio notes, or syllabus above to extract structured skills, projects, experience, and education for your review."
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={isUploading}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Upload document
+            </Button>
+          }
+        />
       ) : (
-        <div className="divide-y divide-[var(--border-subtle)]">
-          {documents.map((doc) => {
-            const statusInfo = getStatusDisplay(doc);
-            const isBusy = extractingDocId === doc.id;
-            const pendingCount = inferredItems.filter(
-              (i) => i.source_type === 'document' && i.source_id === doc.id
-            ).length;
-            const confirmedCount = confirmedItems.filter(
-              (i) => i.source_type === 'document' && i.source_id === doc.id
-            ).length;
+        <>
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <tr>
+                  <TableHeadCell>Document</TableHeadCell>
+                  <TableHeadCell>Type</TableHeadCell>
+                  <TableHeadCell>Uploaded</TableHeadCell>
+                  <TableHeadCell>Status</TableHeadCell>
+                  <TableHeadCell>Extracted Records</TableHeadCell>
+                  <TableHeadCell className="text-right">Actions</TableHeadCell>
+                </tr>
+              </TableHeader>
+              <TableBody>
+                {documents.map((doc) => {
+                  const statusInfo = getStatusDisplay(doc);
+                  const isBusy = extractingDocId === doc.id;
+                  const pendingCount = inferredItems.filter(
+                    (i) => i.source_type === 'document' && i.source_id === doc.id
+                  ).length;
+                  const confirmedCount = confirmedItems.filter(
+                    (i) => i.source_type === 'document' && i.source_id === doc.id
+                  ).length;
 
-            return (
-              <div
-                key={doc.id}
-                className="p-5 hover:bg-[var(--bg-subtle)]/35 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
-              >
-                <div className="min-w-0 space-y-1.5 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onInspectDocument(doc)}
-                      className="text-sm font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] text-left break-words cursor-pointer"
+                  return (
+                    <TableRow key={doc.id}>
+                      <TableCell className="max-w-[280px]">
+                        <button
+                          type="button"
+                          onClick={() => onInspectDocument(doc)}
+                          className="font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] text-left break-words cursor-pointer"
+                        >
+                          {doc.filename}
+                        </button>
+                        <p className="text-[11px] text-[var(--text-muted)] font-mono mt-0.5">
+                          {doc.file_size_display ||
+                            `${Math.max(1, Math.round(doc.file_size_bytes / 1024))} KB`}
+                        </p>
+                        {doc.extraction_status === 'failed' && doc.extraction_error && (
+                          <p className="text-[12px] text-[var(--status-danger-text)] mt-1">
+                            {doc.extraction_error}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="neutral">{formatFileTypeLabel(doc.file_type)}</Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-[12px] text-[var(--text-muted)] font-mono">
+                        {formatRelativeDateLabel(doc.created_at)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={statusInfo.badgeVariant} dot>
+                          {isBusy ? 'Processing...' : statusInfo.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-[12px]">
+                        {confirmedCount === 0 && pendingCount === 0 ? (
+                          <span className="text-[var(--text-subtle)]">—</span>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {confirmedCount > 0 && (
+                              <span className="text-[var(--status-success-text)] font-medium">
+                                {confirmedCount} confirmed
+                              </span>
+                            )}
+                            {pendingCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => onJumpToReview?.(doc.id)}
+                                className="text-[var(--status-warning-text)] font-medium hover:underline cursor-pointer"
+                              >
+                                {pendingCount} pending review
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => void onExtractDocument(doc)}
+                          >
+                            {isBusy ? 'Processing...' : statusInfo.actionLabel}
+                          </Button>
+                          <DropdownMenu
+                            align="right"
+                            label={`Document actions for ${doc.filename}`}
+                            trigger={
+                              <IconButton label={`Actions for ${doc.filename}`}>
+                                <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                              </IconButton>
+                            }
+                          >
+                            <DropdownMenuItem
+                              icon={<Eye className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                              onClick={() => onInspectDocument(doc)}
+                            >
+                              Inspect document
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              disabled={isBusy}
+                              icon={<Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                              onClick={() => void onExtractDocument(doc)}
+                            >
+                              {statusInfo.actionLabel}
+                            </DropdownMenuItem>
+                            {pendingCount > 0 && onJumpToReview && (
+                              <DropdownMenuItem
+                                onClick={() => onJumpToReview(doc.id)}
+                              >
+                                Review pending ({pendingCount})
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              danger
+                              icon={<Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                              onClick={() => onRequestDeleteDocument(doc)}
+                            >
+                              Delete document
+                            </DropdownMenuItem>
+                          </DropdownMenu>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Mobile Responsive List */}
+          <Card variant="default" padding="none" className="md:hidden divide-y divide-[var(--border-subtle)] overflow-hidden">
+            {documents.map((doc) => {
+              const statusInfo = getStatusDisplay(doc);
+              const isBusy = extractingDocId === doc.id;
+              const pendingCount = inferredItems.filter(
+                (i) => i.source_type === 'document' && i.source_id === doc.id
+              ).length;
+              const confirmedCount = confirmedItems.filter(
+                (i) => i.source_type === 'document' && i.source_id === doc.id
+              ).length;
+
+              return (
+                <div key={doc.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => onInspectDocument(doc)}
+                        className="text-[14px] font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] text-left break-words cursor-pointer"
+                      >
+                        {doc.filename}
+                      </button>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                        <Badge variant="neutral">{formatFileTypeLabel(doc.file_type)}</Badge>
+                        <Badge variant={statusInfo.badgeVariant} dot>
+                          {isBusy ? 'Processing...' : statusInfo.label}
+                        </Badge>
+                        <span>Uploaded {formatRelativeDateLabel(doc.created_at)}</span>
+                      </div>
+                    </div>
+
+                    <DropdownMenu
+                      align="right"
+                      label={`Document actions for ${doc.filename}`}
+                      trigger={
+                        <IconButton label={`Actions for ${doc.filename}`}>
+                          <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                        </IconButton>
+                      }
                     >
-                      {doc.filename}
-                    </button>
-
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                      {formatFileTypeLabel(doc.file_type)}
-                    </span>
-
-                    <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${statusInfo.badgeClass}`}>
-                      {statusInfo.label}
-                    </span>
+                      <DropdownMenuItem
+                        icon={<Eye className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                        onClick={() => onInspectDocument(doc)}
+                      >
+                        Inspect document
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={isBusy}
+                        icon={<Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                        onClick={() => void onExtractDocument(doc)}
+                      >
+                        {statusInfo.actionLabel}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        danger
+                        icon={<Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                        onClick={() => onRequestDeleteDocument(doc)}
+                      >
+                        Delete document
+                      </DropdownMenuItem>
+                    </DropdownMenu>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]">
-                    <span>{doc.file_size_display || `${Math.max(1, Math.round(doc.file_size_bytes / 1024))} KB`}</span>
-                    <span aria-hidden="true">/</span>
-                    <span>Uploaded {formatRelativeDateLabel(doc.created_at)}</span>
-                    {confirmedCount > 0 && (
-                      <>
-                        <span aria-hidden="true">/</span>
-                        <span className="text-emerald-700 dark:text-emerald-300 font-medium">
-                          {confirmedCount} confirmed in profile
+                  {(confirmedCount > 0 || pendingCount > 0) && (
+                    <div className="flex flex-wrap items-center gap-3 text-[12px]">
+                      {confirmedCount > 0 && (
+                        <span className="text-[var(--status-success-text)] font-medium">
+                          {confirmedCount} confirmed
                         </span>
-                      </>
-                    )}
-                    {pendingCount > 0 && (
-                      <>
-                        <span aria-hidden="true">/</span>
+                      )}
+                      {pendingCount > 0 && (
                         <button
                           type="button"
                           onClick={() => onJumpToReview?.(doc.id)}
-                          className="text-amber-700 dark:text-amber-300 font-medium hover:underline cursor-pointer"
+                          className="text-[var(--status-warning-text)] font-medium hover:underline cursor-pointer"
                         >
                           {pendingCount} pending review
                         </button>
-                      </>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  )}
 
                   {doc.extraction_status === 'failed' && doc.extraction_error && (
-                    <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/8 border border-rose-500/20 rounded-lg px-2.5 py-1.5 mt-1">
+                    <p className="text-[12px] text-[var(--status-danger-text)] bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-[var(--radius-sm)] px-2.5 py-1.5">
                       {doc.extraction_error}
                     </p>
                   )}
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onInspectDocument(doc)}
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
-                  >
-                    Inspect
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void onExtractDocument(doc)}
-                    disabled={isBusy}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand-soft)] text-[var(--brand-text)] hover:opacity-90 disabled:opacity-50 transition-colors cursor-pointer"
-                  >
-                    {isBusy ? 'Processing...' : statusInfo.actionLabel}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onRequestDeleteDocument(doc)}
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </Card>
+        </>
       )}
-    </section>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { DocumentItem } from '@/types/document';
 import type { ProfileItem } from '@/types/profile';
 import {
@@ -10,6 +11,7 @@ import {
   formatStatusLabel,
 } from '@/lib/profileHubHelpers';
 import { ProfileSourceBadge } from '@/components/profile/ProfileSourceBadge';
+import { Badge, Button, Drawer } from '@/components/ui';
 
 interface ProfileItemDetailModalProps {
   item: ProfileItem | null;
@@ -28,180 +30,163 @@ export function ProfileItemDetailModal({
   onRequestDelete,
   onInspectDocument,
 }: ProfileItemDetailModalProps) {
-  if (!item) return null;
-
-  const dateRange = formatDateRangeLabel(item);
-  const statusLabel = formatStatusLabel(item.status);
+  const dateRange = item ? formatDateRangeLabel(item) : '';
+  const statusLabel = item ? formatStatusLabel(item.status) : '';
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-3 sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
+    <Drawer
+      open={item !== null}
+      onClose={onClose}
+      side="right"
+      widthClass="w-full max-w-[460px]"
+      title={item?.name ?? 'Record details'}
+      subtitle={item ? formatCategoryLabel(item.category) : undefined}
     >
-      <div className="w-full max-w-lg max-h-[86dvh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden">
-        <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
+      {item && (
+        <div className="flex-1 min-h-0 flex flex-col">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 space-y-5 text-[13px]">
+            {/* Status & Attribute Badges */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                {formatCategoryLabel(item.category)}
-              </span>
-              {item.is_current && (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                  Current
-                </span>
-              )}
-              {statusLabel && (
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)]">
-                  {statusLabel}
-                </span>
-              )}
+              <Badge variant={item.is_confirmed ? 'success' : 'warning'} dot>
+                {item.is_confirmed ? 'Confirmed' : 'Pending review (unconfirmed)'}
+              </Badge>
+              <Badge variant="neutral">{formatCategoryLabel(item.category)}</Badge>
+              {item.is_current && <Badge variant="success">Current</Badge>}
+              {statusLabel && <Badge variant="brand">{statusLabel}</Badge>}
               {item.level && (
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)] capitalize">
+                <Badge variant="brand" className="capitalize">
                   {item.level}
-                </span>
+                </Badge>
               )}
             </div>
-            <h3 className="text-base font-semibold text-[var(--text-main)] break-words">
-              {item.name}
-            </h3>
-          </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            title="Close"
-            aria-label="Close detail dialog"
-            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-5 space-y-4 text-xs">
-          {(item.role || item.organization || dateRange) && (
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-              {item.organization && (
-                <div>
-                  <dt className="text-[11px] text-[var(--text-muted)]">
-                    {item.category === 'education' ? 'Institution / Issuer' : 'Organization'}
-                  </dt>
-                  <dd className="font-medium text-[var(--text-main)] mt-0.5">{item.organization}</dd>
-                </div>
-              )}
-              {item.role && (
-                <div>
-                  <dt className="text-[11px] text-[var(--text-muted)]">
-                    {item.category === 'education'
-                      ? 'Qualification / Field'
-                      : item.category === 'skill' || item.category === 'technology'
-                        ? 'Related Focus / Context'
-                        : 'Role'}
-                  </dt>
-                  <dd className="font-medium text-[var(--text-main)] mt-0.5">{item.role}</dd>
-                </div>
-              )}
-              {dateRange && (
-                <div className="sm:col-span-2">
-                  <dt className="text-[11px] text-[var(--text-muted)]">
-                    {item.category === 'goal' ? 'Target Timeframe' : 'Timeline & Duration'}
-                  </dt>
-                  <dd className="font-medium text-[var(--text-main)] mt-0.5">{dateRange}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-
-          {item.description && (
-            <div className="space-y-1.5">
-              <h4 className="text-xs font-semibold text-[var(--text-main)]">Summary &amp; Context</h4>
-              <p className="text-xs text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap">
-                {item.description}
-              </p>
-            </div>
-          )}
-
-          {item.highlights && item.highlights.length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-[var(--text-main)]">
-                {item.category === 'experience'
-                  ? 'Responsibilities & Achievements'
-                  : item.category === 'project'
-                    ? 'Key Contributions'
-                    : item.category === 'goal'
-                      ? 'Milestones'
-                      : 'Highlights & Contexts'}
-              </h4>
-              <ul className="space-y-1.5 list-disc pl-4 text-[var(--text-muted)]">
-                {item.highlights.map((entry) => (
-                  <li key={entry} className="leading-relaxed">
-                    {entry}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {item.tools_used && item.tools_used.length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-[var(--text-main)]">
-                Technologies &amp; Tools
-              </h4>
-              <div className="flex flex-wrap gap-1.5">
-                {item.tools_used.map((tool) => (
-                  <span
-                    key={tool}
-                    className="px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-subtle)]"
-                  >
-                    {tool}
-                  </span>
-                ))}
+            {!item.is_confirmed && (
+              <div className="rounded-[var(--radius-md)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 text-[12px] text-[var(--status-warning-text)] leading-relaxed">
+                This entry is awaiting your confirmation and is not treated as verified profile knowledge until approved.
               </div>
+            )}
+
+            {/* Structured Attributes */}
+            {(item.role || item.organization || dateRange) && (
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-3.5 rounded-[var(--radius-md)] bg-[var(--bg-page)] border border-[var(--border-subtle)]">
+                {item.organization && (
+                  <div>
+                    <dt className="text-[11px] text-[var(--text-muted)]">
+                      {item.category === 'education' ? 'Institution / Issuer' : 'Organization'}
+                    </dt>
+                    <dd className="font-medium text-[var(--text-main)] mt-0.5">
+                      {item.organization}
+                    </dd>
+                  </div>
+                )}
+                {item.role && (
+                  <div>
+                    <dt className="text-[11px] text-[var(--text-muted)]">
+                      {item.category === 'education'
+                        ? 'Qualification / Field'
+                        : item.category === 'skill' || item.category === 'technology'
+                          ? 'Related Focus / Context'
+                          : 'Role'}
+                    </dt>
+                    <dd className="font-medium text-[var(--text-main)] mt-0.5">{item.role}</dd>
+                  </div>
+                )}
+                {dateRange && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-[11px] text-[var(--text-muted)]">
+                      {item.category === 'goal' ? 'Target Timeframe' : 'Timeline & Duration'}
+                    </dt>
+                    <dd className="font-medium text-[var(--text-main)] mt-0.5">{dateRange}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+
+            {/* Description */}
+            {item.description && (
+              <div className="space-y-1.5">
+                <h3 className="text-[12px] font-semibold text-[var(--text-main)]">
+                  Summary &amp; Context
+                </h3>
+                <p className="text-[13px] text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap">
+                  {item.description}
+                </p>
+              </div>
+            )}
+
+            {/* Highlights */}
+            {item.highlights && item.highlights.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-[12px] font-semibold text-[var(--text-main)]">
+                  {item.category === 'experience'
+                    ? 'Responsibilities & Achievements'
+                    : item.category === 'project'
+                      ? 'Key Contributions'
+                      : item.category === 'goal'
+                        ? 'Milestones'
+                        : 'Highlights & Contexts'}
+                </h3>
+                <ul className="space-y-1.5 list-disc pl-4 text-[13px] text-[var(--text-muted)]">
+                  {item.highlights.map((entry) => (
+                    <li key={entry} className="leading-relaxed text-[var(--text-main)]">
+                      {entry}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Tools & Stack */}
+            {item.tools_used && item.tools_used.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-[12px] font-semibold text-[var(--text-main)]">
+                  Technologies &amp; Tools
+                </h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {item.tools_used.map((tool) => (
+                    <Badge key={tool} variant="neutral">
+                      {tool}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Source Provenance */}
+            <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--text-muted)]">
+              <ProfileSourceBadge
+                item={item}
+                documentsById={documentsById}
+                onInspectDocument={onInspectDocument}
+              />
+              <span>Last updated {formatRelativeDateLabel(item.updated_at || item.created_at)}</span>
             </div>
-          )}
+          </div>
 
-          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-            <ProfileSourceBadge
-              item={item}
-              documentsById={documentsById}
-              onInspectDocument={onInspectDocument}
-            />
-            <span>Last updated {formatRelativeDateLabel(item.updated_at || item.created_at)}</span>
+          {/* Sticky Drawer Footer */}
+          <div className="shrink-0 px-5 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 flex items-center justify-between gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onRequestDelete(item)}
+              className="text-[var(--status-danger-text)]"
+            >
+              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Delete</span>
+            </Button>
+
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={onClose}>
+                Close
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => onEdit(item)}>
+                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Edit entry</span>
+              </Button>
+            </div>
           </div>
         </div>
-
-        <div className="shrink-0 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-page)] flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => onRequestDelete(item)}
-            className="px-3 py-2 text-xs font-medium rounded-xl text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
-          >
-            Delete
-          </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 text-xs font-medium rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              onClick={() => onEdit(item)}
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] cursor-pointer"
-            >
-              Edit entry
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+      )}
+    </Drawer>
   );
 }

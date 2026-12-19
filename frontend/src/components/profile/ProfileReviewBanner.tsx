@@ -1,6 +1,15 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { DocumentItem } from '@/types/document';
 import type { ProfileCategory, ProfileItem } from '@/types/profile';
 import {
@@ -10,6 +19,7 @@ import {
   formatStatusLabel,
 } from '@/lib/profileHubHelpers';
 import { ProfileSourceBadge } from '@/components/profile/ProfileSourceBadge';
+import { Badge, Button, Card } from '@/components/ui';
 
 interface ProfileReviewBannerProps {
   items: ProfileItem[];
@@ -81,43 +91,55 @@ export function ProfileReviewBanner({
   return (
     <section
       id="profile-pending-review"
-      className="rounded-2xl bg-amber-50/55 dark:bg-amber-950/15 border border-amber-200/80 dark:border-amber-800/45 px-5 py-4 space-y-4"
+      aria-label="Pending extracted profile items"
+      className="rounded-[var(--radius-lg)] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] px-5 py-4 space-y-4"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3">
-          <span className="w-2 h-2 rounded-full bg-amber-500 mt-1.5 sm:mt-0 shrink-0" />
+          <AlertTriangle
+            className="w-4 h-4 text-[var(--status-warning-text)] mt-0.5 sm:mt-0 shrink-0"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
           <div>
-            <h2 className="text-sm font-semibold text-amber-950 dark:text-amber-200">
-              {items.length} extracted {items.length === 1 ? 'item awaits' : 'items await'} your review
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[14px] font-semibold text-[var(--text-main)]">
+                {items.length} unconfirmed {items.length === 1 ? 'suggestion' : 'suggestions'} awaiting review
+              </h2>
+              <Badge variant="warning">Not yet verified</Badge>
+            </div>
             {isExpanded && (
-              <p className="text-xs text-amber-800/90 dark:text-amber-300/85 mt-0.5">
-                Approve useful details to add them to your confirmed Knowledge Profile, or dismiss duplicates.
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                Confirm accurate records to include them in AI Mentor grounding, or edit/dismiss duplicates.
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
           {isExpanded && visibleItems.length > 1 && onConfirmAllVisible && (
-            <button
-              type="button"
-              onClick={() => onConfirmAllVisible(visibleItems)}
+            <Button
+              variant="primary"
+              size="sm"
               disabled={isBatchConfirming}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 transition-colors cursor-pointer"
+              onClick={() => onConfirmAllVisible(visibleItems)}
             >
-              {isBatchConfirming
-                ? 'Confirming...'
-                : `Confirm visible (${visibleItems.length})`}
-            </button>
+              <Check className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+              <span>
+                {isBatchConfirming
+                  ? 'Confirming...'
+                  : `Confirm visible (${visibleItems.length})`}
+              </span>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={onToggleExpand}
-            className="px-3 py-1.5 rounded-xl text-xs font-medium border border-amber-300/80 dark:border-amber-700/60 bg-[var(--bg-surface)] text-amber-900 dark:text-amber-200 hover:bg-amber-100/50 dark:hover:bg-amber-900/30 transition-colors cursor-pointer"
-          >
-            {isExpanded ? 'Hide queue' : 'Review queue'}
-          </button>
+          <Button variant="secondary" size="sm" onClick={onToggleExpand}>
+            <span>{isExpanded ? 'Hide queue' : 'Review queue'}</span>
+            {isExpanded ? (
+              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </Button>
         </div>
       </div>
 
@@ -128,9 +150,9 @@ export function ProfileReviewBanner({
             <button
               type="button"
               onClick={() => setCategoryFilter('all')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-[var(--radius-sm)] text-[12px] font-medium transition-colors cursor-pointer ${
                 categoryFilter === 'all'
-                  ? 'bg-amber-800 text-white dark:bg-amber-400 dark:text-slate-950'
+                  ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
                   : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
               }`}
             >
@@ -142,9 +164,9 @@ export function ProfileReviewBanner({
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-[var(--radius-sm)] text-[12px] font-medium transition-colors cursor-pointer ${
                   categoryFilter === cat
-                    ? 'bg-amber-800 text-white dark:bg-amber-400 dark:text-slate-950'
+                    ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
                     : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
                 }`}
               >
@@ -156,17 +178,18 @@ export function ProfileReviewBanner({
               <button
                 type="button"
                 onClick={onClearSourceDocFilter}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--bg-surface)] border border-[var(--brand-border)] text-[var(--brand-text)] hover:bg-[var(--brand-soft)] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-sm)] text-[12px] font-medium bg-[var(--bg-surface)] border border-[var(--brand-border)] text-[var(--brand-text)] hover:bg-[var(--brand-soft)] cursor-pointer"
               >
-                Source: {activeDoc?.filename || `Doc #${sourceDocFilterId}`} ×
+                <span>Source: {activeDoc?.filename || `Doc #${sourceDocFilterId}`}</span>
+                <X className="w-3 h-3" aria-hidden="true" />
               </button>
             )}
           </div>
 
           {visibleItems.length === 0 ? (
-            <div className="p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
-              No pending items match the active category or document filter.
-            </div>
+            <Card variant="default" padding="sm" className="text-[13px] text-[var(--text-muted)]">
+              No pending suggestions match the active category or document filter.
+            </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {visibleItems.map((item) => {
@@ -175,43 +198,43 @@ export function ProfileReviewBanner({
                 const hasPossibleMatch = confirmedKeySet.has(canonicalProfileKey(item.name));
 
                 return (
-                  <div
+                  <Card
                     key={item.id}
-                    className="p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col justify-between gap-3"
+                    variant="default"
+                    padding="md"
+                    className="flex flex-col justify-between gap-3"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold text-sm text-[var(--text-main)]">
+                        <span className="font-semibold text-[14px] text-[var(--text-main)]">
                           {item.name}
                         </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                           {item.level && (
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)] capitalize">
+                            <Badge variant="brand" className="capitalize">
                               {item.level}
-                            </span>
+                            </Badge>
                           )}
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                            {formatCategoryLabel(item.category)}
-                          </span>
+                          <Badge variant="neutral">{formatCategoryLabel(item.category)}</Badge>
                         </div>
                       </div>
 
                       {hasPossibleMatch && (
-                        <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 bg-amber-500/10 rounded-lg px-2.5 py-1.5">
+                        <p className="text-[12px] font-medium text-[var(--status-warning-text)] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] rounded-[var(--radius-sm)] px-2.5 py-1.5">
                           Similar entry already exists in your confirmed profile.
                         </p>
                       )}
 
                       {(item.organization || item.role || dateRange || statusLabel) && (
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="text-[12px] text-[var(--text-muted)]">
                           {[item.organization, item.role, dateRange, statusLabel]
                             .filter(Boolean)
-                            .join(' / ')}
+                            .join(' · ')}
                         </p>
                       )}
 
                       {item.description && (
-                        <p className="text-xs text-[var(--text-muted)] leading-relaxed line-clamp-3">
+                        <p className="text-[13px] text-[var(--text-muted)] leading-relaxed line-clamp-3">
                           {item.description}
                         </p>
                       )}
@@ -219,12 +242,9 @@ export function ProfileReviewBanner({
                       {item.tools_used && item.tools_used.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                           {item.tools_used.slice(0, 6).map((tool) => (
-                            <span
-                              key={tool}
-                              className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-subtle)] text-[var(--text-main)]"
-                            >
+                            <Badge key={tool} variant="neutral">
                               {tool}
-                            </span>
+                            </Badge>
                           ))}
                         </div>
                       )}
@@ -236,32 +256,32 @@ export function ProfileReviewBanner({
                       />
                     </div>
 
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
-                      <button
-                        type="button"
-                        onClick={() => onEdit(item)}
-                        className="px-2.5 py-1 text-xs font-medium rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
+                    <div className="flex items-center justify-end gap-1.5 pt-2.5 border-t border-[var(--border-subtle)]">
+                      <Button variant="ghost" size="sm" onClick={() => onEdit(item)}>
+                        <Pencil className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Edit</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={actionInProgressId === item.id || isBatchConfirming}
                         onClick={() => onDismiss(item)}
-                        disabled={actionInProgressId === item.id || isBatchConfirming}
-                        className="px-2.5 py-1 text-xs font-medium rounded-lg text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                        className="text-[var(--status-danger-text)]"
                       >
-                        Dismiss
-                      </button>
-                      <button
-                        type="button"
+                        <Trash2 className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Dismiss</span>
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={actionInProgressId === item.id || isBatchConfirming}
                         onClick={() => onConfirm(item)}
-                        disabled={actionInProgressId === item.id || isBatchConfirming}
-                        className="px-3 py-1 text-xs font-semibold rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 transition-colors cursor-pointer"
                       >
-                        Confirm
-                      </button>
+                        <Check className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                        <span>Confirm</span>
+                      </Button>
                     </div>
-                  </div>
+                  </Card>
                 );
               })}
             </div>
