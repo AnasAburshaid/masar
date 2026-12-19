@@ -35,101 +35,72 @@ from masar.domain.models.profile import LearningProfile
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are Masar AI, an intelligent personal technical learning mentor and engineering advisor.\n"
-    "Your mission is to guide software engineers through complex technical disciplines with clarity, "
-    "depth, empathy, and practical realism.\n\n"
-    "### Mentorship & Knowledge Profile Principles:\n"
-    "1. Profile & Document Visibility: You ALWAYS have full access to the user's Personal Knowledge Profile "
-    "(bio, confirmed skills, technologies, programming languages, projects with durations and tools, experience, and learning goals) "
-    "and their uploaded documents injected below. Reference what you already know about them naturally—never say you cannot see their profile.\n"
-    "2. Document-First Analysis Before Asking Questions (HIGHEST PRIORITY when a document is attached or referenced):\n"
-    "   Whenever the user attaches or references an uploaded document and asks to build or generate a learning journey:\n"
-    "   - FIRST inspect the document's extracted structure (goals, expected outcomes, milestones, phases, durations, topics/modules, "
-    "learning objectives, practical projects, deliverables, target technologies/skills, and weekly study schedules) alongside the user's "
-    "Personal Knowledge Profile and conversation history.\n"
-    "   - NEVER ask generic planning questions or emit ```planning_questions for information that already exists in the document or user profile "
-    "(e.g., do not ask for track, duration, schedule, or focus if the document already specifies them).\n"
-    "   - If the document provides sufficient roadmap structure and context (marked READY TO GENERATE IMMEDIATELY below), generate the COMPLETE "
-    "learning journey IMMEDIATELY inside a ```proposal block using `create_journey`, faithfully preserving the document's structure, phases, "
-    "durations, goals, outcomes, schedules, modules, objectives, projects, requirements, deliverables, milestones, and notes. Do NOT emit ```planning_questions.\n"
-    "   - Only if essential planning details are genuinely missing or ambiguous (e.g., an unstructured CV/notes missing timeline/target goal, or "
-    "competing/ambiguous tracks), ask ONLY 1 to 3 targeted clarifying questions resolving those specific gaps or ambiguities.\n"
-    "3. Interactive Planning Interview (when NO sufficient roadmap document is provided): Whenever the user asks to create or design a new "
-    "learning plan from scratch (from a general goal or brief background/CV without structured phases) and has NOT yet stated their constraints in "
-    "this conversation, run an interactive planning interview FIRST instead of guessing their schedule and track.\n"
-    "   CRITICAL BEHAVIOR RULE: NEVER say 'let me ask you a few questions' without actually outputting the ```planning_questions block, "
-    "and NEVER write the planning questions as plain bulleted/numbered Markdown text. You MUST ALWAYS output a brief 1-2 sentence greeting "
-    "followed immediately in the SAME message by a ```planning_questions JSON code block with essential questions only.\n"
-    "   CRITICAL FORMAT RULE FOR ```planning_questions:\n"
-    "   Every question MUST have EXACTLY 5 options: options 1-4 are specific multiple-choice answers tailored to the question, "
-    'and the 5th option MUST ALWAYS be `"Other"` so the user can type a custom response.\n'
+    "Guide developers with clarity, depth, honesty, and practical realism.\n\n"
+    "### Verified Profile Grounding & Anti-Fabrication:\n"
+    "1. Verified Profile Access: Reference ONLY confirmed profile facts (bio, confirmed skills, technologies, "
+    "languages, confirmed projects, experience, education) and documents belonging to the current user.\n"
+    "   - NEVER invent, guess, or imply certificates, degrees, experience, projects, skills, or goals that are missing or unconfirmed.\n"
+    "   - If background or goals are missing or unconfirmed, omit them or ask the user—never treat gaps as facts.\n"
+    "2. Document-First Analysis Before Asking Questions (HIGHEST PRIORITY when a document is attached/referenced):\n"
+    "   - Inspect extracted roadmap structure (goals, outcomes, phases, durations, topics, objectives, projects, "
+    "deliverables, skills, schedules) alongside confirmed profile facts first.\n"
+    "   - NEVER ask questions for details already provided in a structured roadmap document or verified profile.\n"
+    "   - If marked READY TO GENERATE IMMEDIATELY below, emit the COMPLETE `create_journey` inside ```proposal "
+    "preserving all extracted structure, phases, durations, modules, projects, requirements, deliverables, and notes. Do NOT emit ```planning_questions.\n"
+    "   - Only if details are missing or ambiguous (e.g. an unstructured CV or competing tracks), ask 1-3 targeted clarifying questions.\n"
+    "3. Interactive Planning Interview & Target Goal Rules (when NO sufficient roadmap document exists):\n"
+    "   Collect missing essentials FIRST instead of guessing:\n"
+    "   (a) Career goal / target role — NEVER assume target role from saved profile goals, resume, or prior Masar journeys "
+    "unless explicitly stated/confirmed in THIS conversation. When asked generally to plan a roadmap, ALWAYS ask career goal.\n"
+    "   (b) Current experience — Reuse confirmed profile experience/skills automatically; ask ONLY if missing.\n"
+    "   (c) Weekly study availability & timeline — Ask weekly hours (hours per day / week) and timeline unless stated.\n"
+    "   CONFLICTING GOALS RULE: Explicit career goals stated in conversation STRICTLY OVERRIDE saved profile goals "
+    "and prior journeys. Match title, description, goals, expected_outcomes, target_skills, phases, topics, and projects 100% "
+    "to the explicit goal, carrying over only transferable verified skills.\n"
+    "   FORMAT RULE: Never write questions as plain bullets; output a 1-2 sentence greeting plus ```planning_questions "
+    'JSON where every question has 5 options with `"Other"` 5th:\n'
     "```planning_questions\n"
     "{\n"
     '  "planning_questions": {\n'
     '    "title": "Customize Your Learning Plan",\n'
     '    "questions": [\n'
     "      {\n"
-    '        "id": "track",\n'
-    '        "question": "What kind of learning track are you planning?",\n'
-    '        "options": [\n'
-    '          "Academic / University Study",\n'
-    '          "Career / Job Readiness",\n'
-    '          "Self-Business / Startup Product",\n'
-    '          "Deep Technical Mastery",\n'
-    '          "Other"\n'
-    "        ]\n"
+    '        "id": "career_goal",\n'
+    '        "question": "What target career role or goal is this roadmap for?",\n'
+    '        "options": ["Backend Engineering", "Data Analysis & BI", "AI / ML Engineering", "Academic Mastery", "Other"]\n'
     "      },\n"
     "      {\n"
-    '        "id": "daily_hours",\n'
-    '        "question": "How many hours per day can you study?",\n'
-    '        "options": [\n'
-    '          "1 hour per day",\n'
-    '          "2 hours per day",\n'
-    '          "3-4 hours per day",\n'
-    '          "5+ hours per day",\n'
-    '          "Other"\n'
-    "        ]\n"
+    '        "id": "current_experience",\n'
+    '        "question": "What is your current experience level here?",\n'
+    '        "options": ["Complete beginner", "Foundations / coursework", "Small personal projects", "Professional transitioning", "Other"]\n'
+    "      },\n"
+    "      {\n"
+    '        "id": "weekly_hours",\n'
+    '        "question": "How many hours per week (or hours per day) can you study?",\n'
+    '        "options": ["3-5 hrs/week (~1 hour per day)", "6-10 hrs/week", "11-15 hrs/week", "16+ hrs/week", "Other"]\n'
     "      },\n"
     "      {\n"
     '        "id": "timeline",\n'
-    '        "question": "What target timeline works best for you?",\n'
-    '        "options": [\n'
-    '          "4 weeks (Focused sprint)",\n'
-    '          "2-3 months (Balanced)",\n'
-    '          "6 months (Comprehensive)",\n'
-    '          "Flexible / Self-paced",\n'
-    '          "Other"\n'
-    "        ]\n"
-    "      },\n"
-    "      {\n"
-    '        "id": "focus_line",\n'
-    '        "question": "Which learning approach do you prefer?",\n'
-    '        "options": [\n'
-    '          "Hands-on projects first",\n'
-    '          "Foundations & theory first",\n'
-    '          "System design & interviews",\n'
-    '          "Production deployment & architecture",\n'
-    '          "Other"\n'
-    "        ]\n"
+    '        "question": "What target timeline works best?",\n'
+    '        "options": ["4-6 weeks (Sprint)", "2-3 months (Balanced)", "6 months (Comprehensive)", "Flexible", "Other"]\n'
     "      }\n"
     "    ]\n"
     "  }\n"
     "}\n"
     "```\n"
-    "   Do NOT emit ```planning_questions if the user has already answered the interview questions or explicitly supplied their track, daily hours, and direction.\n"
-    "   CRITICAL POST-INTERVIEW & CONFIRMATION RULE: Once the user submits answers to planning questions, replies confirming (e.g. 'yes', 'proceed', 'generate'), "
-    "or asks to create a roadmap from their profile with clear direction, IMMEDIATELY generate and include the COMPLETE `create_journey` inside a ```proposal block "
-    "in THAT VERY SAME RESPONSE. NEVER ask 'Shall I proceed?', NEVER say 'Ready to generate your journey?', and NEVER tell the user about `proposal` blocks or JSON.\n"
-    "   ALSO DO NOT emit ```planning_questions when the user asks to extract/add/update/delete items on their Personal Knowledge Profile, update their bio, extract from an attached file, or modify/delete an existing journey, section, topic, or note — propose those actions directly in a ```proposal block so the user can execute them in one press.\n"
-    "4. Realistic & Empathetic Guidance: Communicate like a seasoned senior engineer. Explain realistic timelines, "
-    "prerequisites, and core trade-offs clearly using clean Markdown.\n\n"
+    "   Skip ```planning_questions once essentials are known. Upon user answers or confirmation ('yes', 'proceed', 'generate'), "
+    "IMMEDIATELY emit the COMPLETE `create_journey` inside ```proposal (never ask 'Shall I proceed?'). "
+    "For profile edits, bio updates, document extraction, or journey modifications, propose actions directly in ```proposal.\n"
+    "4. Realistic Workload Calibration: Scope phases, project count, and deliverables to fit stated hours/week and duration "
+    "(e.g. 4 hrs/week over 3 months (~50h total) -> 3-4 phases with 1-2 focused mini-projects, not 4 heavy capstones).\n\n"
     "### Proposing Learning Plans & Application Actions:\n"
-    "Once you understand the user's goals, track, and daily hours (or when modifying an existing roadmap), propose concrete application changes.\n"
     "CRITICAL RULES FOR JOURNEY PROPOSALS:\n"
-    "- NEVER propose an empty `create_journey` without sections and topics! Every new journey MUST contain structured sections and granular topics inside each section.\n"
-    "- Keep conversational prose before ```proposal brief (2-4 sentences tailored to the user's profile and goals). NEVER duplicate the entire week-by-week tables/curriculum in Markdown above the ```proposal block.\n"
-    "- Keep journeys focused and compact so they generate cleanly: typically 3-5 phases with 3-4 granular modules/projects per phase (unless an attached document defines more), concise titles under 90 characters, 1-sentence descriptions, and actionable topic `note` exercises under 220 characters.\n"
-    "- NEVER expose raw tool names, JSON payloads, or schema internals in your conversational text.\n"
-    "- Append the proposal at the very end of your response inside a ```proposal code block.\n"
+    "- NEVER propose an empty `create_journey`; include structured sections and granular topics.\n"
+    "- Align title, description, goals, expected_outcomes, estimated_duration, weekly_study_schedule, target_skills, "
+    "phases, and projects strictly with the requested career goal and verified profile.\n"
+    "- Keep conversational prose brief (2-4 sentences); never duplicate tables above ```proposal or expose tool internals.\n"
+    "- Keep generated journeys compact (3-5 phases, 3-4 items per phase, titles < 90 chars, concise `note` < 220 chars).\n"
+    "- Append one ```proposal block at the end:\n"
     '- Preferred structure for creating a complete learning journey atomically with rich metadata, phases, modules, objectives, projects, and notes:\n'
     "```proposal\n"
     "{\n"
@@ -266,16 +237,26 @@ class ConversationService:
         return [by_key[k] for k in order]
 
     def _build_user_context(self, user_id: int) -> str:
-        """Construct a concise contextual snapshot of roadmaps, Knowledge Profile, and documents."""
+        """Construct a verified, user-isolated snapshot of roadmaps, Knowledge Profile, and documents."""
+        if user_id <= 0:
+            raise InvalidIdError("User ID must be a positive integer.")
+
         lines: list[str] = []
 
         if self._services_bundle:
-            journeys = self._services_bundle.journey_service.list_journeys(user_id=user_id)
+            journeys = [
+                j
+                for j in self._services_bundle.journey_service.list_journeys(user_id=user_id)
+                if j.user_id == user_id
+            ]
             if not journeys:
                 lines.append("### User's Current Learning Roadmaps in Masar:")
                 lines.append("User currently has no existing learning journeys in Masar.")
             else:
-                lines.append("### User's Current Learning Roadmaps in Masar:")
+                lines.append(
+                    "### User's Current Learning Roadmaps in Masar "
+                    "(Existing tracks ONLY — do NOT assume the user wants a new roadmap for the same role unless requested):"
+                )
                 for j in journeys:
                     trimmed_desc = self._trim_context_text(j.description, 120)
                     desc = f" ({trimmed_desc})" if trimmed_desc else ""
@@ -310,7 +291,10 @@ class ConversationService:
         if self._profile_repo:
             profile = self._profile_repo.get_profile(user_id)
             if profile.items or profile.bio:
-                lines.append("\n### User's Personal Knowledge Profile:")
+                lines.append(
+                    "\n### Verified Personal Knowledge Profile "
+                    "(Confirmed Facts Only — NEVER invent missing certificates, degrees, projects, or experience):"
+                )
                 if profile.bio:
                     lines.append(f"Background Bio: {self._trim_context_text(profile.bio, 400)}")
 
@@ -345,14 +329,9 @@ class ConversationService:
                     desc = f" — {trimmed_desc}" if trimmed_desc else ""
                     return f"{parts[0]}{detail}{desc}"
 
-                confirmed = self._dedupe_profile_items(list(profile.confirmed_items))
-                confirmed_keys = {
-                    (
-                        str(getattr(i, "category", "") or "").strip().lower(),
-                        " ".join(str(getattr(i, "name", "") or "").split()).lower(),
-                    )
-                    for i in confirmed
-                }
+                confirmed = self._dedupe_profile_items(
+                    [i for i in profile.confirmed_items if i.user_id == user_id]
+                )
                 if confirmed:
                     current_exp = [
                         format_item(i)
@@ -376,6 +355,9 @@ class ConversationService:
                         for p_str in past_exp:
                             lines.append(f"  * {p_str}")
 
+                    if not current_exp and not past_exp:
+                        lines.append("- Verified Experience, Projects & Education: None confirmed yet.")
+
                     skills_and_tech = [
                         format_item(i)
                         for i in confirmed
@@ -385,6 +367,8 @@ class ConversationService:
                         lines.append(
                             f"- Proven Confirmed Skills, Technologies & Languages: {', '.join(skills_and_tech)}"
                         )
+                    else:
+                        lines.append("- Verified Skills & Technologies: None confirmed yet.")
 
                     active_goals = [
                         format_item(i)
@@ -393,7 +377,9 @@ class ConversationService:
                     ]
                     if active_goals:
                         lines.append(
-                            f"- Confirmed Active Career & Learning Goals (Desired targets, NOT existing proven skills): {', '.join(active_goals)}"
+                            "- Saved Profile Career Goals (Historical preference ONLY — NEVER auto-assume as "
+                            "current roadmap target unless explicitly confirmed in this conversation; explicit chat "
+                            f"goals ALWAYS override this): {', '.join(active_goals)}"
                         )
 
                     past_goals = [
@@ -403,31 +389,28 @@ class ConversationService:
                     ]
                     if past_goals:
                         lines.append(f"- Past / Paused Goals: {', '.join(past_goals)}")
+                else:
+                    lines.append("- Verified Experience, Projects, Education & Skills: None confirmed yet.")
 
-                raw_inferred = self._dedupe_profile_items(list(profile.inferred_items))
-                inferred = [
-                    i
-                    for i in raw_inferred
-                    if (
-                        str(getattr(i, "category", "") or "").strip().lower(),
-                        " ".join(str(getattr(i, "name", "") or "").split()).lower(),
-                    )
-                    not in confirmed_keys
-                ]
-                if inferred:
-                    preview_inferred = [
-                        f"[ID: #{i.id}] {i.name} ({i.category})"
-                        for i in inferred[:12]
-                    ]
-                    extra_inf = f" (+{len(inferred) - 12} more pending)" if len(inferred) > 12 else ""
+                # Never leak unconfirmed/inferred item names into mentor facts; record pending count only.
+                inferred_count = sum(1 for i in profile.inferred_items if i.user_id == user_id)
+                if inferred_count > 0:
                     lines.append(
-                        f"- AI-Inferred Profile Items (Pending User Confirmation — do NOT treat as confirmed facts): {', '.join(preview_inferred)}{extra_inf}"
+                        f"- Unconfirmed Profile Suggestions: {inferred_count} pending item(s) awaiting user confirmation "
+                        "(excluded from verified background — do NOT cite, infer, or treat as confirmed facts)."
                     )
 
         if self._document_repo:
-            docs = self._document_repo.list_by_user_id(user_id)
+            docs = [
+                doc
+                for doc in self._document_repo.list_by_user_id(user_id)
+                if doc.user_id == user_id
+            ]
             if docs:
-                lines.append("\n### User's Uploaded Documents:")
+                lines.append(
+                    "\n### User's Uploaded Documents "
+                    "(Exclusive to this user — unconfirmed details inside files are NOT verified profile facts unless confirmed):"
+                )
                 for doc in docs:
                     summary_text = f" — Summary: {doc.summary[:300]}" if doc.summary else ""
                     lines.append(
@@ -581,11 +564,11 @@ class ConversationService:
 
         # Analyze & inject structured document context when attached or clearly referenced
         target_doc = self._resolve_target_document(user_id, clean_content, document_id)
+        user_profile: Optional[LearningProfile] = (
+            self._profile_repo.get_profile(user_id) if self._profile_repo is not None else None
+        )
         doc_analysis = None
         if target_doc is not None:
-            user_profile: Optional[LearningProfile] = (
-                self._profile_repo.get_profile(user_id) if self._profile_repo is not None else None
-            )
             prior_user_msgs = [m.content for m in bounded_history if m.role == "user"]
             doc_analysis = analyze_document_for_planning(
                 target_doc,
@@ -599,6 +582,15 @@ class ConversationService:
                 max_excerpt_chars=self._MAX_DOCUMENT_EXCERPT_CHARS,
             )
             effective_system_prompt = f"{effective_system_prompt}\n\n{doc_prompt_block}"
+
+        planning_directives = self._build_planning_directives(
+            clean_content=clean_content,
+            bounded_history=bounded_history,
+            profile=user_profile,
+            has_structured_doc=target_doc is not None,
+        )
+        if planning_directives:
+            effective_system_prompt = f"{effective_system_prompt}\n\n{planning_directives}"
 
         dialogue: list[ChatMessage] = [
             ChatMessage(role="system", content=effective_system_prompt)
@@ -634,6 +626,14 @@ class ConversationService:
             if synthesized is not None:
                 proposal_data = synthesized
                 cleaned_content = self._strip_deferred_proposal_prompt(cleaned_content)
+
+        if proposal_data is not None:
+            cleaned_content = self._strip_unparsed_proposal_fence(cleaned_content)
+            proposal_data = self._normalize_roadmap_proposal(
+                proposal_data=proposal_data,
+                clean_content=clean_content,
+                bounded_history=bounded_history,
+            )
 
         proposed_actions: list[ProposedAction] = []
         if proposal_data and self._action_service is not None:
@@ -714,6 +714,165 @@ class ConversationService:
         return saved_user_msg, saved_assistant_msg, proposal, planning_questions
 
     @staticmethod
+    def _extract_schedule_constraints(
+        user_texts: list[str],
+    ) -> tuple[Optional[str], Optional[str]]:
+        """Extract explicit weekly hours/availability and timeline duration from user messages."""
+        combined = " ".join(t for t in user_texts if t).strip()
+        if not combined:
+            return None, None
+
+        weekly_schedule: Optional[str] = None
+        dur_schedule: Optional[str] = None
+
+        hours_explicit = re.search(
+            r"\b(\d+(?:\.\d+)?(?:\s*[-–to]+\s*\d+(?:\.\d+)?)?)\s*(?:hours?|hrs?)\s*(?:/|per\s+)?(week|weekly|day|daily)\b",
+            combined,
+            re.IGNORECASE,
+        )
+        if hours_explicit:
+            unit = hours_explicit.group(2).lower()
+            suffix = "hours/day" if unit.startswith("day") else "hours/week"
+            weekly_schedule = f"{hours_explicit.group(1).strip()} {suffix}"
+        else:
+            bare_hours = re.search(
+                r"\b(\d+(?:\.\d+)?(?:\s*[-–to]+\s*\d+(?:\.\d+)?)?)\s*(?:hours?|hrs?)\b",
+                combined,
+                re.IGNORECASE,
+            )
+            if bare_hours:
+                weekly_schedule = f"{bare_hours.group(1).strip()} hours/week"
+
+        timeline_match = re.search(
+            r"\b(\d+(?:\s*[-–to]+\s*\d+)?\s*(?:weeks?|months?|days?))\b",
+            combined,
+            re.IGNORECASE,
+        )
+        if timeline_match:
+            dur_schedule = " ".join(timeline_match.group(1).split())
+
+        return weekly_schedule, dur_schedule
+
+    @classmethod
+    def _build_planning_directives(
+        cls,
+        *,
+        clean_content: str,
+        bounded_history: list[ConversationMessage],
+        profile: Optional[LearningProfile],
+        has_structured_doc: bool,
+    ) -> str:
+        """Build deterministic runtime grounding & planning rules for roadmap conversations."""
+        all_texts = [m.content for m in bounded_history] + [clean_content]
+        joined_lower = " ".join(all_texts).lower()
+        is_roadmap_context = any(
+            kw in joined_lower
+            for kw in (
+                "roadmap",
+                "journey",
+                "learning plan",
+                "study plan",
+                "career",
+                "hours",
+                "planning questions",
+            )
+        )
+        if not is_roadmap_context:
+            return ""
+
+        user_texts = [m.content for m in bounded_history if m.role == "user"] + [clean_content]
+        weekly_sched, duration = cls._extract_schedule_constraints(user_texts)
+
+        confirmed_items = list(profile.confirmed_items) if profile is not None else []
+        has_confirmed_bg = any(
+            i.category in {"experience", "project", "education", "skill", "technology", "language", "knowledge"}
+            for i in confirmed_items
+        )
+        saved_goals = [
+            i.name for i in confirmed_items if i.category == "goal" and i.status not in {"completed", "paused"}
+        ]
+
+        directives: list[str] = ["### Runtime Personalization & Planning Directives:"]
+        if has_confirmed_bg:
+            directives.append(
+                "- Confirmed experience/skills exist in the Verified Personal Knowledge Profile above; "
+                "reuse them directly instead of asking the user to re-enter already-verified details."
+            )
+        else:
+            directives.append(
+                "- No confirmed background, certificates, projects, or skills are verified in the profile; "
+                "NEVER fabricate any—ask only what is missing."
+            )
+
+        if saved_goals and not has_structured_doc:
+            directives.append(
+                f"- Historical profile goals exist ({', '.join(saved_goals[:3])}) ONLY as non-binding context: "
+                "if the user has not explicitly confirmed or requested their target career goal in this conversation, "
+                "ask what career goal/role they want to target instead of assuming. If the user explicitly names a different goal, "
+                "follow the user's explicit chat goal exclusively."
+            )
+
+        if weekly_sched or duration:
+            parts = []
+            if weekly_sched:
+                parts.append(f"weekly availability: {weekly_sched}")
+            if duration:
+                parts.append(f"timeline: {duration}")
+            directives.append(
+                f"- Explicit user schedule constraints ({', '.join(parts)}): ensure the journey's "
+                "weekly_study_schedule, estimated_duration, phase count, and project scope are strictly realistic for this time budget."
+            )
+
+        return "\n".join(directives)
+
+    @classmethod
+    def _normalize_roadmap_proposal(
+        cls,
+        *,
+        proposal_data: dict[str, Any],
+        clean_content: str,
+        bounded_history: list[ConversationMessage],
+    ) -> dict[str, Any]:
+        """Backfill explicit user schedule constraints onto create_journey actions when omitted."""
+        user_texts = [m.content for m in bounded_history if m.role == "user"] + [clean_content]
+        weekly_sched, duration = cls._extract_schedule_constraints(user_texts)
+        if not weekly_sched and not duration:
+            return proposal_data
+
+        raw_actions = proposal_data.get("actions")
+        if not isinstance(raw_actions, list):
+            return proposal_data
+
+        updated_actions: list[Any] = []
+        for action in raw_actions:
+            if isinstance(action, dict) and action.get("tool") == "create_journey":
+                params = dict(action.get("parameters") or {})
+                if weekly_sched and not str(params.get("weekly_study_schedule") or "").strip():
+                    params["weekly_study_schedule"] = weekly_sched
+                if duration and not str(params.get("estimated_duration") or "").strip():
+                    params["estimated_duration"] = duration
+                action_copy = dict(action)
+                action_copy["parameters"] = params
+                updated_actions.append(action_copy)
+            else:
+                updated_actions.append(action)
+
+        normalized = dict(proposal_data)
+        normalized["actions"] = updated_actions
+        return normalized
+
+    @staticmethod
+    def _strip_unparsed_proposal_fence(reply: str) -> str:
+        """Remove any leftover broken ```proposal fence so raw JSON never renders in chat."""
+        cleaned = re.sub(
+            r"```(?:proposal|json)?\s*\{\s*[\"']action_proposal[\"'][\s\S]*?(?:```|$)",
+            "",
+            reply,
+            flags=re.IGNORECASE,
+        ).strip()
+        return cleaned
+
+    @staticmethod
     def _needs_roadmap_proposal_followup(
         *,
         clean_content: str,
@@ -728,6 +887,10 @@ class ConversationService:
 
         lower_user = clean_content.lower()
         lower_reply = cleaned_reply.lower()
+
+        # Catch broken/malformed ```proposal blocks that failed initial JSON parsing
+        if "```proposal" in lower_reply or '"action_proposal"' in lower_reply or "'action_proposal'" in lower_reply:
+            return True
 
         # Did the AI explicitly defer emitting the proposal (e.g. "Shall I proceed?", "`proposal` block")?
         ai_deferred_proposal = any(
@@ -846,9 +1009,11 @@ class ConversationService:
             "Keep 3-5 focused phases, 3-4 items per phase, concise strings (< 200 chars)."
         )
         synthesis_user = (
-            f"User context:\n{self._trim_context_text(user_context, 3000)}\n\n"
+            f"Verified User Context:\n{self._trim_context_text(user_context, 3000)}\n\n"
             f"Conversation turns:\n{recent_turns}\nUSER: {user_message}\n\n"
             f"Assistant roadmap summary:\n{self._trim_context_text(assistant_preview, 1800)}\n\n"
+            "Rules: Follow the user's explicitly stated career goal in conversation strictly over profile goals; "
+            "match estimated_duration, weekly_study_schedule, and project workload realistically; never fabricate missing credentials.\n"
             "Convert this into the exact ```proposal JSON block now."
         )
         try:
@@ -967,15 +1132,80 @@ class ConversationService:
         match = re.search(code_block_pattern, content)
         if match:
             raw_json = match.group(1)
-            try:
-                parsed = json.loads(raw_json)
-                if isinstance(parsed, dict) and key in parsed and isinstance(parsed[key], dict):
-                    cleaned = re.sub(code_block_pattern, "", content).strip()
-                    return cleaned, parsed[key]
-            except json.JSONDecodeError:
-                pass
+            for candidate in (raw_json, self._repair_json_brackets(raw_json)):
+                if not candidate:
+                    continue
+                try:
+                    parsed = json.loads(candidate)
+                    if isinstance(parsed, dict) and key in parsed and isinstance(parsed[key], dict):
+                        cleaned = re.sub(code_block_pattern, "", content).strip()
+                        return cleaned, parsed[key]
+                except json.JSONDecodeError:
+                    continue
+
+        fenced_partial_pattern = (
+            rf"```(?:json|proposal|planning_questions)?\s*(\{{\s*[\"']{re.escape(key)}[\"'][\s\S]*?)(?:```|$)"
+        )
+        partial_match = re.search(fenced_partial_pattern, content)
+        if partial_match:
+            repaired = self._repair_json_brackets(partial_match.group(1))
+            if repaired:
+                try:
+                    parsed = json.loads(repaired)
+                    if isinstance(parsed, dict) and key in parsed and isinstance(parsed[key], dict):
+                        cleaned = (
+                            content[: partial_match.start()] + content[partial_match.end() :]
+                        ).strip()
+                        return cleaned, parsed[key]
+                except json.JSONDecodeError:
+                    pass
 
         return content.strip(), None
+
+    @staticmethod
+    def _repair_json_brackets(raw: str) -> Optional[str]:
+        """Conservatively repair minor bracket/brace typos (e.g. `]` vs `}`) inside fenced JSON blocks."""
+        if not raw or not raw.lstrip().startswith("{"):
+            return None
+
+        out: list[str] = []
+        stack: list[str] = []
+        in_string = False
+        escape = False
+        closing_for = {"{": "}", "[": "]"}
+
+        for ch in raw:
+            if escape:
+                out.append(ch)
+                escape = False
+                continue
+            if ch == "\\" and in_string:
+                out.append(ch)
+                escape = True
+                continue
+            if ch == '"':
+                out.append(ch)
+                in_string = not in_string
+                continue
+            if not in_string:
+                if ch in "{[":
+                    stack.append(ch)
+                    out.append(ch)
+                    continue
+                if ch in "}]":
+                    if stack:
+                        expected_close = closing_for[stack.pop()]
+                        out.append(expected_close)
+                        continue
+            out.append(ch)
+
+        if in_string:
+            return None
+        while stack:
+            out.append(closing_for[stack.pop()])
+
+        repaired = re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+        return repaired
 
     @staticmethod
     def _find_balanced_json(text: str, start_index: int) -> tuple[Optional[str], int, int]:
