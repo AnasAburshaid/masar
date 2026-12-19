@@ -211,16 +211,16 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
                   href={item.href}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => setIsMobileSidebarOpen(false)}
-                  className={`min-h-[44px] sm:min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-[13px] transition-colors ${
+                  className={`min-h-[44px] sm:min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-[13px] border transition-colors ${
                     isActive
-                      ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] font-semibold'
-                      : 'font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[var(--brand-border)] font-semibold'
+                      : 'border-transparent font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
                     <span
                       className={
-                        isActive ? 'text-[var(--brand-accent)]' : 'text-[var(--text-muted)]'
+                        isActive ? 'text-[var(--brand-highlight)]' : 'text-[var(--text-muted)]'
                       }
                     >
                       {item.icon}

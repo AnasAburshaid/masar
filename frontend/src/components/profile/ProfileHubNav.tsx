@@ -152,10 +152,10 @@ export function ProfileHubNav({
         key={section.id}
         type="button"
         onClick={() => onSelectSection(section.id)}
-        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs border transition-colors cursor-pointer ${
           isActive
-            ? 'bg-teal-600/12 text-teal-800 dark:bg-teal-500/18 dark:text-teal-200 font-semibold'
-            : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]'
+            ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[var(--brand-border)] font-semibold'
+            : 'border-transparent font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]'
         }`}
       >
         <span className="flex items-center gap-2.5 min-w-0">
@@ -166,8 +166,8 @@ export function ProfileHubNav({
           <span
             className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
               isActive
-                ? 'bg-teal-600/15 text-teal-800 dark:bg-teal-400/20 dark:text-teal-100'
-                : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                ? 'bg-[var(--bg-surface)] text-[var(--brand-text)]'
+                : 'bg-[var(--bg-subtle)] text-[var(--text-on-subtle)]'
             }`}
           >
             {section.count}
@@ -188,10 +188,10 @@ export function ProfileHubNav({
               key={section.id}
               type="button"
               onClick={() => onSelectSection(section.id)}
-              className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs border transition-colors cursor-pointer ${
                 isActive
-                  ? 'bg-teal-600 text-white border-teal-600 dark:bg-teal-500 dark:border-teal-500 dark:text-slate-950'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                  ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[var(--brand-border)] font-semibold'
+                  : 'font-medium bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
               }`}
             >
               <SectionIcon id={section.id} />
@@ -200,8 +200,8 @@ export function ProfileHubNav({
                 <span
                   className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded-md ${
                     isActive
-                      ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950'
-                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                      ? 'bg-[var(--bg-surface)] text-[var(--brand-text)]'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-on-subtle)]'
                   }`}
                 >
                   {section.count}
@@ -232,13 +232,13 @@ export function ProfileHubNav({
         <div className="pt-3 border-t border-[var(--border-subtle)] px-2 space-y-2.5">
           <div className="flex items-center justify-between text-xs">
             <span className="text-[var(--text-muted)] font-medium">Readiness</span>
-            <span className="font-semibold tabular-nums text-teal-700 dark:text-teal-300">
+            <span className="font-semibold tabular-nums text-blue-700 dark:text-blue-400">
               {completenessScore}%
             </span>
           </div>
           <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300"
+              className="h-full rounded-full bg-[var(--brand-accent)] transition-all duration-300"
               style={{ width: `${completenessScore}%` }}
             />
           </div>

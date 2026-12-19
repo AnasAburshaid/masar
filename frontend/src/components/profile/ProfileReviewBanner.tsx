@@ -104,7 +104,7 @@ export function ProfileReviewBanner({
               type="button"
               onClick={() => onConfirmAllVisible(visibleItems)}
               disabled={isBatchConfirming}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 transition-colors cursor-pointer"
             >
               {isBatchConfirming
                 ? 'Confirming...'
@@ -156,7 +156,7 @@ export function ProfileReviewBanner({
               <button
                 type="button"
                 onClick={onClearSourceDocFilter}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--bg-surface)] border border-teal-500/40 text-teal-700 dark:text-teal-300 hover:bg-teal-500/10 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--bg-surface)] border border-blue-500/40 text-blue-700 dark:text-blue-400 hover:bg-blue-500/10 cursor-pointer"
               >
                 Source: {activeDoc?.filename || `Doc #${sourceDocFilterId}`} ×
               </button>
@@ -186,7 +186,7 @@ export function ProfileReviewBanner({
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {item.level && (
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 capitalize">
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400 capitalize">
                               {item.level}
                             </span>
                           )}
@@ -256,7 +256,7 @@ export function ProfileReviewBanner({
                         type="button"
                         onClick={() => onConfirm(item)}
                         disabled={actionInProgressId === item.id || isBatchConfirming}
-                        className="px-3 py-1 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 transition-colors cursor-pointer"
+                        className="px-3 py-1 text-xs font-semibold rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 transition-colors cursor-pointer"
                       >
                         Confirm
                       </button>

@@ -89,7 +89,7 @@ export function QuickAiWidget() {
           {/* Header */}
           <div className="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[var(--brand-accent)]" aria-hidden="true" />
+              <span className="w-2 h-2 rounded-full bg-[var(--brand-highlight)]" aria-hidden="true" />
               <span className="text-xs font-semibold text-[var(--text-main)]">
                 Quick Ask
               </span>
@@ -195,7 +195,7 @@ export function QuickAiWidget() {
           </svg>
         ) : (
           <>
-            <svg className="w-4 h-4 text-[var(--brand-accent)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <svg className="w-4 h-4 text-[var(--brand-highlight)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"

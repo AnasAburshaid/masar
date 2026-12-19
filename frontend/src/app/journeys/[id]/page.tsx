@@ -357,7 +357,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
         </p>
         <Link
           href="/journeys"
-          className="inline-flex items-center px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold"
+          className="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold"
         >
           Back to Journeys
         </Link>
@@ -407,7 +407,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
               setEditingPhase(null);
               setIsPhaseModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M12 4v16m8-8H4" />
@@ -472,7 +472,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
                   onClick={() => setTopicFilter(tab.value)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     topicFilter === tab.value
-                      ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
+                      ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
                       : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
@@ -515,7 +515,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
               setEditingPhase(null);
               setIsPhaseModalOpen(true);
             }}
-            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
           >
             Create First Phase
           </button>
@@ -655,7 +655,7 @@ export default function JourneyDetailPage({ params }: JourneyDetailPageProps) {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+          <div className="w-8 h-8 rounded-full border-2 border-[var(--brand-highlight)] border-t-transparent animate-spin" />
         </div>
       }
     >

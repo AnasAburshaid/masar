@@ -204,7 +204,7 @@ export function ProfileItemModal({
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as ProfileCategory)}
-                  className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                 >
                   {CATEGORIES.map((cat) => (
                     <option key={cat.value} value={cat.value}>
@@ -222,7 +222,7 @@ export function ProfileItemModal({
                   <select
                     value={level}
                     onChange={(e) => setLevel(e.target.value as SkillLevel | '')}
-                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                   >
                     <option value="">Not specified</option>
                     {SKILL_LEVELS.map((lvl) => (
@@ -240,7 +240,7 @@ export function ProfileItemModal({
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as ProfileItemStatus | '')}
-                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                   >
                     <option value="">Not specified</option>
                     {STATUS_OPTIONS.map((st) => (
@@ -260,7 +260,7 @@ export function ProfileItemModal({
                     value={organization}
                     onChange={(e) => setOrganization(e.target.value)}
                     placeholder={category === 'experience' ? 'e.g. Acme Cloud' : 'e.g. Personal / Team'}
-                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                   />
                 </div>
               )}
@@ -276,7 +276,7 @@ export function ProfileItemModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={namePlaceholder}
-                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
               />
             </div>
 
@@ -292,7 +292,7 @@ export function ProfileItemModal({
                     value={organization}
                     onChange={(e) => setOrganization(e.target.value)}
                     placeholder="e.g. University of Jordan, AWS"
-                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                   />
                 </div>
                 <div>
@@ -304,7 +304,7 @@ export function ProfileItemModal({
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
                     placeholder="e.g. Bachelor Degree / Associate"
-                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                   />
                 </div>
               </div>
@@ -331,7 +331,7 @@ export function ProfileItemModal({
                           ? 'e.g. Platform Team'
                           : 'e.g. Backend APIs, Database Tuning'
                     }
-                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                   />
                 </div>
 
@@ -347,7 +347,7 @@ export function ProfileItemModal({
                         setStatus(nextVal);
                         setIsCurrent(nextVal === 'active' || nextVal === 'in_progress');
                       }}
-                      className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                      className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                     >
                       <option value="">Default (Ongoing)</option>
                       <option value="active">Active / Primary focus</option>
@@ -372,7 +372,7 @@ export function ProfileItemModal({
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
                       placeholder="e.g. Mar 2026"
-                      className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
+                      className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-blue-600"
                     />
                   </div>
                   <div>
@@ -385,7 +385,7 @@ export function ProfileItemModal({
                       disabled={isCurrent}
                       onChange={(e) => setEndDate(e.target.value)}
                       placeholder="e.g. Jun 2026"
-                      className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:border-teal-600"
+                      className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:border-blue-600"
                     />
                   </div>
                   <div>
@@ -397,7 +397,7 @@ export function ProfileItemModal({
                       value={duration}
                       onChange={(e) => setDuration(e.target.value)}
                       placeholder="e.g. 3 months"
-                      className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
+                      className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-blue-600"
                     />
                   </div>
                 </div>
@@ -407,7 +407,7 @@ export function ProfileItemModal({
                     type="checkbox"
                     checked={isCurrent}
                     onChange={(e) => setIsCurrent(e.target.checked)}
-                    className="rounded border-[var(--border-strong)] text-teal-600 focus:ring-teal-500"
+                    className="rounded border-[var(--border-strong)] text-blue-700 focus:ring-blue-500"
                   />
                   <span>
                     {category === 'experience'
@@ -431,7 +431,7 @@ export function ProfileItemModal({
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     placeholder="e.g. Q3 2026, Next 8 weeks"
-                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                    className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                   />
                 </div>
                 <div className="flex items-end pb-2">
@@ -440,7 +440,7 @@ export function ProfileItemModal({
                       type="checkbox"
                       checked={isCurrent}
                       onChange={(e) => setIsCurrent(e.target.checked)}
-                      className="rounded border-[var(--border-strong)] text-teal-600 focus:ring-teal-500"
+                      className="rounded border-[var(--border-strong)] text-blue-700 focus:ring-blue-500"
                     />
                     <span>Primary active focus</span>
                   </label>
@@ -470,7 +470,7 @@ export function ProfileItemModal({
                         ? 'Why this matters for your career roadmap...'
                         : 'How or where you apply this skill...'
                 }
-                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
               />
             </div>
 
@@ -490,7 +490,7 @@ export function ProfileItemModal({
                   value={highlightsText}
                   onChange={(e) => setHighlightsText(e.target.value)}
                   placeholder="Enter one bullet point per line..."
-                  className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                  className="w-full text-xs p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
                 />
               </div>
             )}
@@ -518,7 +518,7 @@ export function ProfileItemModal({
                             onClick={() => toggleToolSelection(skillName)}
                             className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                               selected
-                                ? 'bg-teal-600 border-teal-600 text-white dark:bg-teal-500 dark:border-teal-500 dark:text-slate-950'
+                                ? 'bg-blue-600 border-blue-600 text-white dark:bg-blue-600 dark:border-blue-500 dark:text-white'
                                 : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                             }`}
                           >
@@ -542,7 +542,7 @@ export function ProfileItemModal({
                       }
                     }}
                     placeholder="Add tool (e.g. Redis, Docker)"
-                    className="flex-1 text-xs p-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-teal-600"
+                    className="flex-1 text-xs p-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-blue-600"
                   />
                   <button
                     type="button"
@@ -588,7 +588,7 @@ export function ProfileItemModal({
             <button
               type="submit"
               disabled={isSaving || !name.trim()}
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 cursor-pointer"
             >
               {isSaving
                 ? 'Saving...'

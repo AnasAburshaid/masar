@@ -376,7 +376,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
       {/* Header Bar */}
       <div className="px-5 py-4 bg-gradient-to-r from-slate-50 to-slate-100/60 dark:from-slate-900/90 dark:to-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 truncate">
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs">
+          <div className="w-8 h-8 rounded-xl bg-[var(--brand-soft)] text-[var(--brand-text)] border border-[var(--brand-border)] flex items-center justify-center">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
             </svg>
@@ -411,17 +411,17 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
           /* Structured Learning Roadmap Tree View */
           <div className="space-y-4">
             {/* Journey Meta Card */}
-            <div className="p-4 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40">
+            <div className="p-4 rounded-xl bg-[var(--brand-soft)] border border-[var(--brand-border)]">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-text)]">
                     Proposed Learning Journey
                   </div>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+                  <h3 className="text-base font-semibold text-[var(--text-main)] mt-0.5">
                     {journeyPlan.journeyTitle}
                   </h3>
                   {journeyPlan.journeyDescription && (
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                    <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
                       {journeyPlan.journeyDescription}
                     </p>
                   )}
@@ -429,27 +429,27 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
               </div>
 
               {/* Metrics Pill Bar */}
-              <div className="flex flex-wrap items-center gap-3 mt-3 pt-3 border-t border-emerald-200/40 dark:border-emerald-800/40 text-[11px] text-slate-600 dark:text-slate-300">
+              <div className="flex flex-wrap items-center gap-3 mt-3 pt-3 border-t border-[var(--brand-border)] text-[11px] text-[var(--text-muted)]">
                 {journeyPlan.sections.length > 0 ? (
                   <>
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span className="font-semibold text-[var(--brand-text)]">
                       {journeyPlan.sections.length} Section{journeyPlan.sections.length !== 1 ? 's' : ''}
                     </span>
                     <span>•</span>
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span className="font-semibold text-[var(--brand-text)]">
                       {journeyPlan.totalTopics} Topic{journeyPlan.totalTopics !== 1 ? 's' : ''}
                     </span>
                     {journeyPlan.totalNotes > 0 && (
                       <>
                         <span>•</span>
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                        <span className="font-semibold text-[var(--brand-text)]">
                           {journeyPlan.totalNotes} Exercise/Note{journeyPlan.totalNotes !== 1 ? 's' : ''}
                         </span>
                       </>
                     )}
                   </>
                 ) : (
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="font-semibold text-[var(--brand-text)]">
                     Full structured roadmap will be generated upon approval
                   </span>
                 )}
@@ -475,7 +475,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                       className="w-full px-4 py-3 text-left flex items-center justify-between hover:bg-slate-100/60 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="w-5 h-5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center justify-center">
+                        <span className="w-5 h-5 rounded-lg bg-[var(--brand-soft)] text-[var(--brand-text)] text-xs font-bold flex items-center justify-center">
                           {sIdx + 1}
                         </span>
                         <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -508,9 +508,9 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                             {topic.notes.map((note, nIdx) => (
                               <div
                                 key={nIdx}
-                                className="mt-2 pl-3 py-1 border-l-2 border-teal-500 bg-teal-500/5 rounded-r text-[11px] text-slate-600 dark:text-slate-300"
+                                className="mt-2 pl-3 py-1 border-l-2 border-blue-500 bg-blue-500/5 rounded-r text-[11px] text-slate-600 dark:text-slate-300"
                               >
-                                <span className="font-semibold text-teal-600 dark:text-teal-400 mr-1">
+                                <span className="font-semibold text-blue-700 dark:text-blue-400 mr-1">
                                   Task:
                                 </span>
                                 {note}
@@ -552,7 +552,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                           className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold ${
                             act.is_destructive
                               ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
-                              : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                              : 'bg-[var(--brand-soft)] text-[var(--brand-text)]'
                           }`}
                         >
                           {act.tool.replace(/_/g, ' ').toUpperCase()}
@@ -619,7 +619,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                               {list.items.map((item, iIdx) => (
                                 <span
                                   key={iIdx}
-                                  className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 text-[10px] font-medium"
+                                  className="px-2 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)] border border-[var(--brand-border)] text-[10px] font-medium"
                                 >
                                   {item}
                                 </span>
@@ -648,7 +648,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
           <button
             type="button"
             onClick={() => setShowTechnicalDetails(!showTechnicalDetails)}
-            className="text-[11px] text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+            className="text-[11px] text-[var(--text-muted)] hover:text-[var(--brand-text)] transition-colors cursor-pointer"
           >
             {showTechnicalDetails ? 'Hide technical schemas ▲' : 'View technical schemas ▼'}
           </button>
@@ -686,7 +686,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                   type="button"
                   disabled={isProcessing}
                   onClick={handleEditRequest}
-                  className="px-3.5 py-1.5 rounded-xl border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs font-semibold disabled:opacity-50 transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl border border-[var(--brand-border)] text-[var(--brand-text)] hover:bg-[var(--brand-soft)] text-xs font-semibold disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   Refine with AI
                 </button>
@@ -695,7 +695,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                 type="button"
                 disabled={isProcessing}
                 onClick={handleApprove}
-                className="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 {isProcessing ? (
                   <>
@@ -728,7 +728,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
               {hasProfileActions && (
                 <Link
                   href="/profile"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors"
                 >
                   <span>View Knowledge Profile</span>
                 </Link>
@@ -736,7 +736,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
               {journeyPlan?.createdJourneyId ? (
                 <Link
                   href={`/journeys/${journeyPlan.createdJourneyId}`}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors"
                 >
                   <span>Open Journey</span>
                 </Link>
@@ -744,7 +744,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                 hasJourneyMutations && (
                   <Link
                     href="/journeys"
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-semibold transition-all"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--brand-border)] text-[var(--brand-text)] hover:bg-[var(--brand-soft)] text-xs font-semibold transition-colors"
                   >
                     <span>Open Journeys →</span>
                   </Link>

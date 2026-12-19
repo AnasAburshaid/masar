@@ -22,7 +22,7 @@ export function ProfileSourceBadge({
         <button
           type="button"
           onClick={() => onInspectDocument(sourceDoc)}
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+          className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
           title={`Inspect source document: ${sourceDoc.filename}`}
         >
           <span>Source: {sourceDoc.filename}</span>

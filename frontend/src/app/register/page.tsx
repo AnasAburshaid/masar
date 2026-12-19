@@ -64,7 +64,7 @@ export default function RegisterPage() {
       {/* Subtle Atmospheric Backdrop (Light & Dark) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(13,148,136,0.12),transparent_65%)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(20,184,166,0.16),transparent_65%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(37, 99, 235,0.12),transparent_65%)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(59, 130, 246,0.16),transparent_65%)]"
       />
       <div
         aria-hidden="true"
@@ -77,7 +77,7 @@ export default function RegisterPage() {
           <Link
             href="/"
             aria-label="Masar Home"
-            className="w-11 h-11 rounded-2xl bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white dark:text-slate-950 shadow-[0_8px_20px_-6px_rgba(13,148,136,0.45)] transition-transform hover:scale-[1.04]"
+            className="w-11 h-11 rounded-2xl bg-[var(--brand-accent)] flex items-center justify-center text-[var(--brand-on-accent)] shadow-[0_8px_20px_-6px_rgba(37, 99, 235,0.45)] transition-transform hover:scale-[1.04]"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path
@@ -215,7 +215,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full mt-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -233,7 +233,7 @@ export default function RegisterPage() {
           Already have an account?{' '}
           <Link
             href="/login"
-            className="font-semibold text-[var(--text-main)] hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
+            className="font-semibold text-[var(--text-main)] hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
           >
             Sign in
           </Link>

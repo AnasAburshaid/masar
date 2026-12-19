@@ -277,8 +277,8 @@ function JourneysContent() {
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-[background-color,color] duration-150 cursor-pointer ${
                     active
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-main)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                      ? 'bg-[var(--bg-surface)] text-[var(--brand-text)] font-semibold'
+                      : 'text-[var(--text-on-subtle)] hover:text-[var(--text-main)]'
                   }`}
                 >
                   <span>{tab.label}</span>

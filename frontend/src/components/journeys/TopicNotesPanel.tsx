@@ -85,7 +85,7 @@ export function TopicNotesPanel({
         <button
           type="button"
           onClick={() => setIsAdding((prev) => !prev)}
-          className="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+          className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
         >
           {isAdding ? 'Cancel' : '+ Add Note'}
         </button>
@@ -139,7 +139,7 @@ export function TopicNotesPanel({
                         type="button"
                         disabled={isSaving || !editingContent.trim()}
                         onClick={() => void handleUpdate(note.id)}
-                        className="px-3 py-1 rounded bg-teal-600 text-white font-semibold cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1 rounded bg-blue-600 text-white font-semibold cursor-pointer disabled:opacity-50"
                       >
                         Save
                       </button>
@@ -182,7 +182,7 @@ export function TopicNotesPanel({
             <button
               type="submit"
               disabled={isSaving || !draft.trim()}
-              className="px-4 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
               {isSaving ? 'Saving...' : 'Save Note'}
             </button>

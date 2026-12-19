@@ -110,7 +110,7 @@ export function ProfileExtractModal({
               <select
                 value={selectedDocId || ''}
                 onChange={(e) => onSelectDocId(Number(e.target.value))}
-                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600"
+                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
               >
                 {documents.map((doc) => (
                   <option key={doc.id} value={doc.id}>
@@ -140,7 +140,7 @@ export function ProfileExtractModal({
               type="button"
               onClick={onExtract}
               disabled={isExtracting || isUploadingDoc || !selectedDocId}
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 cursor-pointer"
             >
               {isExtracting ? 'Analyzing...' : 'Extract profile items'}
             </button>

@@ -475,7 +475,7 @@ function ChatWorkspace() {
             <button
               onClick={handleNewChat}
               type="button"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 4v16m8-8H4" />
@@ -519,10 +519,10 @@ function ChatWorkspace() {
                     setActiveId(conv.id);
                     setHistoryOpen(false);
                   }}
-                  className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer transition-colors text-xs ${
+                  className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer border transition-colors text-xs ${
                     isActive
-                      ? 'bg-[var(--bg-subtle)] text-[var(--text-main)] font-semibold'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]/60'
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[var(--brand-border)] font-semibold'
+                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]/60'
                   }`}
                 >
                   {isRenaming ? (
@@ -606,7 +606,7 @@ function ChatWorkspace() {
         {/* Pinned Chat Header */}
         <div className="h-14 shrink-0 px-4 sm:px-6 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" />
+            <span className="w-2 h-2 rounded-full bg-[var(--brand-highlight)] shrink-0" />
             {activeDetail && isEditingHeaderTitle ? (
               <div className="flex items-center gap-1.5 min-w-0 flex-1 max-w-md">
                 <input
@@ -632,7 +632,7 @@ function ChatWorkspace() {
                   type="button"
                   disabled={isSavingTitle}
                   onClick={() => handleRenameConversation(activeDetail.id, headerTitleDraft)}
-                  className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium shrink-0 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shrink-0 cursor-pointer"
                 >
                   Save
                 </button>
@@ -676,7 +676,7 @@ function ChatWorkspace() {
               onClick={() => setIsDocModalOpen(true)}
               className={`px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeDocument
-                  ? 'border-teal-600/40 bg-teal-500/10 text-teal-700 dark:text-teal-300'
+                  ? 'border-blue-600/40 bg-blue-500/10 text-blue-700 dark:text-blue-400'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)]'
               }`}
             >
@@ -684,7 +684,7 @@ function ChatWorkspace() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
               <span>Documents</span>
-              {activeDocument && <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />}
+              {activeDocument && <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />}
             </button>
 
             <button
@@ -740,7 +740,7 @@ function ChatWorkspace() {
             </div>
           ) : !activeDetail || timelineItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center min-h-[55vh] text-center max-w-xl mx-auto space-y-6">
-              <div className="w-11 h-11 rounded-2xl bg-indigo-600 dark:bg-indigo-500 flex items-center justify-center text-white">
+              <div className="w-11 h-11 rounded-2xl bg-[var(--brand-navy)] dark:bg-[var(--bg-subtle)] border border-[var(--brand-border)] flex items-center justify-center text-white">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
@@ -804,7 +804,7 @@ function ChatWorkspace() {
                       className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
                     >
                       {!isUser && (
-                        <div className="w-7 h-7 rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white flex-shrink-0 flex items-center justify-center text-[11px] font-bold mt-0.5">
+                        <div className="w-7 h-7 rounded-lg bg-[var(--brand-navy)] dark:bg-[var(--bg-subtle)] border border-[var(--brand-border)] text-white flex-shrink-0 flex items-center justify-center text-[11px] font-bold mt-0.5">
                           AI
                         </div>
                       )}
@@ -812,14 +812,14 @@ function ChatWorkspace() {
                       <div
                         className={`min-w-0 rounded-2xl px-4 py-3 text-sm leading-relaxed max-w-[88%] sm:max-w-[84%] ${
                           isUser
-                            ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
+                            ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
                             : 'bg-[var(--bg-page)] text-[var(--text-main)] border border-[var(--border-subtle)]'
                         }`}
                       >
                         <div
                           className={`flex items-center justify-between gap-4 mb-1 text-[10px] font-medium ${
                             isUser
-                              ? 'text-teal-100 dark:text-slate-800'
+                              ? 'text-blue-100'
                               : 'text-[var(--text-muted)]'
                           }`}
                         >
@@ -855,7 +855,7 @@ function ChatWorkspace() {
                     {quiz && isQuizSubmitted && (
                       <div className="pl-10">
                         <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2 text-xs text-[var(--text-muted)]">
-                          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                          <span className="h-2 w-2 rounded-full bg-[var(--brand-highlight)]" />
                           <span>
                             Submitted {quiz.questions.length} planning{' '}
                             {quiz.questions.length === 1 ? 'answer' : 'answers'}
@@ -907,14 +907,14 @@ function ChatWorkspace() {
 
               {isSending && (
                 <div className="flex gap-3 justify-start">
-                  <div className="w-7 h-7 rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white flex-shrink-0 flex items-center justify-center text-[11px] font-bold">
+                  <div className="w-7 h-7 rounded-lg bg-[var(--brand-navy)] dark:bg-[var(--bg-subtle)] border border-[var(--brand-border)] text-white flex-shrink-0 flex items-center justify-center text-[11px] font-bold">
                     AI
                   </div>
                   <div className="rounded-2xl px-4 py-3 bg-[var(--bg-page)] text-[var(--text-muted)] border border-[var(--border-subtle)] text-xs flex items-center gap-2.5">
                     <span className="inline-flex gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse [animation-delay:150ms]" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse [animation-delay:300ms]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse [animation-delay:150ms]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse [animation-delay:300ms]" />
                     </span>
                     <span>
                       {sendingElapsedSec >= 8
@@ -932,7 +932,7 @@ function ChatWorkspace() {
         <div className="shrink-0 px-4 sm:px-6 lg:px-8 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <div className="max-w-3xl mx-auto space-y-2">
             {activeDocument && (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-teal-500/10 border border-teal-500/20 text-xs text-teal-800 dark:text-teal-200">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-800 dark:text-blue-200">
                 <span className="font-medium truncate max-w-xs">
                   Attached: {activeDocument.filename}
                 </span>
@@ -947,7 +947,7 @@ function ChatWorkspace() {
               </div>
             )}
 
-            <div className="flex items-end gap-2 bg-[var(--bg-page)] rounded-xl border border-[var(--border-subtle)] focus-within:border-teal-600 dark:focus-within:border-teal-400 transition-colors p-2">
+            <div className="flex items-end gap-2 bg-[var(--bg-page)] rounded-xl border border-[var(--border-subtle)] focus-within:border-blue-600 dark:focus-within:border-blue-400 transition-colors p-2">
               <button
                 type="button"
                 onClick={() => setIsDocModalOpen(true)}
@@ -976,7 +976,7 @@ function ChatWorkspace() {
                 onClick={() => handleSendMessage()}
                 disabled={!inputContent.trim() || isSending}
                 type="button"
-                className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-40 text-white dark:text-slate-950 font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-40 text-white dark:text-white font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <span>{isSending ? 'Sending...' : 'Send'}</span>
               </button>
