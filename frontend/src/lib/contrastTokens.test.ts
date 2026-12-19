@@ -26,18 +26,20 @@ function contrastRatio(hexA: string, hexB: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-test('Light theme Blue + Navy + Cool Slate tokens meet WCAG AA contrast (>= 4.5:1)', () => {
+test('Light theme Indigo + Slate design system tokens meet WCAG 2.2 AA contrast (>= 4.5:1)', () => {
   const lightSurfacePairs: Array<[string, string, string]> = [
-    ['--text-main on --bg-page', '#0f172a', '#f8fafc'],
-    ['--text-muted on --bg-page', '#64748b', '#f8fafc'],
-    ['--text-muted on --bg-surface', '#64748b', '#ffffff'],
-    ['--text-on-subtle on --bg-subtle', '#475569', '#f1f5f9'],
-    ['--brand-on-accent on --brand-accent', '#ffffff', '#2563eb'],
-    ['--brand-text on --bg-surface', '#1d4ed8', '#ffffff'],
+    ['--text-main on --bg-page', '#181b25', '#f7f8fa'],
+    ['--text-main on --bg-surface', '#181b25', '#ffffff'],
+    ['--text-muted on --bg-page', '#666d7c', '#f7f8fa'],
+    ['--text-muted on --bg-surface', '#666d7c', '#ffffff'],
+    ['--text-on-subtle on --bg-subtle', '#4b5262', '#eff1f5'],
+    ['--brand-on-accent on --brand-accent', '#ffffff', '#5145cd'],
+    ['--brand-text on --bg-surface', '#5145cd', '#ffffff'],
+    ['--brand-text on --bg-page', '#5145cd', '#f7f8fa'],
     ['--status-success-text on --status-success-bg', '#15803d', '#f0fdf4'],
     ['--status-warning-text on --status-warning-bg', '#b45309', '#fffbeb'],
     ['--status-danger-text on --status-danger-bg', '#b91c1c', '#fef2f2'],
-    ['--status-info-text on --status-info-bg', '#1d4ed8', '#eff6ff'],
+    ['#ffffff on --status-danger-solid', '#ffffff', '#dc2626'],
   ];
 
   for (const [label, fg, bg] of lightSurfacePairs) {
@@ -46,15 +48,19 @@ test('Light theme Blue + Navy + Cool Slate tokens meet WCAG AA contrast (>= 4.5:
   }
 });
 
-test('Dark theme Blue + Navy + Cool Slate tokens meet WCAG AA contrast (>= 4.5:1)', () => {
+test('Dark theme Obsidian + Indigo design system tokens meet WCAG 2.2 AA contrast (>= 4.5:1)', () => {
   const darkSurfacePairs: Array<[string, string, string]> = [
-    ['--text-main on --bg-page', '#f8fafc', '#0b1020'],
-    ['--text-muted on --bg-page', '#94a3b8', '#0b1020'],
-    ['--text-muted on --bg-surface', '#94a3b8', '#111827'],
-    ['--text-muted on --bg-subtle', '#94a3b8', '#1e293b'],
-    ['--brand-on-accent on --brand-accent', '#ffffff', '#2563eb'],
-    ['--brand-highlight on --bg-surface', '#60a5fa', '#111827'],
-    ['--brand-highlight on --bg-subtle', '#60a5fa', '#1e293b'],
+    ['--text-main on --bg-page', '#f3f4f6', '#0d0f14'],
+    ['--text-main on --bg-surface', '#f3f4f6', '#13161e'],
+    ['--text-muted on --bg-page', '#9aa2b1', '#0d0f14'],
+    ['--text-muted on --bg-surface', '#9aa2b1', '#13161e'],
+    ['--text-on-subtle on --bg-subtle', '#b6becb', '#1b202b'],
+    ['--brand-on-accent on --brand-accent', '#ffffff', '#5145cd'],
+    ['--brand-highlight on --bg-surface', '#818cf8', '#13161e'],
+    ['--brand-text on --bg-subtle', '#a5b4fc', '#1b202b'],
+    ['--status-success-text on --bg-surface', '#4ade80', '#13161e'],
+    ['--status-warning-text on --bg-surface', '#fbbf24', '#13161e'],
+    ['--status-danger-text on --bg-surface', '#f87171', '#13161e'],
   ];
 
   for (const [label, fg, bg] of darkSurfacePairs) {

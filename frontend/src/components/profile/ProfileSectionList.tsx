@@ -46,13 +46,13 @@ function SkillLevelMeter({ level }: { level?: SkillLevel | null }) {
             key={step}
             className={`h-1.5 w-3 rounded-xs ${
               step <= activeCount
-                ? 'bg-blue-600 dark:bg-blue-500'
+                ? 'bg-[var(--brand-highlight)]'
                 : 'bg-[var(--bg-subtle)]'
             }`}
           />
         ))}
       </div>
-      <span className="text-[11px] font-medium capitalize text-blue-700 dark:text-blue-400">
+      <span className="text-[11px] font-medium capitalize text-[var(--brand-text)]">
         {level}
       </span>
     </div>
@@ -154,7 +154,7 @@ export function ProfileSectionList({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={`Search ${section.shortLabel.toLowerCase()}...`}
               aria-label={`Search ${section.label}`}
-              className="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-blue-600"
+              className="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-[var(--brand-accent)]"
             />
           </div>
 
@@ -163,7 +163,7 @@ export function ProfileSectionList({
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as ProfileCategory | 'all')}
               aria-label="Filter skill type"
-              className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-blue-600"
+              className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-[var(--brand-accent)]"
             >
               <option value="all">All types</option>
               <option value="skill">Skills only</option>
@@ -176,7 +176,7 @@ export function ProfileSectionList({
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value as SkillLevel | 'all')}
               aria-label="Filter proficiency level"
-              className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-blue-600"
+              className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-[var(--brand-accent)]"
             >
               <option value="all">All levels</option>
               <option value="expert">Expert</option>
@@ -191,7 +191,7 @@ export function ProfileSectionList({
               value={timelineFilter}
               onChange={(e) => setTimelineFilter(e.target.value as ProfileTimelineFilter)}
               aria-label="Filter timeline status"
-              className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-blue-600"
+              className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-[var(--brand-accent)]"
             >
               <option value="all">All timelines</option>
               <option value="current">Current / Active</option>
@@ -203,7 +203,7 @@ export function ProfileSectionList({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as ProfileSortMode)}
             aria-label="Sort items"
-            className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-blue-600"
+            className="text-xs px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:border-[var(--brand-accent)]"
           >
             <option value="recent">Recently updated</option>
             <option value="name_asc">Name A-Z</option>
@@ -220,7 +220,7 @@ export function ProfileSectionList({
                 setCategoryFilter('all');
                 setTimelineFilter('all');
               }}
-              className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline px-1 cursor-pointer"
+              className="text-xs font-medium text-[var(--brand-text)] hover:underline px-1 cursor-pointer"
             >
               Reset
             </button>
@@ -269,7 +269,7 @@ export function ProfileSectionList({
                     <button
                       type="button"
                       onClick={() => onInspectItem(item)}
-                      className="text-sm font-semibold text-[var(--text-main)] hover:text-blue-700 dark:hover:text-blue-400 text-left cursor-pointer"
+                      className="text-sm font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] text-left cursor-pointer"
                     >
                       {item.name}
                     </button>
@@ -295,7 +295,7 @@ export function ProfileSectionList({
                       )}
 
                     {statusLabel && (
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400">
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)]">
                         {statusLabel}
                       </span>
                     )}
@@ -328,7 +328,7 @@ export function ProfileSectionList({
                         <li key={highlight}>{highlight}</li>
                       ))}
                       {item.highlights.length > 3 && (
-                        <li className="list-none -ml-4 text-[11px] text-blue-700 dark:text-blue-400">
+                        <li className="list-none -ml-4 text-[11px] text-[var(--brand-text)]">
                           +{item.highlights.length - 3} more in details
                         </li>
                       )}

@@ -632,7 +632,7 @@ function ChatWorkspace() {
                   type="button"
                   disabled={isSavingTitle}
                   onClick={() => handleRenameConversation(activeDetail.id, headerTitleDraft)}
-                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shrink-0 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-medium shrink-0 cursor-pointer"
                 >
                   Save
                 </button>
@@ -676,7 +676,7 @@ function ChatWorkspace() {
               onClick={() => setIsDocModalOpen(true)}
               className={`px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeDocument
-                  ? 'border-blue-600/40 bg-blue-500/10 text-blue-700 dark:text-blue-400'
+                  ? 'border-[var(--brand-border)] bg-[var(--brand-soft)] text-[var(--brand-text)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)]'
               }`}
             >
@@ -684,7 +684,7 @@ function ChatWorkspace() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
               <span>Documents</span>
-              {activeDocument && <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />}
+              {activeDocument && <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)]" />}
             </button>
 
             <button
@@ -819,7 +819,7 @@ function ChatWorkspace() {
                         <div
                           className={`flex items-center justify-between gap-4 mb-1 text-[10px] font-medium ${
                             isUser
-                              ? 'text-blue-100'
+                              ? 'text-[var(--brand-on-accent)] opacity-85'
                               : 'text-[var(--text-muted)]'
                           }`}
                         >
@@ -932,7 +932,7 @@ function ChatWorkspace() {
         <div className="shrink-0 px-4 sm:px-6 lg:px-8 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <div className="max-w-3xl mx-auto space-y-2">
             {activeDocument && (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-800 dark:text-blue-200">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--brand-soft)] border border-[var(--brand-border)] text-xs text-[var(--brand-text)]">
                 <span className="font-medium truncate max-w-xs">
                   Attached: {activeDocument.filename}
                 </span>
@@ -947,7 +947,7 @@ function ChatWorkspace() {
               </div>
             )}
 
-            <div className="flex items-end gap-2 bg-[var(--bg-page)] rounded-xl border border-[var(--border-subtle)] focus-within:border-blue-600 dark:focus-within:border-blue-400 transition-colors p-2">
+            <div className="flex items-end gap-2 bg-[var(--bg-page)] rounded-xl border border-[var(--border-subtle)] focus-within:border-[var(--brand-accent)]  transition-colors p-2">
               <button
                 type="button"
                 onClick={() => setIsDocModalOpen(true)}
@@ -976,7 +976,7 @@ function ChatWorkspace() {
                 onClick={() => handleSendMessage()}
                 disabled={!inputContent.trim() || isSending}
                 type="button"
-                className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-40 text-white dark:text-white font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-40 text-white dark:text-white font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <span>{isSending ? 'Sending...' : 'Send'}</span>
               </button>

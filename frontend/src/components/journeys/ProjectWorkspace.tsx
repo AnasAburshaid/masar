@@ -304,7 +304,7 @@ export function ProjectWorkspace({
   return (
     <div className="rounded-2xl border border-amber-500/35 bg-[var(--bg-surface)] overflow-hidden">
       {/* Dedicated Practical Project Header */}
-      <div className="p-5 sm:p-6 bg-gradient-to-br from-amber-500/8 via-[var(--bg-surface)] to-blue-500/5 border-b border-[var(--border-subtle)] space-y-4">
+      <div className="p-5 sm:p-6 bg-[var(--bg-subtle)]/40 border-b border-[var(--border-subtle)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
@@ -433,7 +433,7 @@ export function ProjectWorkspace({
             <button
               type="button"
               onClick={() => setIsAdding((prev) => !prev)}
-              className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
+              className="text-xs font-semibold text-[var(--brand-text)] hover:underline cursor-pointer shrink-0"
             >
               {isAdding ? 'Cancel' : '+ Add Requirement / Deliverable'}
             </button>

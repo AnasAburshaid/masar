@@ -287,7 +287,7 @@ export function RevisionQuizRunner({
                     }
                     className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs transition-colors flex items-start gap-2.5 cursor-pointer ${
                       isSelected
-                        ? 'border-blue-600 bg-blue-500/12 text-[var(--text-main)] font-medium'
+                        ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)] text-[var(--text-main)] font-medium'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] text-[var(--text-main)]'
                     }`}
                   >

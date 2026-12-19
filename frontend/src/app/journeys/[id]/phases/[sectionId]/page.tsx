@@ -160,7 +160,7 @@ function PhaseWorkspaceContent({
         </p>
         <Link
           href={journeyId > 0 ? `/journeys/${journeyId}` : '/journeys'}
-          className="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold"
+          className="inline-flex items-center px-4 py-2 rounded-xl bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-xs font-semibold"
         >
           Back to Journey Overview
         </Link>
@@ -241,7 +241,7 @@ function PhaseWorkspaceContent({
           <div className="space-y-2 min-w-0 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {adjacent.currentIndex >= 0 && (
-                <span className="font-semibold text-blue-700 dark:text-blue-400">
+                <span className="font-semibold text-[var(--brand-text)]">
                   Phase {adjacent.currentIndex + 1} of {journey.sections.length}
                 </span>
               )}
@@ -267,7 +267,7 @@ function PhaseWorkspaceContent({
           <div className="lg:w-64 shrink-0 space-y-2 pt-1">
             <div className="flex items-center justify-between text-xs tabular-nums">
               <span className="text-[var(--text-muted)]">Phase progress</span>
-              <span className="font-semibold text-blue-700 dark:text-blue-400">
+              <span className="font-semibold text-[var(--brand-text)]">
                 {phasePct}%
               </span>
             </div>
@@ -276,7 +276,7 @@ function PhaseWorkspaceContent({
                 className={`h-full rounded-full transition-[width] duration-300 ${
                   section.progress.is_complete && section.items.length > 0
                     ? 'bg-emerald-500'
-                    : 'bg-blue-500'
+                    : 'bg-[var(--brand-highlight)]'
                 }`}
                 style={{ width: `${phasePct}%` }}
               />
@@ -294,7 +294,7 @@ function PhaseWorkspaceContent({
             <button
               type="button"
               onClick={() => setShowPhaseBrief((prev) => !prev)}
-              className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
             >
               {showPhaseBrief
                 ? 'Hide phase outcomes & priorities'
@@ -311,7 +311,7 @@ function PhaseWorkspaceContent({
                     <ul className="space-y-1 text-[var(--text-muted)]">
                       {section.learning_objectives!.map((item, idx) => (
                         <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] shrink-0" />
                           <span>{item}</span>
                         </li>
                       ))}
@@ -368,7 +368,7 @@ function PhaseWorkspaceContent({
           </p>
           <Link
             href={`/journeys/${journey.id}`}
-            className="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold"
+            className="inline-flex items-center px-4 py-2 rounded-xl bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-xs font-semibold"
           >
             Back to Journey Overview
           </Link>
@@ -390,7 +390,7 @@ function PhaseWorkspaceContent({
                   setEditingItem(null);
                   setIsItemModalOpen(true);
                 }}
-                className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
               >
                 + Add
               </button>
@@ -408,7 +408,7 @@ function PhaseWorkspaceContent({
                       isSelected
                         ? isProject
                           ? 'border-amber-500/60 bg-amber-500/10'
-                          : 'border-blue-500/60 bg-blue-500/10'
+                          : 'border-[var(--brand-border)] bg-[var(--brand-soft)]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-page)]/50 hover:border-[var(--border-strong)]'
                     }`}
                   >

@@ -156,7 +156,7 @@ export function ProfileReviewBanner({
               <button
                 type="button"
                 onClick={onClearSourceDocFilter}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--bg-surface)] border border-blue-500/40 text-blue-700 dark:text-blue-400 hover:bg-blue-500/10 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--bg-surface)] border border-[var(--brand-border)] text-[var(--brand-text)] hover:bg-[var(--brand-soft)] cursor-pointer"
               >
                 Source: {activeDoc?.filename || `Doc #${sourceDocFilterId}`} ×
               </button>
@@ -186,7 +186,7 @@ export function ProfileReviewBanner({
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {item.level && (
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400 capitalize">
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)] capitalize">
                               {item.level}
                             </span>
                           )}

@@ -582,7 +582,7 @@ export function TopicAssessmentWorkspace({
                       onClick={() => setQuestionCount(count)}
                       className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)] ${
                         selected
-                          ? 'border-blue-600 dark:border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-400'
+                          ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)] text-[var(--brand-text)]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
@@ -610,14 +610,14 @@ export function TopicAssessmentWorkspace({
                       onClick={() => setDifficulty(opt.value)}
                       className={`p-3 rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)] ${
                         selected
-                          ? 'border-blue-600 dark:border-blue-500 bg-blue-500/10'
+                          ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
                       <div
                         className={`text-xs sm:text-sm font-semibold ${
                           selected
-                            ? 'text-blue-700 dark:text-blue-400'
+                            ? 'text-[var(--brand-text)]'
                             : 'text-[var(--text-main)]'
                         }`}
                       >
@@ -636,9 +636,9 @@ export function TopicAssessmentWorkspace({
               <div
                 role="status"
                 aria-live="polite"
-                className="p-3.5 rounded-xl bg-blue-500/8 border border-blue-500/25 flex items-center gap-3 text-xs text-blue-800 dark:text-blue-200"
+                className="p-3.5 rounded-xl bg-[var(--brand-soft)] border border-[var(--brand-border)] flex items-center gap-3 text-xs text-[var(--brand-text)]"
               >
-                <span className="w-4 h-4 rounded-full border-2 border-blue-600 border-t-transparent animate-spin shrink-0" />
+                <span className="w-4 h-4 rounded-full border-2 border-[var(--brand-accent)] border-t-transparent animate-spin shrink-0" />
                 <span>
                   Generating {questionCount} {difficulty} questions grounded in your notes and roadmap...
                 </span>
@@ -648,7 +648,7 @@ export function TopicAssessmentWorkspace({
             <button
               type="submit"
               disabled={isGenerating}
-              className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-60 text-white dark:text-white text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)]"
+              className="w-full py-3 px-4 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-white dark:text-white text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)]"
             >
               {isGenerating ? (
                 <>
@@ -768,7 +768,7 @@ export function TopicAssessmentWorkspace({
                 </span>
                 <span aria-hidden="true" className="text-[var(--border-strong)]">|</span>
                 <span>
-                  <strong className="text-blue-700 dark:text-blue-400">{answeredCount}</strong>/{totalQuestions} answered
+                  <strong className="text-[var(--brand-text)]">{answeredCount}</strong>/{totalQuestions} answered
                 </span>
               </div>
             </div>
@@ -820,14 +820,14 @@ export function TopicAssessmentWorkspace({
                       onClick={() => handleSelectOption(currentQuestion.id, idx)}
                       className={`w-full min-h-[52px] p-3.5 sm:p-4 rounded-xl border text-left flex items-start gap-3.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)] ${
                         isSelected
-                          ? 'border-blue-600 dark:border-blue-500 bg-blue-500/10'
+                          ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]/70'
                       }`}
                     >
                       <span
                         className={`w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                           isSelected
-                            ? 'bg-blue-600 dark:bg-blue-600 text-white dark:text-white'
+                            ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
                             : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
                         }`}
                       >
@@ -840,7 +840,7 @@ export function TopicAssessmentWorkspace({
 
                       {isSelected && (
                         <svg
-                          className="w-5 h-5 text-blue-700 dark:text-blue-400 shrink-0 mt-0.5"
+                          className="w-5 h-5 text-[var(--brand-text)] shrink-0 mt-0.5"
                           fill="none"
                           viewBox="0 0 24 24"
                           stroke="currentColor"
@@ -885,7 +885,7 @@ export function TopicAssessmentWorkspace({
                     type="button"
                     disabled={isSubmitting || unansweredCount > 0}
                     onClick={() => void handleSubmitAttempt()}
-                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                   >
                     {isSubmitting ? 'Submitting...' : 'Submit Assessment'}
                   </button>
@@ -917,9 +917,9 @@ export function TopicAssessmentWorkspace({
                       aria-current={isCurrent ? 'step' : undefined}
                       className={`h-10 rounded-xl border text-xs font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)] ${
                         isCurrent
-                          ? 'border-blue-600 dark:border-blue-400 ring-1 ring-blue-600 dark:ring-blue-400 bg-[var(--bg-page)] text-[var(--text-main)]'
+                          ? 'border-[var(--brand-accent)] ring-1 ring-[var(--brand-accent)] bg-[var(--bg-page)] text-[var(--text-main)]'
                           : isAnswered
-                            ? 'border-blue-500/40 bg-blue-500/12 text-blue-700 dark:text-blue-400'
+                            ? 'border-[var(--brand-border)] bg-[var(--brand-soft)] text-[var(--brand-text)]'
                             : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)]'
                       }`}
                     >
@@ -953,7 +953,7 @@ export function TopicAssessmentWorkspace({
                   type="button"
                   disabled={isSubmitting || unansweredCount > 0}
                   onClick={() => void handleSubmitAttempt()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>

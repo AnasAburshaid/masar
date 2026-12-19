@@ -174,10 +174,10 @@ export function FlashcardDeck({
                   aria-label={`Go to card ${idx + 1}`}
                   onClick={() => handleSelectCard(idx)}
                   className={`h-2 rounded-full transition-all cursor-pointer ${
-                    isCurrent ? 'w-6 bg-blue-600 dark:bg-blue-500' : 'w-2'
+                    isCurrent ? 'w-6 bg-[var(--brand-highlight)]' : 'w-2'
                   } ${
                     !isCurrent && rated
-                      ? 'bg-blue-500/50'
+                      ? 'bg-[var(--brand-soft)]0'
                       : !isCurrent
                         ? 'bg-[var(--border-strong)]'
                         : ''
@@ -207,7 +207,7 @@ export function FlashcardDeck({
         <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
           <div className="p-6 sm:p-8 space-y-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
+              <span className="text-[11px] font-semibold text-[var(--brand-text)]">
                 Prompt
               </span>
               {currentRating && (
