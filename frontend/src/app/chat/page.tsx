@@ -1,6 +1,21 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  FileText,
+  Menu,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Paperclip,
+  Pencil,
+  Plus,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { conversationService } from '@/services/api/conversations';
@@ -19,6 +34,16 @@ import { DocumentItem } from '@/types/document';
 import { MarkdownRenderer } from '@/components/chat/MarkdownRenderer';
 import { ApiError } from '@/services/api/errors';
 import { buildChatTimeline } from '@/lib/chatTimeline';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  IconButton,
+  InlineAlert,
+} from '@/components/ui';
 
 const PROMPT_SUGGESTIONS = [
   {
@@ -98,25 +123,66 @@ function ChatWorkspace() {
   const [submittedQuizMsgIds, setSubmittedQuizMsgIds] = useState<Record<number, boolean>>({});
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-  const [isSending, setIsSending] = useState(false);
+
+  // Track sending & errors per conversation to isolate switching while in flight
+  const [sendingConvIds, setSendingConvIds] = useState<Record<number, boolean>>({});
+  const [isInitializingConv, setIsInitializingConv] = useState(false);
   const [sendingElapsedSec, setSendingElapsedSec] = useState(0);
+  const [errorByConvKey, setErrorByConvKey] = useState<Record<string, string | null>>({});
+  const [failedPromptByConvKey, setFailedPromptByConvKey] = useState<
+    Record<string, string | null>
+  >({});
+
   const [inputContent, setInputContent] = useState('');
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [isDocModalOpen, setIsDocModalOpen] = useState(false);
+  const [isDesktopHistoryOpen, setIsDesktopHistoryOpen] = useState(true);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
+  const [isDocDrawerOpen, setIsDocDrawerOpen] = useState(false);
   const [activeDocument, setActiveDocument] = useState<DocumentItem | null>(null);
+
+  // Rename & Delete dialogs
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [isEditingHeaderTitle, setIsEditingHeaderTitle] = useState(false);
   const [headerTitleDraft, setHeaderTitleDraft] = useState('');
   const [isSavingTitle, setIsSavingTitle] = useState(false);
+  const [pendingDeleteConv, setPendingDeleteConv] = useState<Conversation | null>(null);
+  const [isDeletingConv, setIsDeletingConv] = useState(false);
+
+  // Scroll tracking (never interrupt reading older messages)
+  const [isNearBottom, setIsNearBottom] = useState(true);
+  const isNearBottomRef = useRef(true);
+  const forceScrollNextRef = useRef(false);
 
   const messagesScrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const activeDetailRef = useRef<ConversationDetail | null>(null);
   const activeIdRef = useRef<number | null>(null);
+  const detailFetchSeqRef = useRef(0);
   const cancelRenameRef = useRef(false);
+
+  const activeErrorKey = activeId !== null ? String(activeId) : 'new';
+  const activeErrorBanner = errorByConvKey[activeErrorKey] ?? null;
+  const activeFailedPrompt = failedPromptByConvKey[activeErrorKey] ?? null;
+  const isActiveSending = isInitializingConv || Boolean(activeId && sendingConvIds[activeId]);
+
+  const setConvError = (convKey: string, msg: string | null) => {
+    setErrorByConvKey((prev) => ({ ...prev, [convKey]: msg }));
+  };
+
+  const setConvFailedPrompt = (convKey: string, prompt: string | null) => {
+    setFailedPromptByConvKey((prev) => ({ ...prev, [convKey]: prompt }));
+  };
+
+  const adjustTextareaHeight = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, []);
+
+  useEffect(() => {
+    adjustTextareaHeight();
+  }, [inputContent, adjustTextareaHeight]);
 
   useEffect(() => {
     activeDetailRef.current = activeDetail;
@@ -127,7 +193,7 @@ function ChatWorkspace() {
   }, [activeId]);
 
   useEffect(() => {
-    if (!isSending) {
+    if (!isActiveSending) {
       queueMicrotask(() => setSendingElapsedSec(0));
       return;
     }
@@ -135,20 +201,37 @@ function ChatWorkspace() {
       setSendingElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isSending]);
+  }, [isActiveSending]);
 
   const timelineItems = useMemo(
     () => buildChatTimeline(activeDetail?.messages || [], proposals),
     [activeDetail?.messages, proposals]
   );
 
-  // Scroll only the message thread container without scrolling outer layout chrome
-  useEffect(() => {
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
     const el = messagesScrollRef.current;
-    if (el) {
-      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+    isNearBottomRef.current = true;
+    setIsNearBottom(true);
+  }, []);
+
+  const handleThreadScroll = () => {
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 120;
+    isNearBottomRef.current = nearBottom;
+    setIsNearBottom(nearBottom);
+  };
+
+  // Auto-scroll only when the user just sent a prompt/switched threads or was already near the bottom
+  useEffect(() => {
+    if (forceScrollNextRef.current || isNearBottomRef.current) {
+      forceScrollNextRef.current = false;
+      requestAnimationFrame(() => scrollToBottom('smooth'));
     }
-  }, [timelineItems.length, isSending]);
+  }, [timelineItems.length, isActiveSending, scrollToBottom]);
 
   useEffect(() => {
     let isMounted = true;
@@ -163,11 +246,14 @@ function ChatWorkspace() {
           if (list.length > 0) {
             activeIdRef.current = list[0].id;
             setActiveId(list[0].id);
+          } else {
+            // Collapse empty history drawer automatically so the welcome canvas stays clean
+            setIsDesktopHistoryOpen(false);
           }
         }
       } catch (err) {
         if (isMounted) {
-          setErrorBanner(getErrorMessage(err, 'Failed to load conversations.'));
+          setConvError('new', getErrorMessage(err, 'Failed to load conversations.'));
         }
       } finally {
         if (isMounted) {
@@ -175,59 +261,88 @@ function ChatWorkspace() {
         }
       }
     }
-    fetchList();
+    void fetchList();
     return () => {
       isMounted = false;
     };
   }, []);
 
   useEffect(() => {
+    const fetchSeq = ++detailFetchSeqRef.current;
     let isMounted = true;
+
     async function fetchDetail() {
       if (!activeId) {
         queueMicrotask(() => {
-          if (isMounted) {
+          if (isMounted && detailFetchSeqRef.current === fetchSeq) {
             activeDetailRef.current = null;
             setActiveDetail(null);
+            setProposals([]);
           }
         });
         return;
       }
+
       if (activeDetailRef.current && activeDetailRef.current.id === activeId) {
         return;
       }
+
       try {
         setIsLoadingDetail(true);
-        setErrorBanner(null);
+        setProposals([]);
         const [detail, fetchedProposals] = await Promise.all([
           conversationService.getConversation(activeId),
           actionService.listProposals(activeId).catch(() => []),
         ]);
-        if (isMounted) {
+        if (
+          isMounted &&
+          detailFetchSeqRef.current === fetchSeq &&
+          activeIdRef.current === activeId
+        ) {
           activeDetailRef.current = detail;
           setActiveDetail(detail);
           setProposals(fetchedProposals);
+          forceScrollNextRef.current = true;
         }
       } catch (err) {
-        if (isMounted) {
-          setErrorBanner(getErrorMessage(err, 'Failed to load conversation history.'));
+        if (
+          isMounted &&
+          detailFetchSeqRef.current === fetchSeq &&
+          activeIdRef.current === activeId
+        ) {
+          setConvError(
+            String(activeId),
+            getErrorMessage(err, 'Failed to load conversation history.')
+          );
         }
       } finally {
-        if (isMounted) {
+        if (isMounted && detailFetchSeqRef.current === fetchSeq) {
           setIsLoadingDetail(false);
         }
       }
     }
-    fetchDetail();
+
+    void fetchDetail();
     return () => {
       isMounted = false;
     };
   }, [activeId]);
 
+  const selectConversation = (convId: number) => {
+    if (renamingId !== null || convId === activeId) {
+      setMobileHistoryOpen(false);
+      return;
+    }
+    activeIdRef.current = convId;
+    setIsEditingHeaderTitle(false);
+    setActiveId(convId);
+    setMobileHistoryOpen(false);
+    forceScrollNextRef.current = true;
+  };
+
   const handleNewChat = async () => {
     try {
-      setErrorBanner(null);
-      setLastFailedPrompt(null);
+      setConvError(activeErrorKey, null);
       setIsEditingHeaderTitle(false);
       setRenamingId(null);
       const newConv = await conversationService.createConversation({ title: 'New Chat' });
@@ -241,10 +356,10 @@ function ChatWorkspace() {
       setActiveId(newConv.id);
       setActiveDetail(newDetail);
       setProposals([]);
-      setHistoryOpen(false);
-      setTimeout(() => textareaRef.current?.focus(), 100);
+      setMobileHistoryOpen(false);
+      setTimeout(() => textareaRef.current?.focus(), 80);
     } catch (err) {
-      setErrorBanner(getErrorMessage(err, 'Failed to create conversation.'));
+      setConvError(activeErrorKey, getErrorMessage(err, 'Failed to create conversation.'));
     }
   };
 
@@ -259,7 +374,7 @@ function ChatWorkspace() {
 
     try {
       setIsSavingTitle(true);
-      setErrorBanner(null);
+      setConvError(String(convId), null);
       const updated = await conversationService.updateConversation(convId, {
         title: trimmed,
       });
@@ -279,46 +394,51 @@ function ChatWorkspace() {
       setRenamingId(null);
       setIsEditingHeaderTitle(false);
     } catch (err) {
-      setErrorBanner(getErrorMessage(err, 'Failed to rename conversation.'));
+      setConvError(String(convId), getErrorMessage(err, 'Failed to rename conversation.'));
     } finally {
       setIsSavingTitle(false);
     }
   };
 
-  const handleDeleteConversation = async (convId: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!confirm('Delete this conversation?')) return;
+  const executeDeleteConversation = async () => {
+    if (!pendingDeleteConv) return;
+    const targetId = pendingDeleteConv.id;
+    setIsDeletingConv(true);
     try {
-      await conversationService.deleteConversation(convId);
-      const remaining = conversations.filter((c) => c.id !== convId);
+      await conversationService.deleteConversation(targetId);
+      const remaining = conversations.filter((c) => c.id !== targetId);
       setConversations(remaining);
-      if (activeId === convId) {
+      setPendingDeleteConv(null);
+      if (activeIdRef.current === targetId) {
         if (remaining.length > 0) {
+          activeIdRef.current = remaining[0].id;
           setActiveId(remaining[0].id);
         } else {
-          setActiveId(null);
+          activeIdRef.current = null;
           activeDetailRef.current = null;
+          setActiveId(null);
           setActiveDetail(null);
+          setProposals([]);
         }
       }
     } catch (err) {
-      setErrorBanner(getErrorMessage(err, 'Failed to delete conversation.'));
+      setConvError(activeErrorKey, getErrorMessage(err, 'Failed to delete conversation.'));
+    } finally {
+      setIsDeletingConv(false);
     }
   };
 
   const handleSendMessage = async (textToSend?: string) => {
     const content = (textToSend ?? inputContent).trim();
-    if (!content || isSending) return;
+    if (!content || isActiveSending) return;
 
-    setErrorBanner(null);
-    setLastFailedPrompt(null);
-    setInputContent('');
-
-    let currentConvId = activeId;
+    let currentConvId = activeIdRef.current;
     let targetConv = activeDetailRef.current;
 
     if (!currentConvId || !targetConv) {
       try {
+        setIsInitializingConv(true);
+        setConvError('new', null);
         const newConv = await conversationService.createConversation({
           title: 'New Chat',
         });
@@ -329,12 +449,23 @@ function ChatWorkspace() {
         setConversations((prev) => [newConv, ...prev.filter((c) => c.id !== newConv.id)]);
         setActiveId(newConv.id);
         setActiveDetail(targetConv);
+        setIsDesktopHistoryOpen(true);
       } catch (err) {
-        setErrorBanner(getErrorMessage(err, 'Failed to initialize conversation.'));
-        setInputContent(content);
-        setLastFailedPrompt(content);
+        setConvError('new', getErrorMessage(err, 'Failed to initialize conversation.'));
+        setConvFailedPrompt('new', content);
+        if (!textToSend) setInputContent(content);
+        setIsInitializingConv(false);
         return;
+      } finally {
+        setIsInitializingConv(false);
       }
+    }
+
+    const convKey = String(currentConvId);
+    setConvError(convKey, null);
+    setConvFailedPrompt(convKey, null);
+    if (!textToSend) {
+      setInputContent('');
     }
 
     const tempUserMsg: ConversationMessage = {
@@ -349,9 +480,13 @@ function ChatWorkspace() {
       ...targetConv,
       messages: [...targetConv.messages.filter((m) => m.id >= 0), tempUserMsg],
     };
-    activeDetailRef.current = optimisticDetail;
-    setActiveDetail(optimisticDetail);
-    setIsSending(true);
+    if (activeIdRef.current === currentConvId) {
+      activeDetailRef.current = optimisticDetail;
+      setActiveDetail(optimisticDetail);
+      forceScrollNextRef.current = true;
+    }
+
+    setSendingConvIds((prev) => ({ ...prev, [currentConvId!]: true }));
 
     try {
       const result = await conversationService.sendMessage(currentConvId, {
@@ -361,10 +496,10 @@ function ChatWorkspace() {
 
       const resolvedTitle = result.conversation_title || targetConv.title;
 
-      // Only mutate active thread state if the user is still viewing this conversation
+      // Only mutate visible thread state if user is still viewing this exact conversation
       if (activeIdRef.current === currentConvId) {
         setActiveDetail((prev) => {
-          const base = prev && prev.id === currentConvId ? prev : targetConv;
+          const base = prev && prev.id === currentConvId ? prev : targetConv!;
           const filtered = base.messages.filter((m) => m.id !== tempUserMsg.id);
           const updated: ConversationDetail = {
             ...base,
@@ -396,8 +531,8 @@ function ChatWorkspace() {
       );
       setConversations(updatedList);
     } catch (err) {
-      setErrorBanner(getErrorMessage(err, 'Failed to get a response from AI Mentor.'));
-      setLastFailedPrompt(content);
+      setConvError(convKey, getErrorMessage(err, 'Failed to get a response from AI Mentor.'));
+      setConvFailedPrompt(convKey, content);
       if (activeIdRef.current === currentConvId) {
         setActiveDetail((prev) => {
           if (!prev || prev.id !== currentConvId) return prev;
@@ -408,205 +543,246 @@ function ChatWorkspace() {
           activeDetailRef.current = cleaned;
           return cleaned;
         });
-      }
-      if (!textToSend) {
-        setInputContent(content);
+        if (!textToSend) {
+          setInputContent(content);
+        }
       }
     } finally {
-      setIsSending(false);
+      setSendingConvIds((prev) => {
+        const next = { ...prev };
+        delete next[currentConvId!];
+        return next;
+      });
       setTimeout(() => textareaRef.current?.focus(), 50);
     }
   };
 
   const handleApproveProposal = async (proposalId: number) => {
-    if (!activeId) return;
+    const targetConvId = activeIdRef.current;
+    if (!targetConvId) return;
     try {
-      setErrorBanner(null);
-      const response = await actionService.approveProposal(activeId, proposalId);
-      setProposals((prev) =>
-        prev.map((p) => (p.id === proposalId ? response.proposal : p))
-      );
+      setConvError(String(targetConvId), null);
+      const response = await actionService.approveProposal(targetConvId, proposalId);
+      if (activeIdRef.current === targetConvId) {
+        setProposals((prev) =>
+          prev.map((p) => (p.id === proposalId ? response.proposal : p))
+        );
+      }
     } catch (err) {
-      setErrorBanner(getErrorMessage(err, 'Failed to approve action proposal.'));
+      setConvError(
+        String(targetConvId),
+        getErrorMessage(err, 'Failed to approve action proposal.')
+      );
     }
   };
 
   const handleRejectProposal = async (proposalId: number) => {
-    if (!activeId) return;
+    const targetConvId = activeIdRef.current;
+    if (!targetConvId) return;
     try {
-      setErrorBanner(null);
-      const updated = await actionService.rejectProposal(activeId, proposalId);
-      setProposals((prev) =>
-        prev.map((p) => (p.id === proposalId ? updated : p))
-      );
+      setConvError(String(targetConvId), null);
+      const updated = await actionService.rejectProposal(targetConvId, proposalId);
+      if (activeIdRef.current === targetConvId) {
+        setProposals((prev) =>
+          prev.map((p) => (p.id === proposalId ? updated : p))
+        );
+      }
     } catch (err) {
-      setErrorBanner(getErrorMessage(err, 'Failed to reject action proposal.'));
+      setConvError(
+        String(targetConvId),
+        getErrorMessage(err, 'Failed to reject action proposal.')
+      );
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSendMessage();
+      void handleSendMessage();
     }
+  };
+
+  const renderConversationRow = (conv: Conversation) => {
+    const isActive = conv.id === activeId;
+    const isRenaming = renamingId === conv.id;
+    const isSendingHere = Boolean(sendingConvIds[conv.id]);
+
+    return (
+      <div
+        key={conv.id}
+        onClick={() => selectConversation(conv.id)}
+        className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-md)] cursor-pointer border transition-colors text-[13px] ${
+          isActive
+            ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[var(--brand-border)] font-medium'
+            : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]/60'
+        }`}
+      >
+        {isRenaming ? (
+          <input
+            type="text"
+            value={renameDraft}
+            autoFocus
+            maxLength={150}
+            disabled={isSavingTitle}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => setRenameDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                cancelRenameRef.current = false;
+                void handleRenameConversation(conv.id, renameDraft);
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                cancelRenameRef.current = true;
+                setRenamingId(null);
+              }
+            }}
+            onBlur={() => {
+              if (cancelRenameRef.current) {
+                cancelRenameRef.current = false;
+                return;
+              }
+              void handleRenameConversation(conv.id, renameDraft);
+            }}
+            aria-label="Conversation title"
+            className="w-full min-w-0 px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[13px] text-[var(--text-main)] font-medium focus:outline-none"
+          />
+        ) : (
+          <>
+            <div className="min-w-0 flex-1">
+              <p className="truncate leading-snug">{conv.title}</p>
+              <p className="text-[11px] font-normal text-[var(--text-muted)] mt-0.5 flex items-center gap-1.5">
+                <span>{formatRelativeTime(conv.updated_at)}</span>
+                {isSendingHere && (
+                  <span className="text-[var(--brand-text)] font-medium">· Reply pending</span>
+                )}
+              </p>
+            </div>
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+            >
+              <DropdownMenu
+                align="right"
+                label={`Actions for ${conv.title}`}
+                trigger={
+                  <IconButton label={`Options for ${conv.title}`}>
+                    <MoreHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                  </IconButton>
+                }
+              >
+                <DropdownMenuItem
+                  icon={<Pencil className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    cancelRenameRef.current = false;
+                    setRenamingId(conv.id);
+                    setRenameDraft(conv.title);
+                  }}
+                >
+                  Rename
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  danger
+                  icon={<Trash2 className="w-3.5 h-3.5" />}
+                  onClick={() => setPendingDeleteConv(conv)}
+                >
+                  Delete conversation
+                </DropdownMenuItem>
+              </DropdownMenu>
+            </div>
+          </>
+        )}
+      </div>
+    );
   };
 
   return (
     <div className="relative flex-1 flex h-full min-h-0 overflow-hidden bg-[var(--bg-page)]">
-      {/* Mobile History Drawer Backdrop */}
-      {historyOpen && (
+      {/* Mobile History Overlay */}
+      {mobileHistoryOpen && (
         <div
-          className="fixed inset-0 z-30 bg-zinc-950/40 backdrop-blur-xs lg:hidden"
-          onClick={() => setHistoryOpen(false)}
+          className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setMobileHistoryOpen(false)}
         />
       )}
 
-      {/* Conversations Column (Header pinned at top; only list scrolls) */}
+      {/* Collapsible Conversation History Rail */}
       <aside
-        className={`w-72 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-page)] flex flex-col h-full min-h-0 ${
-          historyOpen
-            ? 'fixed inset-y-0 right-0 z-40 shadow-2xl lg:static lg:shadow-none'
-            : 'hidden lg:flex'
+        aria-label="Conversation history"
+        className={`w-64 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-page)] flex flex-col h-full min-h-0 ${
+          mobileHistoryOpen
+            ? 'fixed inset-y-0 left-0 z-40 shadow-[var(--shadow-popover)] lg:static lg:shadow-none'
+            : isDesktopHistoryOpen
+              ? 'hidden lg:flex'
+              : 'hidden'
         }`}
       >
-        <div className="h-14 shrink-0 px-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold text-[var(--text-main)]">Chats</h2>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={handleNewChat}
-              type="button"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
+        <div className="h-14 shrink-0 px-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+          <span className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+            Conversations
+          </span>
+          <div className="flex items-center gap-1">
+            <Button variant="primary" size="sm" onClick={() => void handleNewChat()}>
+              <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+              <span>New</span>
+            </Button>
+            <IconButton
+              label="Close conversation history"
+              onClick={() => setMobileHistoryOpen(false)}
+              className="lg:hidden"
             >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 4v16m8-8H4" />
-              </svg>
-              <span>New chat</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setHistoryOpen(false)}
-              aria-label="Close chats panel"
-              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] lg:hidden cursor-pointer"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+              <X className="w-4 h-4" aria-hidden="true" />
+            </IconButton>
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1">
+        <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1">
           {isLoadingList ? (
-            <div className="p-4 text-center text-xs text-[var(--text-muted)]">
-              Loading chats...
+            <div className="p-4 text-center text-[12px] text-[var(--text-muted)]">
+              Loading conversations...
             </div>
           ) : conversations.length === 0 ? (
-            <div className="p-5 text-center text-xs text-[var(--text-muted)] space-y-1">
+            <div className="p-4 text-center text-[12px] text-[var(--text-muted)] space-y-1">
               <p>No conversations yet.</p>
-              <p>Start a new chat to plan your next milestone.</p>
+              <p>Start typing below to begin planning or studying.</p>
             </div>
           ) : (
-            conversations.map((conv) => {
-              const isActive = conv.id === activeId;
-              const isRenaming = renamingId === conv.id;
-              return (
-                <div
-                  key={conv.id}
-                  onClick={() => {
-                    if (isRenaming) return;
-                    activeIdRef.current = conv.id;
-                    setIsEditingHeaderTitle(false);
-                    setActiveId(conv.id);
-                    setHistoryOpen(false);
-                  }}
-                  className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer border transition-colors text-xs ${
-                    isActive
-                      ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[var(--brand-border)] font-semibold'
-                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]/60'
-                  }`}
-                >
-                  {isRenaming ? (
-                    <input
-                      type="text"
-                      value={renameDraft}
-                      autoFocus
-                      maxLength={150}
-                      disabled={isSavingTitle}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => setRenameDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          cancelRenameRef.current = false;
-                          handleRenameConversation(conv.id, renameDraft);
-                        } else if (e.key === 'Escape') {
-                          e.preventDefault();
-                          cancelRenameRef.current = true;
-                          setRenamingId(null);
-                        }
-                      }}
-                      onBlur={() => {
-                        if (cancelRenameRef.current) {
-                          cancelRenameRef.current = false;
-                          return;
-                        }
-                        handleRenameConversation(conv.id, renameDraft);
-                      }}
-                      aria-label="Conversation title"
-                      className="w-full min-w-0 px-2 py-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-page)] text-xs text-[var(--text-main)] font-medium focus:outline-none"
-                    />
-                  ) : (
-                    <>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate leading-snug">{conv.title}</p>
-                        <p className="text-[10px] font-normal text-[var(--text-muted)] mt-0.5">
-                          {formatRelativeTime(conv.updated_at)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            cancelRenameRef.current = false;
-                            setRenamingId(conv.id);
-                            setRenameDraft(conv.title);
-                          }}
-                          aria-label="Rename conversation"
-                          title="Rename conversation"
-                          className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-                        >
-                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => handleDeleteConversation(conv.id, e)}
-                          aria-label="Delete conversation"
-                          title="Delete conversation"
-                          className="p-1 rounded text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                        >
-                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                          </svg>
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })
+            conversations.map(renderConversationRow)
           )}
         </div>
       </aside>
 
-      {/* Active Chat Column (Pinned Header + Independent Scroll + Pinned Composer) */}
-      <div className="flex-1 flex flex-col h-full min-h-0 min-w-0 bg-[var(--bg-surface)]">
-        {/* Pinned Chat Header */}
-        <div className="h-14 shrink-0 px-4 sm:px-6 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
+      {/* Main Conversation Column */}
+      <div className="flex-1 flex flex-col h-full min-h-0 min-w-0 bg-[var(--bg-surface)] relative">
+        {/* Compact Conversation Header */}
+        <header className="h-14 shrink-0 px-4 sm:px-5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="w-2 h-2 rounded-full bg-[var(--brand-highlight)] shrink-0" />
+            <IconButton
+              label={
+                isDesktopHistoryOpen
+                  ? 'Collapse conversation history'
+                  : 'Show conversation history'
+              }
+              onClick={() => setIsDesktopHistoryOpen((prev) => !prev)}
+              className="hidden lg:inline-flex"
+            >
+              {isDesktopHistoryOpen ? (
+                <PanelLeftClose className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </IconButton>
+
+            <IconButton
+              label="Open conversation history"
+              onClick={() => setMobileHistoryOpen(true)}
+              className="lg:hidden"
+            >
+              <Menu className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </IconButton>
+
             {activeDetail && isEditingHeaderTitle ? (
               <div className="flex items-center gap-1.5 min-w-0 flex-1 max-w-md">
                 <input
@@ -619,155 +795,173 @@ function ChatWorkspace() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      handleRenameConversation(activeDetail.id, headerTitleDraft);
+                      void handleRenameConversation(activeDetail.id, headerTitleDraft);
                     } else if (e.key === 'Escape') {
                       e.preventDefault();
                       setIsEditingHeaderTitle(false);
                     }
                   }}
                   aria-label="Edit active conversation title"
-                  className="w-full min-w-0 px-2.5 py-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-page)] text-sm font-medium text-[var(--text-main)] focus:outline-none"
+                  className="w-full min-w-0 px-2.5 py-1 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--bg-page)] text-[13px] font-medium text-[var(--text-main)] focus:outline-none"
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   disabled={isSavingTitle}
-                  onClick={() => handleRenameConversation(activeDetail.id, headerTitleDraft)}
-                  className="px-2.5 py-1 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-medium shrink-0 cursor-pointer"
+                  onClick={() => void handleRenameConversation(activeDetail.id, headerTitleDraft)}
                 >
                   Save
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   disabled={isSavingTitle}
                   onClick={() => setIsEditingHeaderTitle(false)}
-                  className="px-2 py-1 rounded-lg border border-[var(--border-subtle)] text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0 cursor-pointer"
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             ) : (
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="text-sm font-semibold text-[var(--text-main)] truncate">
+                <h1 className="text-[14px] font-semibold text-[var(--text-main)] truncate">
                   {activeDetail?.title || 'AI Mentor'}
                 </h1>
                 {activeDetail && (
-                  <button
-                    type="button"
+                  <IconButton
+                    label="Rename active conversation"
                     onClick={() => {
                       setHeaderTitleDraft(activeDetail.title);
                       setIsEditingHeaderTitle(true);
                     }}
-                    aria-label="Rename active conversation"
-                    title="Rename conversation"
-                    className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors shrink-0 cursor-pointer"
+                    className="shrink-0"
                   >
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                  </button>
+                    <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  </IconButton>
                 )}
               </div>
             )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsDocModalOpen(true)}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                activeDocument
-                  ? 'border-[var(--brand-border)] bg-[var(--brand-soft)] text-[var(--brand-text)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)]'
-              }`}
-            >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <span>Documents</span>
-              {activeDocument && <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)]" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setHistoryOpen(true)}
-              className="lg:hidden px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] cursor-pointer"
-            >
-              Chats
-            </button>
-          </div>
-        </div>
-
-        {/* Optional Error Banner */}
-        {errorBanner && (
-          <div
-            role="alert"
-            className="shrink-0 mx-4 sm:mx-6 mt-3 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-3"
-          >
-            <span className="min-w-0 flex-1">{errorBanner}</span>
-            <div className="flex items-center gap-2 shrink-0">
-              {lastFailedPrompt && !isSending && (
-                <button
-                  type="button"
-                  onClick={() => handleSendMessage(lastFailedPrompt)}
-                  className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-semibold transition-colors cursor-pointer"
-                >
-                  Retry
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setErrorBanner(null);
-                  setLastFailedPrompt(null);
-                }}
-                aria-label="Dismiss error"
-                className="font-semibold hover:opacity-75 cursor-pointer"
+            {!isDesktopHistoryOpen && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleNewChat()}
+                className="hidden lg:inline-flex"
               >
-                Dismiss
-              </button>
-            </div>
+                <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                <span>New chat</span>
+              </Button>
+            )}
+
+            <Button
+              variant={activeDocument ? 'secondary' : 'ghost'}
+              size="sm"
+              onClick={() => setIsDocDrawerOpen(true)}
+              className={
+                activeDocument ? 'border-[var(--brand-border)] text-[var(--brand-text)]' : ''
+              }
+            >
+              <FileText className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>{activeDocument ? '1 Document' : 'Documents'}</span>
+            </Button>
+
+            {activeDetail && (
+              <DropdownMenu
+                align="right"
+                label="Conversation options"
+                trigger={
+                  <IconButton label="Conversation options">
+                    <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                  </IconButton>
+                }
+              >
+                <DropdownMenuItem
+                  icon={<Pencil className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    setHeaderTitleDraft(activeDetail.title);
+                    setIsEditingHeaderTitle(true);
+                  }}
+                >
+                  Rename conversation
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  danger
+                  icon={<Trash2 className="w-3.5 h-3.5" />}
+                  onClick={() => setPendingDeleteConv(activeDetail)}
+                >
+                  Delete conversation
+                </DropdownMenuItem>
+              </DropdownMenu>
+            )}
+          </div>
+        </header>
+
+        {/* Error Alert */}
+        {activeErrorBanner && (
+          <div className="shrink-0 px-4 sm:px-6 pt-3 max-w-[808px] w-full mx-auto">
+            <InlineAlert
+              variant="error"
+              message={activeErrorBanner}
+              action={
+                activeFailedPrompt && !isActiveSending ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleSendMessage(activeFailedPrompt)}
+                  >
+                    Retry
+                  </Button>
+                ) : undefined
+              }
+              onDismiss={() => {
+                setConvError(activeErrorKey, null);
+                setConvFailedPrompt(activeErrorKey, null);
+              }}
+            />
           </div>
         )}
 
-        {/* Independently Scrollable Message Thread */}
+        {/* Independently Scrollable Thread */}
         <div
           ref={messagesScrollRef}
-          className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"
+          onScroll={handleThreadScroll}
+          className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-6"
         >
           {isLoadingDetail ? (
-            <div className="flex items-center justify-center h-full text-xs text-[var(--text-muted)]">
+            <div className="flex items-center justify-center h-full text-[13px] text-[var(--text-muted)]">
               Loading conversation...
             </div>
           ) : !activeDetail || timelineItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center min-h-[55vh] text-center max-w-xl mx-auto space-y-6">
-              <div className="w-11 h-11 rounded-2xl bg-[var(--brand-navy)] dark:bg-[var(--bg-subtle)] border border-[var(--brand-border)] flex items-center justify-center text-white">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
+            <div className="flex flex-col items-center justify-center min-h-[55vh] text-center max-w-[660px] mx-auto space-y-6">
+              <div className="w-11 h-11 rounded-[var(--radius-lg)] bg-[var(--brand-soft)] border border-[var(--brand-border)] flex items-center justify-center text-[var(--brand-text)]">
+                <Sparkles className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
               </div>
 
               <div className="space-y-1.5">
-                <h2 className="text-lg font-semibold text-[var(--text-main)]">
+                <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--text-main)]">
                   How can I help with your learning?
                 </h2>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-                  Plan a roadmap, analyze a document, or review difficult concepts.
+                <p className="text-[14px] text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
+                  Plan a roadmap grounded in your verified profile, analyze an attached document, or study a complex concept.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full text-left">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full text-left">
                 {PROMPT_SUGGESTIONS.map((item, idx) => (
                   <button
                     key={idx}
                     type="button"
-                    disabled={isSending}
-                    onClick={() => handleSendMessage(item.prompt)}
-                    className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] disabled:opacity-50 transition-colors text-left cursor-pointer"
+                    disabled={isActiveSending}
+                    onClick={() => void handleSendMessage(item.prompt)}
+                    className="p-3.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-page)]/60 hover:bg-[var(--bg-subtle)]/60 hover:border-[var(--border-strong)] disabled:opacity-50 transition-colors text-left cursor-pointer space-y-1"
                   >
-                    <h3 className="text-xs font-semibold text-[var(--text-main)]">
+                    <h3 className="text-[13px] font-semibold text-[var(--text-main)]">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-[var(--text-muted)] mt-1 line-clamp-2">
+                    <p className="text-[12px] text-[var(--text-muted)] line-clamp-2 leading-relaxed">
                       {item.description}
                     </p>
                   </button>
@@ -775,11 +969,11 @@ function ChatWorkspace() {
               </div>
             </div>
           ) : (
-            <div className="max-w-3xl mx-auto space-y-5">
+            <div className="max-w-[760px] mx-auto space-y-6">
               {timelineItems.map((item) => {
                 if (item.kind === 'proposal') {
                   return (
-                    <div key={item.key} className="pl-0 sm:pl-10">
+                    <div key={item.key}>
                       <ActionProposalCard
                         proposal={item.proposal}
                         onApprove={handleApproveProposal}
@@ -798,200 +992,211 @@ function ChatWorkspace() {
                 const quiz = !isUser ? questionnairesByMsgId[msg.id] : undefined;
                 const isQuizSubmitted = Boolean(submittedQuizMsgIds[msg.id]);
                 const timeLabel = formatMessageTime(msg.created_at);
-                return (
-                  <div key={item.key} className="space-y-2">
-                    <div
-                      className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
-                    >
-                      {!isUser && (
-                        <div className="w-7 h-7 rounded-lg bg-[var(--brand-navy)] dark:bg-[var(--bg-subtle)] border border-[var(--brand-border)] text-white flex-shrink-0 flex items-center justify-center text-[11px] font-bold mt-0.5">
-                          AI
-                        </div>
-                      )}
 
-                      <div
-                        className={`min-w-0 rounded-2xl px-4 py-3 text-sm leading-relaxed max-w-[88%] sm:max-w-[84%] ${
-                          isUser
-                            ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
-                            : 'bg-[var(--bg-page)] text-[var(--text-main)] border border-[var(--border-subtle)]'
-                        }`}
-                      >
-                        <div
-                          className={`flex items-center justify-between gap-4 mb-1 text-[10px] font-medium ${
-                            isUser
-                              ? 'text-[var(--brand-on-accent)] opacity-85'
-                              : 'text-[var(--text-muted)]'
-                          }`}
-                        >
-                          <span>{isUser ? 'You' : 'Masar AI'}</span>
-                          {timeLabel && <span>{timeLabel}</span>}
-                        </div>
-
-                        {isUser ? (
-                          <div className="whitespace-pre-wrap break-words text-xs sm:text-sm leading-relaxed">
-                            {msg.content}
-                          </div>
-                        ) : (
-                          <div className="text-xs sm:text-sm min-w-0 overflow-hidden">
-                            <MarkdownRenderer content={msg.content} />
+                if (isUser) {
+                  return (
+                    <div key={item.key} className="flex justify-end">
+                      <div className="max-w-[85%] sm:max-w-[75%] rounded-[var(--radius-lg)] bg-[var(--bg-subtle)] border border-[var(--border-subtle)] px-4 py-2.5 text-[14px] text-[var(--text-main)] leading-relaxed space-y-1">
+                        <div className="whitespace-pre-wrap break-words">{msg.content}</div>
+                        {timeLabel && (
+                          <div className="text-[11px] text-[var(--text-muted)] text-right font-mono">
+                            {timeLabel}
                           </div>
                         )}
                       </div>
                     </div>
+                  );
+                }
+
+                return (
+                  <div key={item.key} className="space-y-3">
+                    {/* Open Readable Assistant Prose */}
+                    <article className="space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-2 text-[12px]">
+                        <span className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand-text)] shrink-0">
+                          <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                        <span className="font-semibold text-[var(--text-main)]">Masar AI</span>
+                        {timeLabel && (
+                          <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                            {timeLabel}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="pl-0 sm:pl-8 min-w-0 overflow-hidden">
+                        <MarkdownRenderer content={msg.content} />
+                      </div>
+                    </article>
 
                     {quiz && !isQuizSubmitted && (
-                      <div className="pl-10">
+                      <div className="pl-0 sm:pl-8">
                         <PlanningQuizCard
                           questionnaire={quiz}
-                          disabled={isSending}
+                          disabled={isActiveSending}
                           onSubmit={(formattedAnswers) => {
                             setSubmittedQuizMsgIds((prev) => ({ ...prev, [msg.id]: true }));
-                            handleSendMessage(formattedAnswers);
+                            void handleSendMessage(formattedAnswers);
                           }}
                         />
                       </div>
                     )}
 
                     {quiz && isQuizSubmitted && (
-                      <div className="pl-10">
-                        <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2 text-xs text-[var(--text-muted)]">
-                          <span className="h-2 w-2 rounded-full bg-[var(--brand-highlight)]" />
-                          <span>
-                            Submitted {quiz.questions.length} planning{' '}
-                            {quiz.questions.length === 1 ? 'answer' : 'answers'}
-                          </span>
-                        </div>
+                      <div className="pl-0 sm:pl-8">
+                        <Badge variant="success" dot>
+                          Submitted {quiz.questions.length} planning{' '}
+                          {quiz.questions.length === 1 ? 'answer' : 'answers'}
+                        </Badge>
                       </div>
                     )}
                   </div>
                 );
               })}
 
-              {activeDetail.messages.length > 0 && !isSending && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
+              {activeDetail.messages.length > 0 && !isActiveSending && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 pl-0 sm:pl-8">
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() =>
-                      handleSendMessage(
+                      void handleSendMessage(
                         'What are the key trade-offs and edge cases to consider?'
                       )
                     }
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                   >
                     Explore trade-offs
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() =>
-                      handleSendMessage(
-                        'Give me 3 hands-on exercises for this topic.'
-                      )
+                      void handleSendMessage('Give me 3 hands-on exercises for this topic.')
                     }
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                   >
                     Hands-on exercises
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() =>
-                      handleSendMessage(
-                        'Propose this as a structured learning journey with sections and topics in Masar.'
+                      void handleSendMessage(
+                        'Propose this as a structured learning journey with phases and topics in Masar.'
                       )
                     }
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                   >
                     Create roadmap proposal
-                  </button>
+                  </Button>
                 </div>
               )}
 
-              {isSending && (
-                <div className="flex gap-3 justify-start">
-                  <div className="w-7 h-7 rounded-lg bg-[var(--brand-navy)] dark:bg-[var(--bg-subtle)] border border-[var(--brand-border)] text-white flex-shrink-0 flex items-center justify-center text-[11px] font-bold">
-                    AI
-                  </div>
-                  <div className="rounded-2xl px-4 py-3 bg-[var(--bg-page)] text-[var(--text-muted)] border border-[var(--border-subtle)] text-xs flex items-center gap-2.5">
-                    <span className="inline-flex gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse [animation-delay:150ms]" />
-                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse [animation-delay:300ms]" />
-                    </span>
-                    <span>
-                      {sendingElapsedSec >= 8
-                        ? `Generating detailed response (${sendingElapsedSec}s)...`
-                        : 'Masar AI is thinking...'}
-                    </span>
-                  </div>
+              {isActiveSending && (
+                <div className="flex items-center gap-2.5 text-[13px] text-[var(--text-muted)] pl-0 sm:pl-8 py-2">
+                  <span className="inline-flex gap-1" aria-hidden="true">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse [animation-delay:150ms]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse [animation-delay:300ms]" />
+                  </span>
+                  <span>
+                    {sendingElapsedSec >= 8
+                      ? `Generating detailed response (${sendingElapsedSec}s)...`
+                      : 'Masar AI is thinking...'}
+                  </span>
                 </div>
               )}
             </div>
           )}
         </div>
 
+        {/* Floating Jump-to-Latest Pill when scrolled up */}
+        {!isNearBottom && timelineItems.length > 0 && (
+          <div className="absolute bottom-28 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => scrollToBottom('smooth')}
+              className="pointer-events-auto shadow-[var(--shadow-popover)] rounded-full"
+            >
+              <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Latest messages</span>
+            </Button>
+          </div>
+        )}
+
         {/* Pinned Bottom Composer */}
-        <div className="shrink-0 px-4 sm:px-6 lg:px-8 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          <div className="max-w-3xl mx-auto space-y-2">
+        <div className="shrink-0 px-4 sm:px-6 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          <div className="max-w-[760px] mx-auto space-y-2">
             {activeDocument && (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--brand-soft)] border border-[var(--brand-border)] text-xs text-[var(--brand-text)]">
-                <span className="font-medium truncate max-w-xs">
-                  Attached: {activeDocument.filename}
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[12px] text-[var(--brand-text)]">
+                <span className="inline-flex items-center gap-1.5 font-medium truncate">
+                  <Paperclip className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Context: {activeDocument.filename}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setActiveDocument(null)}
                   aria-label="Detach document"
-                  className="ml-auto text-xs font-semibold hover:opacity-75 cursor-pointer"
+                  className="text-[12px] font-medium hover:underline shrink-0 cursor-pointer"
                 >
                   Remove
                 </button>
               </div>
             )}
 
-            <div className="flex items-end gap-2 bg-[var(--bg-page)] rounded-xl border border-[var(--border-subtle)] focus-within:border-[var(--brand-accent)]  transition-colors p-2">
-              <button
-                type="button"
-                onClick={() => setIsDocModalOpen(true)}
-                disabled={isSending}
-                title="Attach document"
-                aria-label="Attach document"
-                className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors flex-shrink-0 cursor-pointer"
+            <div className="flex items-end gap-2 bg-[var(--bg-page)] rounded-[var(--radius-lg)] border border-[var(--border-subtle)] focus-within:border-[var(--brand-accent)] focus-within:ring-2 focus-within:ring-[var(--brand-accent)]/20 transition-all p-2">
+              <IconButton
+                label="Attach document context"
+                disabled={isActiveSending}
+                onClick={() => setIsDocDrawerOpen(true)}
+                className="shrink-0"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-                </svg>
-              </button>
+                <Paperclip className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </IconButton>
 
               <textarea
                 ref={textareaRef}
                 value={inputContent}
                 onChange={(e) => setInputContent(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask AI Mentor about your learning goals..."
+                placeholder="Ask AI Mentor about your learning goals, roadmap, or attached documents..."
                 rows={1}
-                disabled={isSending}
-                className="flex-1 bg-transparent text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-sm resize-none focus:outline-none px-2 py-1.5 max-h-32"
+                disabled={isActiveSending}
+                className="flex-1 bg-transparent text-[var(--text-main)] placeholder:text-[var(--text-muted)] text-[14px] resize-none focus:outline-none px-1.5 py-1.5 max-h-40 overflow-y-auto leading-relaxed"
               />
 
-              <button
-                onClick={() => handleSendMessage()}
-                disabled={!inputContent.trim() || isSending}
-                type="button"
-                className="px-4 py-2 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-40 text-white dark:text-white font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleSendMessage()}
+                disabled={!inputContent.trim() || isActiveSending}
+                isLoading={isActiveSending}
+                className="shrink-0"
               >
-                <span>{isSending ? 'Sending...' : 'Send'}</span>
-              </button>
+                {!isActiveSending && <Send className="w-3.5 h-3.5" aria-hidden="true" />}
+                <span>{isActiveSending ? 'Thinking' : 'Send'}</span>
+              </Button>
             </div>
 
-            <p className="text-[11px] text-[var(--text-muted)] px-1">
-              Enter to send · Shift + Enter for new line
-            </p>
+            <div className="flex items-center justify-between px-1 text-[11px] text-[var(--text-muted)]">
+              <span>Enter to send · Shift + Enter for new line</span>
+              {activeDocument && (
+                <button
+                  type="button"
+                  onClick={() => setIsDocDrawerOpen(true)}
+                  className="text-[var(--brand-text)] hover:underline cursor-pointer"
+                >
+                  Change attached document
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
+      {/* Document Context Drawer */}
       <DocumentManagerModal
-        isOpen={isDocModalOpen}
-        onClose={() => setIsDocModalOpen(false)}
+        isOpen={isDocDrawerOpen}
+        onClose={() => setIsDocDrawerOpen(false)}
         activeDocumentId={activeDocument?.id || null}
         onSelectDocument={(doc) => setActiveDocument(doc)}
         onAttachAndPlan={(doc) => {
@@ -1000,6 +1205,22 @@ function ChatWorkspace() {
           setInputContent(prompt);
           setTimeout(() => textareaRef.current?.focus(), 50);
         }}
+      />
+
+      {/* Delete Conversation Confirmation */}
+      <ConfirmDialog
+        open={pendingDeleteConv !== null}
+        onClose={() => setPendingDeleteConv(null)}
+        onConfirm={executeDeleteConversation}
+        title="Delete conversation"
+        description={
+          pendingDeleteConv
+            ? `Delete "${pendingDeleteConv.title}" and its chat history? Any roadmaps or profile changes you already approved remain saved.`
+            : ''
+        }
+        confirmLabel="Delete"
+        variant="danger"
+        isLoading={isDeletingConv}
       />
     </div>
   );

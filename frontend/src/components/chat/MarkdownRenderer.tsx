@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import { consumeTableBlock, TableAlignment } from '@/lib/markdownTables';
 
 interface MarkdownRendererProps {
@@ -10,6 +11,19 @@ interface MarkdownRendererProps {
 interface CodeBlockProps {
   language: string;
   code: string;
+}
+
+function sanitizeLinkUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('#')
+  ) {
+    return trimmed;
+  }
+  return '#';
 }
 
 const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
@@ -23,35 +37,36 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
         setTimeout(() => setCopied(false), 2000);
       }
     } catch {
-      // Fallback
+      // Clipboard API unavailable
     }
   };
 
   return (
-    <div className="my-3 rounded-xl overflow-hidden border border-slate-700/60 bg-slate-950 shadow-sm text-xs">
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-slate-900 border-b border-slate-800 text-[11px] text-slate-400 font-mono">
-        <span className="uppercase font-semibold tracking-wider text-[var(--brand-highlight)]">
+    <div className="my-3.5 rounded-[var(--radius-md)] overflow-hidden border border-[var(--border-subtle)] bg-[#0F1219] text-[13px] max-w-full">
+      <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#161B26] border-b border-white/10 text-[11px] text-slate-400 font-mono">
+        <span className="uppercase font-medium tracking-wider text-slate-300">
           {language || 'code'}
         </span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
           title="Copy to clipboard"
         >
           {copied ? (
-            <span className="text-[var(--status-success-dot)] font-semibold">Copied</span>
+            <>
+              <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={2.2} aria-hidden="true" />
+              <span className="text-emerald-400 font-medium">Copied</span>
+            </>
           ) : (
-            <span className="inline-flex items-center gap-1">
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-              </svg>
-              Copy
-            </span>
+            <>
+              <Copy className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Copy</span>
+            </>
           )}
         </button>
       </div>
-      <pre className="p-3.5 overflow-x-auto font-mono text-slate-200 leading-relaxed text-[11.5px]">
+      <pre className="p-3.5 overflow-x-auto font-mono text-slate-100 leading-relaxed text-[12.5px] max-w-full">
         <code>{code}</code>
       </pre>
     </div>
@@ -78,7 +93,6 @@ function getAlignmentClass(alignment: TableAlignment): string {
 }
 
 function renderInlineText(text: string): React.ReactNode[] {
-  // Regex parsing for inline elements: `code`, **bold**, *italic*, [link](url)
   const tokens: React.ReactNode[] = [];
   const inlineRegex = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g;
 
@@ -94,34 +108,35 @@ function renderInlineText(text: string): React.ReactNode[] {
       tokens.push(
         <code
           key={match.index}
-          className="px-1.5 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--brand-text)] font-mono text-[11px] border border-[var(--border-subtle)]"
+          className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] text-[var(--brand-text)] font-mono text-[12.5px] border border-[var(--border-subtle)] break-words"
         >
           {token.slice(1, -1)}
         </code>
       );
     } else if (token.startsWith('**') && token.endsWith('**')) {
       tokens.push(
-        <strong key={match.index} className="font-bold text-slate-900 dark:text-white">
+        <strong key={match.index} className="font-semibold text-[var(--text-main)]">
           {token.slice(2, -2)}
         </strong>
       );
     } else if (token.startsWith('*') && token.endsWith('*')) {
       tokens.push(
-        <em key={match.index} className="italic text-slate-800 dark:text-slate-200">
+        <em key={match.index} className="italic text-[var(--text-main)]">
           {token.slice(1, -1)}
         </em>
       );
     } else if (token.startsWith('[') && token.includes('](')) {
       const closingBracket = token.indexOf('](');
       const linkText = token.slice(1, closingBracket);
-      const linkUrl = token.slice(closingBracket + 2, -1);
+      const linkUrl = sanitizeLinkUrl(token.slice(closingBracket + 2, -1));
+      const isExternal = linkUrl.startsWith('http');
       tokens.push(
         <a
           key={match.index}
           href={linkUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-emerald-600 dark:text-emerald-400 underline hover:text-emerald-500 font-medium"
+          target={isExternal ? '_blank' : undefined}
+          rel={isExternal ? 'noopener noreferrer' : undefined}
+          className="text-[var(--brand-text)] underline underline-offset-2 hover:opacity-80 font-medium break-words"
         >
           {linkText}
         </a>
@@ -138,9 +153,9 @@ function renderInlineText(text: string): React.ReactNode[] {
 }
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) => {
-  // Parse content into blocks (code blocks, headings, lists, tables, paragraphs)
+  const safeContent = typeof content === 'string' ? content : String(content ?? '');
   const blocks: React.ReactNode[] = [];
-  const lines = content.split('\n');
+  const lines = safeContent.split('\n');
   let i = 0;
 
   while (i < lines.length) {
@@ -155,7 +170,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
         codeLines.push(lines[i]);
         i++;
       }
-      i++; // Skip closing ```
+      i++; // Skip closing ``` (or EOF if unclosed)
       blocks.push(
         <CodeBlock
           key={`code-${i}`}
@@ -171,9 +186,8 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
       blocks.push(
         <h3
           key={`h3-${i}`}
-          className="text-sm font-bold text-slate-900 dark:text-white mt-4 mb-2 flex items-center gap-1.5"
+          className="text-[15px] font-semibold text-[var(--text-main)] mt-4 mb-1.5"
         >
-          <span className="text-emerald-500">#</span>
           {renderInlineText(line.slice(4))}
         </h3>
       );
@@ -184,7 +198,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
       blocks.push(
         <h2
           key={`h2-${i}`}
-          className="text-base font-extrabold text-slate-900 dark:text-white mt-5 mb-2.5 pb-1 border-b border-slate-200 dark:border-slate-800"
+          className="text-[16px] font-semibold text-[var(--text-main)] mt-5 mb-2 pb-1.5 border-b border-[var(--border-subtle)]"
         >
           {renderInlineText(line.slice(3))}
         </h2>
@@ -196,7 +210,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
       blocks.push(
         <h1
           key={`h1-${i}`}
-          className="text-lg font-black text-slate-900 dark:text-white mt-6 mb-3"
+          className="text-[18px] font-semibold tracking-[-0.015em] text-[var(--text-main)] mt-5 mb-2.5"
         >
           {renderInlineText(line.slice(2))}
         </h1>
@@ -216,7 +230,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
       blocks.push(
         <blockquote
           key={`quote-${i}`}
-          className="my-3 pl-3.5 border-l-2 border-emerald-500 bg-emerald-500/5 py-1.5 rounded-r-lg text-slate-700 dark:text-slate-300 italic text-xs"
+          className="my-3 pl-3.5 pr-3 py-2 border-l-2 border-[var(--brand-accent)] bg-[var(--bg-subtle)]/60 rounded-r-[var(--radius-sm)] text-[var(--text-muted)] text-[13.5px] leading-relaxed"
         >
           {quoteLines.map((q, idx) => (
             <p key={idx}>{renderInlineText(q)}</p>
@@ -242,12 +256,12 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="my-2.5 space-y-1.5 pl-4 text-xs">
+        <ul key={`ul-${i}`} className="my-2.5 space-y-1.5 pl-5 text-[14px]">
           {listItems.map((item, idx) => (
             <li
               key={idx}
-              style={{ marginLeft: `${item.indent * 0.5}rem` }}
-              className="list-disc text-slate-700 dark:text-slate-300 leading-relaxed"
+              style={{ marginLeft: `${Math.min(item.indent, 8) * 0.45}rem` }}
+              className="list-disc text-[var(--text-main)] leading-[1.6] break-words"
             >
               {renderInlineText(item.text)}
             </li>
@@ -261,14 +275,16 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
     if (/^\s*\d+\.\s+/.test(line)) {
       const listItems: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        const itemText = lines[i].replace(/^\s*\d+\.\s+/, '');
-        listItems.push(itemText);
+        listItems.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
         i++;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="my-2.5 space-y-1.5 pl-4 list-decimal text-xs text-slate-700 dark:text-slate-300">
+        <ol
+          key={`ol-${i}`}
+          className="my-2.5 space-y-1.5 pl-5 list-decimal text-[14px] text-[var(--text-main)]"
+        >
           {listItems.map((item, idx) => (
-            <li key={idx} className="leading-relaxed">
+            <li key={idx} className="leading-[1.6] break-words">
               {renderInlineText(item)}
             </li>
           ))}
@@ -279,9 +295,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
 
     // 6. Tables & horizontal rules
     if (/^(?:---+|___+|\*\*\*+)$/.test(line.trim())) {
-      blocks.push(
-        <hr key={`hr-${i}`} className="my-3 border-[var(--border-subtle)]" />
-      );
+      blocks.push(<hr key={`hr-${i}`} className="my-4 border-[var(--border-subtle)]" />);
       i++;
       continue;
     }
@@ -291,15 +305,15 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
       blocks.push(
         <div
           key={`table-${i}`}
-          className="my-3 w-full max-w-full overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-xs"
+          className="my-3.5 w-full max-w-full overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[13px]"
         >
           <table className="w-full min-w-[420px] border-collapse divide-y divide-[var(--border-subtle)]">
-            <thead className="bg-[var(--bg-subtle)]">
+            <thead className="bg-[var(--bg-subtle)]/75">
               <tr>
                 {parsedTable.headers.map((header, hIdx) => (
                   <th
                     key={hIdx}
-                    className={`px-3.5 py-2.5 text-[11px] font-semibold text-[var(--text-main)] uppercase tracking-wider border-b border-[var(--border-subtle)] ${getAlignmentClass(
+                    className={`px-3.5 py-2.5 text-[12px] font-semibold text-[var(--text-main)] border-b border-[var(--border-subtle)] ${getAlignmentClass(
                       parsedTable.alignments[hIdx] || 'left'
                     )}`}
                   >
@@ -308,11 +322,11 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)] bg-[var(--bg-page)]">
+            <tbody className="divide-y divide-[var(--border-subtle)] bg-[var(--bg-surface)]">
               {parsedTable.rows.map((cells, rIdx) => (
                 <tr
                   key={rIdx}
-                  className="hover:bg-[var(--bg-subtle)]/50 transition-colors"
+                  className="hover:bg-[var(--bg-subtle)]/40 transition-colors"
                 >
                   {cells.map((cell, cIdx) => (
                     <td
@@ -341,12 +355,15 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
     }
 
     blocks.push(
-      <p key={`p-${i}`} className="my-1.5 leading-relaxed text-slate-700 dark:text-slate-200 text-xs">
+      <p
+        key={`p-${i}`}
+        className="my-2 leading-[1.65] text-[var(--text-main)] text-[14px] break-words"
+      >
         {renderInlineText(line)}
       </p>
     );
     i++;
   }
 
-  return <div className="space-y-1">{blocks}</div>;
+  return <div className="space-y-1 min-w-0 max-w-full">{blocks}</div>;
 };
