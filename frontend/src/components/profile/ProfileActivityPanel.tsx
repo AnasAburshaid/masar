@@ -58,7 +58,7 @@ function getEventDotColor(eventType: string): string {
     case 'item_added':
     case 'item_updated':
     default:
-      return 'bg-blue-500';
+      return 'bg-[var(--brand-highlight)]';
   }
 }
 
@@ -131,7 +131,7 @@ export function ProfileActivityPanel({
     <div className="space-y-6">
       {/* Compact Inline Timeline Bar (instead of 4 separate loud boxes) */}
       {timeline && (
-        <section className="rounded-2xl bg-gradient-to-r from-sky-50/70 via-[var(--bg-surface)] to-blue-50/60 dark:from-sky-950/20 dark:via-[var(--bg-surface)] dark:to-blue-950/20 border border-[var(--border-subtle)] px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+        <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
           <div className="pt-1 sm:pt-0">
             <p className="text-[11px] font-medium text-[var(--text-muted)]">Current / Active</p>
             <p className="text-xl font-semibold tabular-nums text-[var(--text-main)] mt-0.5">
@@ -146,7 +146,7 @@ export function ProfileActivityPanel({
           </div>
           <div className="pt-2 sm:pt-0 sm:pl-4">
             <p className="text-[11px] font-medium text-[var(--text-muted)]">Confirmed</p>
-            <p className="text-xl font-semibold tabular-nums text-blue-700 dark:text-blue-400 mt-0.5">
+            <p className="text-xl font-semibold tabular-nums text-[var(--brand-text)] mt-0.5">
               {timeline.confirmed_count}
             </p>
           </div>
@@ -234,7 +234,7 @@ export function ProfileActivityPanel({
                           <button
                             type="button"
                             onClick={() => onInspectItem(linked)}
-                            className="text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
+                            className="text-[11px] font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
                           >
                             View
                           </button>
@@ -282,7 +282,7 @@ export function ProfileActivityPanel({
                         <button
                           type="button"
                           onClick={onJumpToPendingReview}
-                          className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                          className="text-[11px] font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
                         >
                           Review
                         </button>
@@ -290,7 +290,7 @@ export function ProfileActivityPanel({
                         <button
                           type="button"
                           onClick={() => onEditItem(linkedItems[0])}
-                          className="text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                          className="text-[11px] font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
                         >
                           Edit
                         </button>
@@ -311,7 +311,7 @@ export function ProfileActivityPanel({
                             key={linked.id}
                             type="button"
                             onClick={() => onInspectItem(linked)}
-                            className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:border-blue-500/50 cursor-pointer"
+                            className="px-2 py-0.5 rounded-md text-[11px] bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--brand-border)] cursor-pointer"
                           >
                             {linked.name} ({formatCategoryLabel(linked.category)})
                           </button>

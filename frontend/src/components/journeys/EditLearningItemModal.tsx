@@ -261,7 +261,7 @@ export function EditLearningItemModal({
             <button
               type="submit"
               disabled={isSaving || !title.trim()}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
               {isSaving ? 'Saving...' : item ? 'Save Item' : 'Add Item'}
             </button>

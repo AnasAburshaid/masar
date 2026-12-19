@@ -142,7 +142,7 @@ export function LearningModuleWorkspace({
       <div className="space-y-3 pb-5 border-b border-[var(--border-subtle)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md bg-blue-500/12 text-blue-700 dark:text-blue-400 text-[11px] font-semibold">
+            <span className="px-2.5 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)] text-[11px] font-semibold">
               {item.item_type === 'module' ? 'Learning module' : 'Study topic'}
             </span>
             <span
@@ -168,7 +168,7 @@ export function LearningModuleWorkspace({
             )}
             <Link
               href={`/topics/${item.id}/assessment?journeyId=${journeyId}`}
-              className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-blue-500/50 text-xs font-medium text-[var(--text-main)] transition-colors"
+              className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--brand-border)] text-xs font-medium text-[var(--text-main)] transition-colors"
             >
               Assess Module
             </Link>
@@ -187,7 +187,7 @@ export function LearningModuleWorkspace({
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                 item.is_completed
                   ? 'border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  : 'bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)]'
               }`}
             >
               {item.is_completed ? 'Reopen' : 'Mark Complete'}
@@ -210,7 +210,7 @@ export function LearningModuleWorkspace({
           <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
             <div
               className={`h-full rounded-full transition-[width] duration-300 ${
-                item.is_completed ? 'bg-emerald-500' : 'bg-blue-500'
+                item.is_completed ? 'bg-emerald-500' : 'bg-[var(--brand-highlight)]'
               }`}
               style={{ width: `${pct}%` }}
             />
@@ -242,7 +242,7 @@ export function LearningModuleWorkspace({
           <button
             type="button"
             onClick={() => setIsAddingObjective((prev) => !prev)}
-            className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
+            className="text-xs font-semibold text-[var(--brand-text)] hover:underline cursor-pointer shrink-0"
           >
             {isAddingObjective ? 'Cancel' : '+ Add Objective'}
           </button>
@@ -287,7 +287,7 @@ export function LearningModuleWorkspace({
                         type="button"
                         disabled={busyKey === `edit-obj-${obj.id}` || !editingObjectiveText.trim()}
                         onClick={() => void handleSaveObjectiveEdit(obj.id)}
-                        className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
                         Save
                       </button>
@@ -301,7 +301,7 @@ export function LearningModuleWorkspace({
                         checked={obj.is_completed}
                         disabled={busyKey === `obj-${obj.id}`}
                         onChange={() => void handleToggleObjective(obj.id)}
-                        className="mt-0.5 w-4 h-4 rounded text-blue-700 bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-blue-500 cursor-pointer shrink-0"
+                        className="mt-0.5 w-4 h-4 rounded accent-[var(--brand-accent)] text-[var(--brand-accent)] bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-[var(--brand-soft)] cursor-pointer shrink-0"
                       />
                       <span
                         className={`text-xs sm:text-sm leading-relaxed break-words ${
@@ -388,7 +388,7 @@ export function LearningModuleWorkspace({
             <button
               type="submit"
               disabled={busyKey === 'create-obj' || !newObjectiveText.trim()}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
+              className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
             >
               {busyKey === 'create-obj' ? 'Adding...' : 'Add Objective'}
             </button>

@@ -3,26 +3,89 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import {
+  ChevronUp,
+  ClipboardCheck,
+  LayoutDashboard,
+  LogOut,
+  Map as MapIcon,
+  Menu,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RotateCcw,
+  Sparkles,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { AppearanceMenu } from '@/components/common/ThemeToggle';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { QuickAiWidget } from '@/components/chat/QuickAiWidget';
-import { Badge, BrandMark } from '@/components/ui';
-import { getWorkspacePageTitle } from '@/lib/workspaceRoutes';
+import {
+  BrandMark,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  Tooltip,
+} from '@/components/ui';
+import {
+  getActiveNavDestination,
+  getWorkspacePageTitle,
+  type WorkspaceNavHref,
+} from '@/lib/workspaceRoutes';
 import { revisionService } from '@/services/api/revision';
+
+const SIDEBAR_COLLAPSE_KEY = 'masar_sidebar_collapsed';
 
 interface AppLayoutProps {
   children: React.ReactNode;
   fullBleed?: boolean;
 }
 
+interface NavGroupItem {
+  label: string;
+  href: WorkspaceNavHref;
+  Icon: typeof LayoutDashboard;
+  badge?: string;
+}
+
 export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isQuickAskOpen, setIsQuickAskOpen] = useState(false);
   const [dueRevisionCount, setDueRevisionCount] = useState<number>(0);
+
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+
+  const activeDestination = getActiveNavDestination(pathname);
+  const isChatRoute = pathname?.startsWith('/chat') ?? false;
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(SIDEBAR_COLLAPSE_KEY);
+      if (saved === 'true') {
+        queueMicrotask(() => setIsCollapsed(true));
+      }
+    } catch {
+      // Storage unavailable
+    }
+  }, []);
+
+  const toggleCollapsed = () => {
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSE_KEY, String(next));
+      } catch {
+        // Storage unavailable
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!isMobileSidebarOpen) return;
@@ -35,6 +98,18 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isMobileSidebarOpen]);
+
+  useEffect(() => {
+    if (isChatRoute) return;
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setIsQuickAskOpen((prev) => !prev);
+      }
+    };
+    document.addEventListener('keydown', handleShortcut);
+    return () => document.removeEventListener('keydown', handleShortcut);
+  }, [isChatRoute]);
 
   useEffect(() => {
     let active = true;
@@ -57,102 +132,166 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
     router.push('/login');
   };
 
-  const navItems = [
-    {
-      label: 'Dashboard',
-      href: '/dashboard',
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.9}
-            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-          />
-        </svg>
-      ),
-    },
-    {
-      label: 'Journeys',
-      href: '/journeys',
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.9}
-            d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
-          />
-        </svg>
-      ),
-    },
-    {
-      label: 'Assessments',
-      href: '/assessments',
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.9}
-            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
-          />
-        </svg>
-      ),
-    },
+  const workspaceItems: NavGroupItem[] = [
+    { label: 'Dashboard', href: '/dashboard', Icon: LayoutDashboard },
+    { label: 'Journeys', href: '/journeys', Icon: MapIcon },
+    { label: 'Assessments', href: '/assessments', Icon: ClipboardCheck },
     {
       label: 'Revision Center',
       href: '/revision',
+      Icon: RotateCcw,
       badge: dueRevisionCount > 0 ? String(dueRevisionCount) : undefined,
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.9}
-            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-          />
-        </svg>
-      ),
     },
-    {
-      label: 'AI Mentor',
-      href: '/chat',
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.9}
-            d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
-          />
-        </svg>
-      ),
-    },
-    {
-      label: 'Knowledge Profile',
-      href: '/profile',
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.9}
-            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-          />
-        </svg>
-      ),
-    },
+  ];
+
+  const personalItems: NavGroupItem[] = [
+    { label: 'AI Mentor', href: '/chat', Icon: MessageSquare },
+    { label: 'Knowledge Profile', href: '/profile', Icon: UserCheck },
   ];
 
   const userInitial = user?.email ? user.email.charAt(0).toUpperCase() : 'U';
   const mobileTitle = getWorkspacePageTitle(pathname);
 
+  const sidebarWidthClass = isCollapsed ? 'md:w-16' : 'md:w-[232px]';
+  const contentOffsetClass = isCollapsed ? 'md:pl-16' : 'md:pl-[232px]';
+  const fullBleedLeftClass = isCollapsed ? 'md:left-16' : 'md:left-[232px]';
+
+  const renderNavLink = (item: NavGroupItem) => {
+    const isActive = activeDestination === item.href;
+    const { Icon } = item;
+
+    const linkEl = (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={isActive ? 'page' : undefined}
+        onClick={() => setIsMobileSidebarOpen(false)}
+        className={`relative min-h-[44px] sm:min-h-[36px] flex items-center rounded-[var(--radius-md)] text-[13px] transition-colors duration-[140ms] ${
+          isCollapsed ? 'md:justify-center md:px-2 px-2.5 justify-between' : 'justify-between px-2.5'
+        } ${
+          isActive
+            ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] font-medium'
+            : 'font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
+        }`}
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <span className="relative inline-flex shrink-0">
+            <Icon
+              className={`w-4 h-4 ${
+                isActive ? 'text-[var(--brand-highlight)]' : 'text-[var(--text-muted)]'
+              }`}
+              strokeWidth={1.85}
+              aria-hidden="true"
+            />
+            {isCollapsed && item.badge && (
+              <span
+                aria-hidden="true"
+                className="hidden md:block absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[var(--status-warning-dot)]"
+              />
+            )}
+          </span>
+          <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`.trim()}>
+            {item.label}
+          </span>
+        </span>
+
+        {item.badge && (
+          <span
+            className={`min-w-[20px] h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] text-[11px] font-semibold tabular-nums flex items-center justify-center ${
+              isCollapsed ? 'md:hidden' : ''
+            }`.trim()}
+          >
+            {item.badge}
+          </span>
+        )}
+      </Link>
+    );
+
+    if (isCollapsed) {
+      return (
+        <Tooltip
+          key={item.href}
+          content={item.badge ? `${item.label} (${item.badge})` : item.label}
+          side="right"
+          className="w-full"
+        >
+          {linkEl}
+        </Tooltip>
+      );
+    }
+
+    return linkEl;
+  };
+
+  const quickAskButton = !isChatRoute ? (
+    isCollapsed ? (
+      <Tooltip content="Quick Ask (Ctrl+K)" side="right" className="w-full">
+        <button
+          type="button"
+          onClick={() => {
+            setIsMobileSidebarOpen(false);
+            setIsQuickAskOpen(true);
+          }}
+          aria-label="Open Quick Ask"
+          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-center px-2 rounded-[var(--radius-md)] text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors duration-[140ms] cursor-pointer"
+        >
+          <Sparkles className="w-4 h-4 text-[var(--brand-highlight)]" strokeWidth={1.85} aria-hidden="true" />
+        </button>
+      </Tooltip>
+    ) : (
+      <button
+        type="button"
+        onClick={() => {
+          setIsMobileSidebarOpen(false);
+          setIsQuickAskOpen(true);
+        }}
+        className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between px-2.5 rounded-[var(--radius-md)] text-[13px] font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors duration-[140ms] cursor-pointer"
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Sparkles className="w-4 h-4 text-[var(--brand-highlight)] shrink-0" strokeWidth={1.85} aria-hidden="true" />
+          <span className="truncate">Quick Ask</span>
+        </span>
+        <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[10px] font-mono text-[var(--text-muted)]">
+          ^K
+        </kbd>
+      </button>
+    )
+  ) : null;
+
+  const accountTrigger = (
+    <button
+      type="button"
+      aria-label="Account menu"
+      className={`w-full min-h-[44px] sm:min-h-[40px] flex items-center rounded-[var(--radius-md)] hover:bg-[var(--bg-subtle)] transition-colors duration-[140ms] cursor-pointer ${
+        isCollapsed ? 'md:justify-center md:px-1.5 px-2 justify-between' : 'justify-between px-2'
+      }`}
+    >
+      <span className="flex items-center gap-2.5 min-w-0">
+        <span className="w-7 h-7 rounded-[var(--radius-md)] bg-[var(--brand-soft)] text-[var(--brand-text)] border border-[var(--brand-border)] font-semibold text-[12px] flex items-center justify-center shrink-0">
+          {userInitial}
+        </span>
+        <span
+          className={`min-w-0 text-left ${isCollapsed ? 'md:hidden' : ''}`.trim()}
+        >
+          <span className="block text-[13px] font-medium text-[var(--text-main)] truncate">
+            {user?.email || 'Account'}
+          </span>
+        </span>
+      </span>
+      <ChevronUp
+        className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 ${
+          isCollapsed ? 'md:hidden' : ''
+        }`.trim()}
+        aria-hidden="true"
+      />
+    </button>
+  );
+
   return (
-    <div className="flex-1 flex min-h-screen bg-[var(--bg-page)] transition-colors duration-200 overflow-x-hidden">
+    <div className="flex-1 flex min-h-screen bg-[var(--bg-page)] transition-colors duration-[150ms] overflow-x-hidden">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--brand-accent)] focus:text-[var(--brand-on-accent)] focus:text-xs focus:font-semibold focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-3.5 focus:py-2 focus:rounded-[var(--radius-md)] focus:bg-[var(--brand-accent)] focus:text-[var(--brand-on-accent)] focus:text-[13px] focus:font-medium"
       >
         Skip to main content
       </a>
@@ -161,138 +300,179 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       {isMobileSidebarOpen && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] md:hidden"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
 
-      {/* Fixed Sidebar on Desktop, Slide-over Drawer on Mobile */}
+      {/* Compact Desktop Sidebar (232px / 64px collapsed) + Mobile Drawer */}
       <aside
         id="workspace-sidebar"
         aria-label="Workspace sidebar"
-        className={`fixed inset-y-0 left-0 z-50 w-64 h-screen bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col justify-between transition-transform duration-200 ease-[var(--ease-out-expo)] md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[232px] ${sidebarWidthClass} h-screen bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col justify-between transition-[width,transform] duration-[180ms] ease-[var(--ease-out-expo)] md:translate-x-0 ${
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="p-4 space-y-6">
-          {/* Brand Row */}
-          <div className="flex items-center justify-between px-1.5 pt-1">
-            <BrandMark href="/dashboard" />
-
-            <div className="flex items-center gap-1.5">
-              <NotificationBell align="left" />
-              <ThemeToggle />
-              <button
-                onClick={() => {
-                  setIsMobileSidebarOpen(false);
-                  mobileMenuButtonRef.current?.focus();
-                }}
-                type="button"
-                className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] md:hidden cursor-pointer"
-                aria-label="Close navigation"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+        {/* Top Brand + Collapse Control + Grouped Navigation */}
+        <div className="flex-1 min-h-0 flex flex-col overflow-y-auto px-3 py-3.5 gap-5">
+          <div
+            className={`flex items-center ${
+              isCollapsed ? 'md:justify-center justify-between' : 'justify-between'
+            } px-1`}
+          >
+            <div className={isCollapsed ? 'md:hidden' : ''}>
+              <BrandMark href="/dashboard" size="sm" />
             </div>
+            {isCollapsed && (
+              <div className="hidden md:block">
+                <BrandMark href="/dashboard" size="sm" showWordmark={false} />
+              </div>
+            )}
+
+            {!isCollapsed && (
+              <Tooltip content="Collapse sidebar" side="right">
+                <button
+                  type="button"
+                  onClick={toggleCollapsed}
+                  aria-label="Collapse sidebar"
+                  aria-expanded="true"
+                  className="hidden md:inline-flex w-8 h-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+                >
+                  <PanelLeftClose className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+                </button>
+              </Tooltip>
+            )}
+
+            <button
+              onClick={() => {
+                setIsMobileSidebarOpen(false);
+                mobileMenuButtonRef.current?.focus();
+              }}
+              type="button"
+              className="w-10 h-10 inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] md:hidden cursor-pointer"
+              aria-label="Close navigation"
+            >
+              <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
 
-          {/* Primary Workspace Links */}
-          <nav aria-label="Workspace navigation" className="space-y-1">
-            {navItems.map((item) => {
-              const isActive =
-                pathname === item.href ||
-                (item.href !== '/dashboard' && pathname.startsWith(item.href));
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => setIsMobileSidebarOpen(false)}
-                  className={`min-h-[44px] sm:min-h-[40px] flex items-center justify-between px-3 py-2 rounded-xl text-[13px] border transition-colors ${
-                    isActive
-                      ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[var(--brand-border)] font-semibold'
-                      : 'border-transparent font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
-                  }`}
+          {isCollapsed && (
+            <div className="hidden md:flex justify-center">
+              <Tooltip content="Expand sidebar" side="right">
+                <button
+                  type="button"
+                  onClick={toggleCollapsed}
+                  aria-label="Expand sidebar"
+                  aria-expanded="false"
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
                 >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={
-                        isActive ? 'text-[var(--brand-highlight)]' : 'text-[var(--text-muted)]'
-                      }
-                    >
-                      {item.icon}
-                    </span>
-                    <span className="truncate">{item.label}</span>
-                  </span>
+                  <PanelLeftOpen className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </div>
+          )}
 
-                  {item.badge && (
-                    <Badge variant="warning">{item.badge}</Badge>
-                  )}
-                </Link>
-              );
-            })}
+          {/* Workspace Group */}
+          <nav aria-label="Workspace navigation" className="space-y-5">
+            <div className="space-y-1">
+              {!isCollapsed && (
+                <div className="px-2.5 pb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                  Workspace
+                </div>
+              )}
+              {workspaceItems.map(renderNavLink)}
+            </div>
+
+            {/* Personal Learning Group */}
+            <div className="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
+              {!isCollapsed && (
+                <div className="px-2.5 pb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                  Personal learning
+                </div>
+              )}
+              {personalItems.map(renderNavLink)}
+              {quickAskButton}
+            </div>
           </nav>
         </div>
 
-        {/* User Footer */}
-        <div className="p-4 border-t border-[var(--border-subtle)]">
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[var(--brand-soft)] text-[var(--brand-text)] font-semibold text-xs flex items-center justify-center shrink-0">
-                {userInitial}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium text-[var(--text-main)] truncate">
-                  {user?.email || 'Account'}
-                </div>
-              </div>
-            </div>
+        {/* Bottom Account and Utilities */}
+        <div className="shrink-0 px-3 py-3 border-t border-[var(--border-subtle)] space-y-1.5">
+          <NotificationBell variant="sidebar-row" collapsed={isCollapsed} />
+          <AppearanceMenu collapsed={isCollapsed} />
 
-            <button
-              onClick={handleLogout}
-              type="button"
-              title="Sign out"
-              aria-label="Sign out"
-              className="w-10 h-10 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] rounded-xl transition-colors cursor-pointer"
+          <div className="pt-1.5 mt-1 border-t border-[var(--border-subtle)]">
+            <DropdownMenu
+              label="Account menu"
+              side="top"
+              align="left"
+              className="w-full"
+              menuClassName={isCollapsed ? 'md:left-full md:bottom-0 md:ml-2' : 'w-full'}
+              trigger={
+                isCollapsed ? (
+                  <Tooltip content={user?.email || 'Account'} side="right" className="w-full">
+                    {accountTrigger}
+                  </Tooltip>
+                ) : (
+                  accountTrigger
+                )
+              }
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                />
-              </svg>
-            </button>
+              <div className="px-2.5 py-1.5 text-[12px] text-[var(--text-muted)] truncate">
+                {user?.email || 'Signed in'}
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                icon={<UserCheck className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setIsMobileSidebarOpen(false);
+                  router.push('/profile');
+                }}
+              >
+                Knowledge Profile
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                danger
+                icon={<LogOut className="w-3.5 h-3.5" />}
+                onClick={handleLogout}
+              >
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenu>
           </div>
         </div>
       </aside>
 
-      {/* Fixed Slim Mobile Navigation Bar */}
-      <div className="fixed top-0 inset-x-0 h-14 z-30 md:hidden flex items-center justify-between px-3 sm:px-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+      {/* Fixed Slim Mobile Top Bar */}
+      <div className="fixed top-0 inset-x-0 h-14 z-30 md:hidden flex items-center justify-between px-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <button
           ref={mobileMenuButtonRef}
           onClick={() => setIsMobileSidebarOpen(true)}
           type="button"
           aria-expanded={isMobileSidebarOpen}
           aria-controls="workspace-sidebar"
-          className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-main)] hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)] cursor-pointer shrink-0"
+          className="w-10 h-10 inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)] border border-[var(--border-subtle)] cursor-pointer shrink-0"
           aria-label="Open navigation sidebar"
         >
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
+          <Menu className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
         </button>
 
-        <span className="text-sm font-semibold text-[var(--text-main)] truncate px-2">
+        <span className="text-[14px] font-semibold text-[var(--text-main)] truncate px-2">
           {mobileTitle}
         </span>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <NotificationBell align="right" />
+        <div className="flex items-center gap-1 shrink-0">
+          {!isChatRoute && (
+            <button
+              type="button"
+              onClick={() => setIsQuickAskOpen(true)}
+              aria-label="Open Quick Ask"
+              className="w-10 h-10 inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--brand-highlight)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />
+            </button>
+          )}
+          <NotificationBell align="right" variant="icon" />
         </div>
       </div>
 
@@ -301,24 +481,28 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="fixed top-14 md:top-0 bottom-0 right-0 left-0 md:left-64 flex flex-col overflow-hidden bg-[var(--bg-page)] focus:outline-none"
+          className={`fixed top-14 md:top-0 bottom-0 right-0 left-0 ${fullBleedLeftClass} flex flex-col overflow-hidden bg-[var(--bg-page)] transition-[left] duration-[180ms] ease-[var(--ease-out-expo)] focus:outline-none`}
         >
           {children}
         </main>
       ) : (
-        <div className="flex-1 flex flex-col min-w-0 pt-14 md:pt-0 md:pl-64">
+        <div
+          className={`flex-1 flex flex-col min-w-0 pt-14 md:pt-0 ${contentOffsetClass} transition-[padding-left] duration-[180ms] ease-[var(--ease-out-expo)]`}
+        >
           <main
             id="main-content"
             tabIndex={-1}
-            className="flex-1 p-4 sm:p-8 lg:p-10 max-w-6xl w-full mx-auto focus:outline-none"
+            className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto focus:outline-none"
           >
             {children}
           </main>
         </div>
       )}
 
-      {/* Floating Quick AI Mentor Popover Icon */}
-      <QuickAiWidget />
+      {/* Non-overlapping Quick Ask Slide-over Drawer */}
+      {!isChatRoute && (
+        <QuickAiWidget open={isQuickAskOpen} onClose={() => setIsQuickAskOpen(false)} />
+      )}
     </div>
   );
 }

@@ -11,12 +11,12 @@ export type BadgeVariant =
   | 'info';
 
 const BADGE_CLASSES: Record<BadgeVariant, string> = {
-  neutral: 'bg-[var(--bg-subtle)] text-[var(--text-on-subtle)]',
-  brand: 'bg-[var(--brand-soft)] text-[var(--brand-text)]',
-  success: 'bg-[var(--status-success-bg)] text-[var(--status-success-text)]',
-  warning: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]',
-  danger: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]',
-  info: 'bg-[var(--status-info-bg)] text-[var(--status-info-text)]',
+  neutral: 'bg-[var(--bg-subtle)] text-[var(--text-on-subtle)] border-[var(--border-subtle)]',
+  brand: 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[var(--brand-border)]',
+  success: 'bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]',
+  warning: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]',
+  danger: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-text)] border-[var(--status-danger-border)]',
+  info: 'bg-[var(--status-info-bg)] text-[var(--status-info-text)] border-[var(--status-info-border)]',
 };
 
 const DOT_CLASSES: Record<BadgeVariant, string> = {
@@ -45,7 +45,7 @@ export function Badge({
 }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium leading-tight shrink-0 ${BADGE_CLASSES[variant]} ${className}`.trim()}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-sm)] border text-[12px] font-medium leading-tight shrink-0 ${BADGE_CLASSES[variant]} ${className}`.trim()}
     >
       {icon ? (
         <span aria-hidden="true" className="inline-flex items-center shrink-0">

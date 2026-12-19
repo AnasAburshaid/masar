@@ -41,7 +41,7 @@ export function ProgressBar({
       className={`w-full ${heightClass} rounded-full bg-[var(--bg-subtle)] overflow-hidden ${className}`.trim()}
     >
       <div
-        className={`h-full rounded-full transition-[width] duration-300 ease-[var(--ease-out-expo)] ${TONE_CLASSES[tone]}`}
+        className={`h-full rounded-full transition-[width] duration-200 ease-[var(--ease-out-expo)] ${TONE_CLASSES[tone]}`}
         style={{ width: `${bounded}%` }}
       />
     </div>

@@ -271,7 +271,7 @@ export function RevisionSessionWorkspace({
                 <button
                   type="button"
                   onClick={onBack}
-                  className="md:hidden font-medium text-emerald-700 dark:text-emerald-400 hover:underline mr-1 cursor-pointer"
+                  className="md:hidden font-medium text-[var(--brand-text)] hover:underline mr-1 cursor-pointer"
                 >
                   ← Queue
                 </button>
@@ -389,7 +389,7 @@ export function RevisionSessionWorkspace({
             <button
               type="button"
               onClick={() => void handleStartFreshSession()}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
             >
               Practice Again
             </button>

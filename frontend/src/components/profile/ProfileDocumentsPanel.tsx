@@ -152,7 +152,7 @@ export function ProfileDocumentsPanel({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading}
-                className="text-blue-700 dark:text-blue-400 hover:underline font-semibold cursor-pointer"
+                className="text-[var(--brand-text)] hover:underline font-semibold cursor-pointer"
               >
                 browse your device
               </button>
@@ -210,7 +210,7 @@ export function ProfileDocumentsPanel({
                     <button
                       type="button"
                       onClick={() => onInspectDocument(doc)}
-                      className="text-sm font-semibold text-[var(--text-main)] hover:text-blue-700 dark:hover:text-blue-400 text-left break-words cursor-pointer"
+                      className="text-sm font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] text-left break-words cursor-pointer"
                     >
                       {doc.filename}
                     </button>
@@ -270,7 +270,7 @@ export function ProfileDocumentsPanel({
                     type="button"
                     onClick={() => void onExtractDocument(doc)}
                     disabled={isBusy}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600/12 text-blue-800 dark:bg-blue-500/15 dark:text-blue-400 hover:bg-blue-600/20 dark:hover:bg-blue-500/25 disabled:opacity-50 transition-colors cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand-soft)] text-[var(--brand-text)] hover:opacity-90 disabled:opacity-50 transition-colors cursor-pointer"
                   >
                     {isBusy ? 'Processing...' : statusInfo.actionLabel}
                   </button>

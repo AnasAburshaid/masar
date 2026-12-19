@@ -7,16 +7,16 @@ export type CardPadding = 'none' | 'sm' | 'md' | 'lg';
 
 const VARIANT_CLASSES: Record<CardVariant, string> = {
   default: 'bg-[var(--bg-surface)] border border-[var(--border-subtle)]',
-  subtle: 'bg-[var(--bg-subtle)]/70 border border-[var(--border-subtle)]',
+  subtle: 'bg-[var(--bg-subtle)] border border-[var(--border-subtle)]',
   interactive:
-    'bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors duration-150',
+    'bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors duration-[150ms]',
 };
 
 const PADDING_CLASSES: Record<CardPadding, string> = {
   none: '',
   sm: 'p-4',
   md: 'p-5',
-  lg: 'p-6 sm:p-7',
+  lg: 'p-6',
 };
 
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -33,7 +33,7 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-2xl ${VARIANT_CLASSES[variant]} ${PADDING_CLASSES[padding]} ${className}`.trim()}
+      className={`rounded-[var(--radius-lg)] ${VARIANT_CLASSES[variant]} ${PADDING_CLASSES[padding]} ${className}`.trim()}
       {...props}
     >
       {children}

@@ -346,7 +346,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
         );
       case 'executed':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-[var(--brand-text)] border border-emerald-500/30">
             Executed Successfully
           </span>
         );
@@ -508,9 +508,9 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({
                             {topic.notes.map((note, nIdx) => (
                               <div
                                 key={nIdx}
-                                className="mt-2 pl-3 py-1 border-l-2 border-blue-500 bg-blue-500/5 rounded-r text-[11px] text-slate-600 dark:text-slate-300"
+                                className="mt-2 pl-3 py-1 border-l-2 border-[var(--brand-highlight)] bg-[var(--brand-soft)] rounded-r text-[11px] text-slate-600 dark:text-slate-300"
                               >
-                                <span className="font-semibold text-blue-700 dark:text-blue-400 mr-1">
+                                <span className="font-semibold text-[var(--brand-text)] mr-1">
                                   Task:
                                 </span>
                                 {note}

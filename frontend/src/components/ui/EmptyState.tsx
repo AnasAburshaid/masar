@@ -19,17 +19,17 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <section
-      className={`rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-8 text-center space-y-3 ${className}`.trim()}
+      className={`rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-6 py-8 text-center space-y-3 ${className}`.trim()}
     >
       {icon && (
-        <div className="mx-auto w-10 h-10 rounded-xl bg-[var(--bg-subtle)] text-[var(--text-muted)] flex items-center justify-center">
+        <div className="mx-auto w-10 h-10 rounded-[var(--radius-md)] bg-[var(--bg-subtle)] text-[var(--text-muted)] flex items-center justify-center">
           {icon}
         </div>
       )}
-      <h2 className="text-base sm:text-lg font-semibold text-[var(--text-main)]">
+      <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-[var(--text-main)]">
         {title}
       </h2>
-      <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
+      <p className="text-[14px] text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
         {description}
       </p>
       {actions && (

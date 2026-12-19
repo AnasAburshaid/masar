@@ -182,7 +182,7 @@ function ProfileDocumentDetailModalContent({
                 type="button"
                 onClick={() => void handleRunExtraction()}
                 disabled={isExtracting}
-                className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
+                className="text-xs font-semibold text-[var(--brand-text)] hover:underline disabled:opacity-50 cursor-pointer"
               >
                 {isExtracting
                   ? 'Analyzing document...'
@@ -205,7 +205,7 @@ function ProfileDocumentDetailModalContent({
                     onClick={() => onInspectProfileItem?.(item)}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors ${
                       item.is_confirmed
-                        ? 'bg-[var(--bg-subtle)] border-[var(--border-subtle)] text-[var(--text-main)] hover:border-blue-500/50'
+                        ? 'bg-[var(--bg-subtle)] border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--brand-border)]'
                         : 'bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200 hover:border-amber-500'
                     }`}
                   >
@@ -229,7 +229,7 @@ function ProfileDocumentDetailModalContent({
                   type="button"
                   onClick={() => void handleSummarize()}
                   disabled={isSummarizing}
-                  className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
+                  className="text-xs font-semibold text-[var(--brand-text)] hover:underline disabled:opacity-50 cursor-pointer"
                 >
                   {isSummarizing ? 'Generating summary...' : 'Generate AI summary'}
                 </button>

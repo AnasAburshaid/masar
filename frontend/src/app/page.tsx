@@ -1,32 +1,69 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
+import {
+  ArrowRight,
+  Check,
+  ClipboardCheck,
+  Compass,
+  LayoutDashboard,
+  Map as MapIcon,
+  MessageSquare,
+  RotateCcw,
+  UserCheck,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { Badge, Button, LinkButton, ProgressBar } from '@/components/ui';
 
-type PreviewTab = 'roadmap' | 'mentor' | 'profile';
+type PreviewView = 'curriculum' | 'mentor' | 'assessment';
 
-interface PreviewTopic {
+interface DemoTopic {
   id: string;
+  phase: string;
   title: string;
+  duration: string;
   completed: boolean;
 }
 
-const INITIAL_TOPICS: PreviewTopic[] = [
-  { id: 't1', title: 'Cache-aside vs. write-through strategies', completed: true },
-  { id: 't2', title: 'Eviction policies & TTL jitter', completed: true },
-  { id: 't3', title: 'Consistent hashing across Redis shards', completed: false },
+const INITIAL_TOPICS: DemoTopic[] = [
+  {
+    id: 't1',
+    phase: 'Phase 1',
+    title: 'Cache-aside and write-through patterns',
+    duration: '35 min',
+    completed: true,
+  },
+  {
+    id: 't2',
+    phase: 'Phase 1',
+    title: 'Eviction policies and TTL jitter mitigation',
+    duration: '40 min',
+    completed: true,
+  },
+  {
+    id: 't3',
+    phase: 'Phase 2',
+    title: 'Consistent hashing across Redis shards',
+    duration: '50 min',
+    completed: false,
+  },
+  {
+    id: 't4',
+    phase: 'Phase 2',
+    title: 'Read-replica failover and replication lag',
+    duration: '45 min',
+    completed: false,
+  },
 ];
 
 export default function HomePage() {
   const { isAuthenticated } = useAuth();
-  const [activeTab, setActiveTab] = useState<PreviewTab>('roadmap');
-  const [topics, setTopics] = useState<PreviewTopic[]>(INITIAL_TOPICS);
-  const [proposalStatus, setProposalStatus] = useState<'pending' | 'approved' | 'dismissed'>('pending');
-  const [skillStatus, setSkillStatus] = useState<'pending' | 'confirmed' | 'dismissed'>('pending');
+  const [activeView, setActiveView] = useState<PreviewView>('curriculum');
+  const [topics, setTopics] = useState<DemoTopic[]>(INITIAL_TOPICS);
+  const [proposalState, setProposalState] = useState<'pending' | 'approved' | 'dismissed'>('pending');
 
   const completedCount = topics.filter((t) => t.completed).length;
-  const completionPct = Math.round((completedCount / topics.length) * 100);
+  const pct = Math.round((completedCount / topics.length) * 100);
 
   const toggleTopic = (id: string) => {
     setTopics((prev) =>
@@ -34,123 +71,199 @@ export default function HomePage() {
     );
   };
 
+  const navPreviewItems: ReadonlyArray<{
+    id: PreviewView;
+    label: string;
+    Icon: typeof LayoutDashboard;
+    group: 'workspace' | 'personal';
+  }> = [
+    { id: 'curriculum', label: 'Journeys', Icon: MapIcon, group: 'workspace' },
+    { id: 'assessment', label: 'Assessments', Icon: ClipboardCheck, group: 'workspace' },
+    { id: 'mentor', label: 'AI Mentor', Icon: MessageSquare, group: 'personal' },
+  ];
+
   return (
     <div className="flex-1 flex flex-col bg-[var(--bg-page)]">
-      {/* Focused Hero + Interactive Workspace Preview */}
-      <section className="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pt-20 sm:pb-20 flex flex-col items-center text-center">
-        <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-[-0.03em] text-[var(--text-main)] leading-[1.08] max-w-3xl text-balance">
-          Master technical skills with a clear roadmap.
-        </h1>
+      {/* Compact Hero + Authentic Workspace Shell Preview */}
+      <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-14 sm:pb-16 space-y-8">
+        <div className="max-w-2xl space-y-4">
+          <h1 className="text-[30px] sm:text-[36px] font-semibold tracking-[-0.03em] leading-[1.15] text-[var(--text-main)]">
+            Structured learning roadmaps, revision, and AI mentorship in one workspace.
+          </h1>
+          <p className="text-[15px] sm:text-[16px] text-[var(--text-muted)] leading-[1.6]">
+            Break technical goals into verifiable phases, practice recall on spaced intervals, and approve roadmap changes before anything is saved.
+          </p>
 
-        <p className="mt-5 text-base sm:text-lg text-[var(--text-muted)] max-w-xl leading-relaxed">
-          Organize your learning into structured journeys, keep notes in context, and get AI mentorship you control.
-        </p>
-
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          {isAuthenticated ? (
-            <Link
-              href="/dashboard"
-              className="px-6 py-3 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] font-semibold text-sm active:scale-[0.98] transition-all"
-            >
-              Open dashboard
-            </Link>
-          ) : (
-            <>
-              <Link
-                href="/register"
-                className="px-6 py-3 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] font-semibold text-sm active:scale-[0.98] transition-all"
-              >
-                Start learning free
-              </Link>
-              <Link
-                href="/login"
-                className="px-6 py-3 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-main)] font-semibold text-sm border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all"
-              >
-                Sign in
-              </Link>
-            </>
-          )}
+          <div className="pt-1 flex flex-wrap items-center gap-2.5">
+            {isAuthenticated ? (
+              <LinkButton href="/dashboard" variant="primary" size="lg">
+                <span>Open workspace</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </LinkButton>
+            ) : (
+              <>
+                <LinkButton href="/register" variant="primary" size="lg">
+                  <span>Get started free</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </LinkButton>
+                <LinkButton href="/login" variant="secondary" size="lg">
+                  Sign in
+                </LinkButton>
+              </>
+            )}
+          </div>
         </div>
 
-        {/* Interactive Product Preview */}
-        <div className="mt-12 w-full max-w-3xl text-left rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_24px_60px_-15px_rgba(9,9,11,0.08)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] overflow-hidden">
-          <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              Interactive preview
-            </span>
+        {/* Authentic Redesigned Shell Preview (Synthetic Demo Data) */}
+        <div
+          aria-label="Interactive preview of Masar workspace"
+          className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden grid grid-cols-1 md:grid-cols-[216px_1fr]"
+        >
+          {/* Mini Shell Sidebar */}
+          <div className="border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 flex flex-col justify-between gap-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between px-1.5 py-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-[var(--radius-sm)] bg-[var(--brand-accent)] text-[var(--brand-on-accent)] flex items-center justify-center">
+                    <Compass className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  <span className="text-[13px] font-semibold text-[var(--text-main)]">
+                    Masar
+                  </span>
+                </div>
+                <Badge variant="neutral">Sample</Badge>
+              </div>
 
-            <div
-              role="tablist"
-              aria-label="Workspace preview"
-              className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-subtle)]"
-            >
-              {(['roadmap', 'mentor', 'profile'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`px-3 py-1 rounded-md text-xs font-medium capitalize border transition-colors cursor-pointer ${
-                    activeTab === tab
-                      ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] border-[var(--brand-border)] font-semibold'
-                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
-                >
-                  {tab === 'mentor' ? 'AI Mentor' : tab}
-                </button>
-              ))}
+              <div role="tablist" aria-label="Workspace preview views" className="space-y-1">
+                <div className="px-2 pb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                  Workspace
+                </div>
+                {navPreviewItems
+                  .filter((i) => i.group === 'workspace')
+                  .map(({ id, label, Icon }) => {
+                    const active = activeView === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setActiveView(id)}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[var(--radius-md)] text-[13px] transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] font-medium'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
+                        }`}
+                      >
+                        <Icon
+                          className={`w-3.5 h-3.5 ${
+                            active ? 'text-[var(--brand-highlight)]' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+
+                <div className="px-2 pt-2.5 pb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                  Personal learning
+                </div>
+                {navPreviewItems
+                  .filter((i) => i.group === 'personal')
+                  .map(({ id, label, Icon }) => {
+                    const active = activeView === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setActiveView(id)}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[var(--radius-md)] text-[13px] transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--brand-soft)] text-[var(--brand-text)] font-medium'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
+                        }`}
+                      >
+                        <Icon
+                          className={`w-3.5 h-3.5 ${
+                            active ? 'text-[var(--brand-highlight)]' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+
+            <div className="hidden md:flex items-center justify-between px-2 pt-2 border-t border-[var(--border-subtle)] text-[12px] text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>learner@masar.dev</span>
+              </span>
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
           </div>
 
-          <div className="p-5 sm:p-6 min-h-[250px] flex flex-col justify-center">
-            {activeTab === 'roadmap' && (
+          {/* Preview Workspace Content Pane */}
+          <div className="bg-[var(--bg-page)] p-5 sm:p-6 min-h-[296px] flex flex-col justify-between">
+            {activeView === 'curriculum' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm font-semibold text-[var(--text-main)]">
-                    Distributed Backend Systems
-                  </span>
-                  <span className="text-xs font-semibold tabular-nums text-[var(--brand-text)]">
-                    {completionPct}% complete ({completedCount}/{topics.length})
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[16px] font-semibold text-[var(--text-main)]">
+                      Distributed Backend Systems
+                    </h2>
+                    <p className="text-[12px] text-[var(--text-muted)]">
+                      Click any topic row to simulate completion tracking
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[13px] font-semibold tabular-nums text-[var(--brand-text)]">
+                      {pct}% complete
+                    </span>
+                    <span className="block text-[12px] text-[var(--text-muted)] tabular-nums">
+                      {completedCount} of {topics.length} topics
+                    </span>
+                  </div>
                 </div>
 
-                <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[var(--brand-highlight)] transition-[width] duration-300"
-                    style={{ width: `${completionPct}%` }}
-                  />
-                </div>
+                <ProgressBar value={pct} size="md" label="Sample journey completion" />
 
-                <div className="space-y-2">
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] overflow-hidden">
                   {topics.map((topic) => (
                     <button
                       key={topic.id}
                       type="button"
                       onClick={() => toggleTopic(topic.id)}
-                      className="w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                      className="w-full text-left flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[var(--bg-subtle)]/60 transition-colors cursor-pointer"
                     >
-                      <span
-                        className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border transition-colors ${
-                          topic.completed
-                            ? 'bg-blue-600 border-blue-600 dark:bg-blue-600 dark:border-blue-500 text-white dark:text-white'
-                            : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
-                        }`}
-                      >
-                        {topic.completed && (
-                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.8} d="M5 13l4 4L19 7" />
-                          </svg>
-                        )}
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-4 h-4 rounded-[4px] flex items-center justify-center shrink-0 border transition-colors ${
+                            topic.completed
+                              ? 'bg-[var(--brand-accent)] border-[var(--brand-accent)] text-[var(--brand-on-accent)]'
+                              : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
+                          }`}
+                        >
+                          {topic.completed && <Check className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />}
+                        </span>
+                        <span
+                          className={`text-[13px] truncate ${
+                            topic.completed
+                              ? 'line-through text-[var(--text-muted)]'
+                              : 'text-[var(--text-main)] font-medium'
+                          }`}
+                        >
+                          {topic.title}
+                        </span>
                       </span>
-                      <span
-                        className={`text-sm ${
-                          topic.completed
-                            ? 'line-through text-[var(--text-muted)]'
-                            : 'text-[var(--text-main)] font-medium'
-                        }`}
-                      >
-                        {topic.title}
+                      <span className="flex items-center gap-2 shrink-0 text-[12px] font-mono text-[var(--text-muted)] tabular-nums">
+                        <span className="hidden sm:inline">{topic.phase}</span>
+                        <span>{topic.duration}</span>
                       </span>
                     </button>
                   ))}
@@ -158,123 +271,124 @@ export default function HomePage() {
               </div>
             )}
 
-            {activeTab === 'mentor' && (
+            {activeView === 'assessment' && (
               <div className="space-y-4">
-                <p className="text-sm text-[var(--text-muted)]">
-                  &ldquo;Add <strong className="text-[var(--text-main)] font-medium">Consistent Hashing</strong> before Pub/Sub to close your distributed caching gap.&rdquo;
-                </p>
-
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-[var(--text-main)]">
-                      Proposed topic: Consistent Hashing &amp; Failover
+                    <h2 className="text-[16px] font-semibold text-[var(--text-main)]">
+                      Topic Assessment: Eviction &amp; TTL Jitter
+                    </h2>
+                    <p className="text-[12px] text-[var(--text-muted)]">
+                      Concept diagnostics feed directly into due revision schedules
                     </p>
-                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      {proposalStatus === 'approved'
-                        ? 'Added to your roadmap.'
-                        : proposalStatus === 'dismissed'
-                          ? 'Proposal dismissed.'
-                          : 'Waiting for your approval before modifying your journey.'}
+                  </div>
+                  <Badge variant="success">Passed · 85%</Badge>
+                </div>
+
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
+                  <div className="px-4 py-3 flex items-center justify-between gap-3 text-[13px]">
+                    <span className="font-medium text-[var(--text-main)]">
+                      LFU vs. LRU trade-offs
+                    </span>
+                    <span className="font-mono text-[12px] text-[var(--status-success-text)] tabular-nums">
+                      100% (3/3)
+                    </span>
+                  </div>
+                  <div className="px-4 py-3 flex items-center justify-between gap-3 text-[13px]">
+                    <span className="font-medium text-[var(--text-main)]">
+                      Cache stampede prevention with jitter
+                    </span>
+                    <span className="font-mono text-[12px] text-[var(--status-warning-text)] tabular-nums">
+                      Gap · Scheduled for review
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeView === 'mentor' && (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-[16px] font-semibold text-[var(--text-main)]">
+                    Approval-gated roadmap proposal
+                  </h2>
+                  <p className="text-[13px] text-[var(--text-muted)] mt-1 leading-relaxed">
+                    Based on your confirmed PostgreSQL and caching notes, AI Mentor recommends inserting a focused partitioning topic before Phase 2 failover labs.
+                  </p>
+                </div>
+
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="brand">create_topic</Badge>
+                      <span className="text-[13px] font-medium text-[var(--text-main)]">
+                        Consistent Hashing &amp; Ring Partitioning
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-[var(--text-muted)]">
+                      {proposalState === 'approved'
+                        ? 'Applied to Distributed Backend Systems.'
+                        : proposalState === 'dismissed'
+                          ? 'Dismissed without modifying your roadmap.'
+                          : 'Waiting for explicit approval before updating your journey.'}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setProposalStatus('approved')}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] transition-colors cursor-pointer"
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setProposalState('approved')}
                     >
                       Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setProposalStatus('dismissed')}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] transition-colors cursor-pointer"
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setProposalState('dismissed')}
                     >
                       Dismiss
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
             )}
 
-            {activeTab === 'profile' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  {['Python', 'FastAPI', 'PostgreSQL', 'Goal: Distributed Systems'].map((item) => (
-                    <span
-                      key={item}
-                      className="px-3 py-1 rounded-lg text-xs font-medium bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-subtle)]"
-                    >
-                      {item}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--text-main)]">
-                      Extracted from notes: Redis Caching
-                    </p>
-                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      {skillStatus === 'confirmed'
-                        ? 'Confirmed and saved to your profile.'
-                        : skillStatus === 'dismissed'
-                          ? 'Removed from suggestions.'
-                          : 'Confirm to personalize future AI recommendations.'}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setSkillStatus('confirmed')}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] transition-colors cursor-pointer"
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSkillStatus('dismissed')}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] transition-colors cursor-pointer"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+            <div className="pt-4 mt-4 border-t border-[var(--border-subtle)] flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>Synthetic demonstration data</span>
+              <span className="font-mono">232px shell · Light &amp; Dark</span>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Core Pillars Strip */}
-      <section className="border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-10">
+      {/* Clean Divider-Structured Pillars */}
+      <section className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-3 gap-8">
           <div className="space-y-1.5">
-            <h2 className="text-base font-semibold text-[var(--text-main)]">
+            <h2 className="text-[16px] font-semibold text-[var(--text-main)]">
               Structured Roadmaps
             </h2>
-            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-              Break any engineering domain into journeys, sections, topics, and study notes.
+            <p className="text-[14px] text-[var(--text-muted)] leading-relaxed">
+              Organize any engineering track into journeys, phases, topics, and inline technical notes.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-base font-semibold text-[var(--text-main)]">
+            <h2 className="text-[16px] font-semibold text-[var(--text-main)]">
               AI Mentor You Control
             </h2>
-            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-              Get next-step guidance and roadmap updates you approve before anything changes.
+            <p className="text-[14px] text-[var(--text-muted)] leading-relaxed">
+              Review every proposed journey, topic, or schedule update with one-click approval before saving.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-base font-semibold text-[var(--text-main)]">
-              Knowledge Profile
+            <h2 className="text-[16px] font-semibold text-[var(--text-main)]">
+              Targeted Recall &amp; Profile
             </h2>
-            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-              Save confirmed skills and extract topics from PDFs so advice matches your level.
+            <p className="text-[14px] text-[var(--text-muted)] leading-relaxed">
+              Run topic assessments and spaced revision sessions grounded in your verified Knowledge Profile.
             </p>
           </div>
         </div>

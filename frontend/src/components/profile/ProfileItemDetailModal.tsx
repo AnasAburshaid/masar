@@ -55,12 +55,12 @@ export function ProfileItemDetailModal({
                 </span>
               )}
               {statusLabel && (
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400">
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)]">
                   {statusLabel}
                 </span>
               )}
               {item.level && (
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400 capitalize">
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)] capitalize">
                   {item.level}
                 </span>
               )}

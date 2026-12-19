@@ -414,7 +414,7 @@ export function DocumentManagerModal({
                             {doc.summary && (
                               <>
                                 <span>•</span>
-                                <span className="text-blue-700 dark:text-blue-400 font-medium">
+                                <span className="text-[var(--brand-text)] font-medium">
                                   Summarized
                                 </span>
                               </>
@@ -469,7 +469,7 @@ export function DocumentManagerModal({
                               onAttachAndPlan(doc);
                               onClose();
                             }}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800/80 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-text)] border border-[var(--brand-border)] hover:opacity-90 transition-colors cursor-pointer"
                           >
                             Plan Roadmap
                           </button>
@@ -488,7 +488,7 @@ export function DocumentManagerModal({
                           className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
                             isActive
                               ? 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700'
-                              : 'bg-blue-600 hover:bg-blue-700 text-white'
+                              : 'bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)]'
                           }`}
                         >
                           {isActive ? 'Detach' : 'Attach'}

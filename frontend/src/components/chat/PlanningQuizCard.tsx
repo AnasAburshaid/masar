@@ -99,7 +99,7 @@ export function PlanningQuizCard({
       <div className="px-5 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/12 text-blue-700 dark:text-blue-400">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand-text)]">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
               </svg>
@@ -120,7 +120,7 @@ export function PlanningQuizCard({
             <span className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-main)]">
               Question {currentIndex + 1} of {total}
             </span>
-            <span className="inline-flex items-center rounded-full bg-blue-500/12 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-400">
+            <span className="inline-flex items-center rounded-full bg-[var(--brand-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--brand-text)]">
               {remainingAfterCurrent === 0
                 ? 'Final question'
                 : `${remainingAfterCurrent} ${remainingAfterCurrent === 1 ? 'question' : 'questions'} left`}
@@ -131,7 +131,7 @@ export function PlanningQuizCard({
         {/* Step Progress Bar */}
         <div className="mt-3 h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
           <div
-            className="h-full rounded-full bg-blue-600 dark:bg-blue-600 transition-all duration-300"
+            className="h-full rounded-full bg-[var(--brand-accent)] transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -159,14 +159,14 @@ export function PlanningQuizCard({
                   onClick={() => handleSelectOption(option)}
                   className={`w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors cursor-pointer ${
                     isSelected
-                      ? 'border-blue-600 dark:border-blue-500 bg-blue-500/8 text-[var(--text-main)] font-medium'
+                      ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)] text-[var(--text-main)] font-medium'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]'
                   } disabled:opacity-60 disabled:cursor-not-allowed`}
                 >
                   <span
                     className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold border transition-colors ${
                       isSelected
-                        ? 'border-blue-600 dark:border-blue-500 bg-blue-600 dark:bg-blue-600 text-white dark:text-white'
+                        ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
                     }`}
                   >
@@ -197,7 +197,7 @@ export function PlanningQuizCard({
                       placeholder="Write your custom answer..."
                       disabled={disabled}
                       autoFocus
-                      className="w-full rounded-xl border border-blue-600/60 dark:border-blue-500/60 bg-[var(--bg-page)] px-3.5 py-2 text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      className="w-full rounded-xl border border-[var(--brand-border)] bg-[var(--bg-page)] px-3.5 py-2 text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)]"
                     />
                   </div>
                 )}
@@ -224,9 +224,9 @@ export function PlanningQuizCard({
                 aria-label={`Go to question ${idx + 1}`}
                 className={`h-2 rounded-full transition-all cursor-pointer ${
                   isCurrent
-                    ? 'w-6 bg-blue-600 dark:bg-blue-600'
+                    ? 'w-6 bg-[var(--brand-accent)]'
                     : answered
-                      ? 'w-2 bg-blue-600/50 dark:bg-blue-500/50 hover:bg-blue-600/80'
+                      ? 'w-2 bg-[var(--brand-accent)]/50 dark:bg-[var(--brand-soft)]0 hover:bg-[var(--brand-accent)]/80'
                       : 'w-2 bg-[var(--border-strong)] hover:bg-[var(--text-muted)]'
                 }`}
               />
