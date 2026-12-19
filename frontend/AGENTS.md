@@ -35,7 +35,7 @@ frontend/
 │   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle & AppearanceMenu
 │   │   ├── layout/             # AppLayout (collapsible 232px/64px sidebar, mobile drawer, bottom utilities, QuickAiWidget drawer trigger)
 │   │   ├── ui/                 # Standardized Masar primitives (Button, IconButton, LinkButton, Input, Select, Textarea, FormField, DropdownMenu, Dialog, ConfirmDialog, Drawer, Tabs, Tooltip, Table/ListRow, PageHeader, Skeleton, EmptyState, ErrorState, InlineAlert, Badge, BrandMark, Card, ProgressBar, StatTile)
-│   │   ├── dashboard/          # Modular dashboard views (ContinueLearningCard, UpNextQueueCard, RevisionOverviewCard, OtherJourneysSection, RecentActivityFeed)
+│   │   ├── dashboard/          # Modular dashboard views (ContinueLearningCard, LearningProgressCard, UpNextQueueCard, RevisionOverviewCard, OtherJourneysSection, RecentActivityFeed)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
 │   │   ├── journeys/           # JourneyCatalogCard, JourneyCatalogModals, JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal

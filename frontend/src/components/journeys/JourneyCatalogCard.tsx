@@ -233,7 +233,7 @@ export function JourneyCatalogCard({
             value={stats.percentage}
             tone={progressTone}
             size="sm"
-            label={`${journey.title} completion`}
+            label={`${journey.title} topic completion`}
           />
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)] tabular-nums">
             <span>
@@ -245,6 +245,11 @@ export function JourneyCatalogCard({
               {stats.percentage}%
             </span>
           </div>
+          {stats.checklistTotal > 0 && stats.checklistPercentage !== null && (
+            <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              Checklist completion: {stats.checklistCompleted}/{stats.checklistTotal} items ({stats.checklistPercentage}%)
+            </div>
+          )}
         </div>
 
         <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">

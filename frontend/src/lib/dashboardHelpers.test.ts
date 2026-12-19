@@ -63,9 +63,10 @@ test('sortJourneysForDashboard puts in-progress journeys ahead of not-started an
   assert.equal(filterJourneysByStatus(sorted, progressMap, 'in_progress').length, 2);
 });
 
-test('formatRecommendationType formats enum and fallback snake_case values cleanly', () => {
-  assert.equal(formatRecommendationType('review_refresher'), 'Refresher');
-  assert.equal(formatRecommendationType('knowledge_gap'), 'Knowledge Gap');
+test('formatRecommendationType maps recommendation types cleanly', () => {
+  assert.equal(formatRecommendationType('review_refresher'), 'Revision');
+  assert.equal(formatRecommendationType('knowledge_gap'), 'Assessment');
+  assert.equal(formatRecommendationType('next_topic'), 'Next topic');
   assert.equal(formatRecommendationType('custom_next_step'), 'Custom Next Step');
 });
 
@@ -155,7 +156,7 @@ test('getNextLearningStep resolves first incomplete item and derives recent lear
   assert.equal(events[0].kind, 'completed_item');
 });
 
-test('buildUpNextActions prioritizes active curriculum step, gaps, and deduplicates overlapping recommendation targets', () => {
+test('buildUpNextActions eliminates duplicate primary next-topic action and distinguishes categories', () => {
   const actions = buildUpNextActions(
     {
       journeyId: 4,
@@ -182,26 +183,52 @@ test('buildUpNextActions prioritizes active curriculum step, gaps, and deduplica
         },
       ],
       recommendations: [
+        // Duplicate of primary Continue Learning item — MUST be excluded!
         {
-          title: 'Phase 2: Persistence Layer',
-          reason: 'Ready once Core APIs finishes',
+          title: "Study 'Auth Middleware' in Backend Architecture",
+          reason: "This is the immediate next incomplete topic in section 'Phase 1: Core APIs'.",
           recommendation_type: 'next_topic',
           journey_id: 4,
-          section_id: 12,
+          section_id: 10,
+          action_payload: { topic_id: 102, title: 'Auth Middleware' },
+          confidence: 0.95,
+          created_at: '2026-12-16T10:00:00Z',
+        },
+        // Refresher recommendation
+        {
+          title: "Review and reinforce 'HTTP Fundamentals'",
+          reason: 'Your personal study notes mention confused items.',
+          recommendation_type: 'review_refresher',
+          journey_id: 4,
+          section_id: 10,
+          action_payload: { topic_id: 101 },
+          confidence: 0.9,
+          created_at: '2026-12-16T10:00:00Z',
+        },
+        // Distinct next_topic in a DIFFERENT journey — kept, redundant boilerplate hidden
+        {
+          title: "Study 'Docker Compose' in DevOps Track",
+          reason: "This is the immediate next incomplete topic in section 'Containers'.",
+          recommendation_type: 'next_topic',
+          journey_id: 9,
+          section_id: 21,
+          action_payload: { topic_id: 301, title: 'Docker Compose' },
           confidence: 0.85,
           created_at: '2026-12-16T10:00:00Z',
         },
       ],
       generated_at: '2026-12-16T10:00:00Z',
     },
-    3
+    4
   );
 
   assert.equal(actions.length, 3);
-  assert.equal(actions[0].priorityLabel, 'Up next');
-  assert.equal(actions[0].href, '/journeys/4/phases/10?item=102');
-  assert.equal(actions[1].priorityLabel, 'High priority');
-  assert.equal(actions[1].ctaLabel, 'Review gap');
-  assert.equal(actions[2].priorityLabel, 'Suggested');
-  assert.equal(actions[2].href, '/journeys/4/phases/12');
+  assert.equal(actions[0].category, 'assessment');
+  assert.equal(actions[0].categoryLabel, 'Assessment');
+  assert.equal(actions[1].category, 'revision');
+  assert.equal(actions[1].categoryLabel, 'Revision');
+  assert.ok(actions[1].subtitle?.includes('study notes'));
+  assert.equal(actions[2].category, 'next_topic');
+  assert.equal(actions[2].categoryLabel, 'Next topic');
+  assert.equal(actions[2].subtitle, undefined);
 });

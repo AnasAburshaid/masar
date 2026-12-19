@@ -266,7 +266,7 @@ function PhaseWorkspaceContent({
 
           <div className="lg:w-64 shrink-0 space-y-2 pt-1">
             <div className="flex items-center justify-between text-xs tabular-nums">
-              <span className="text-[var(--text-muted)]">Phase progress</span>
+              <span className="text-[var(--text-muted)]">Topic completion</span>
               <span className="font-semibold text-[var(--brand-text)]">
                 {phasePct}%
               </span>
@@ -275,16 +275,17 @@ function PhaseWorkspaceContent({
               <div
                 className={`h-full rounded-full transition-[width] duration-300 ${
                   section.progress.is_complete && section.items.length > 0
-                    ? 'bg-emerald-500'
+                    ? 'bg-[var(--status-success-dot)]'
                     : 'bg-[var(--brand-highlight)]'
                 }`}
                 style={{ width: `${phasePct}%` }}
               />
             </div>
             <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              {section.progress.completed_topics}/{section.progress.total_topics} topics completed
               {section.progress.total_subitems
-                ? `${section.progress.completed_subitems}/${section.progress.total_subitems} checklist items completed`
-                : `${section.progress.completed_topics}/${section.progress.total_topics} topics completed`}
+                ? ` · Checklist: ${section.progress.completed_subitems}/${section.progress.total_subitems}`
+                : ''}
             </p>
           </div>
         </div>

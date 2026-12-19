@@ -18,16 +18,47 @@ export interface ProjectHighlight {
 }
 
 /**
- * Resolve the effective completion percentage, preferring granular sub-item progress when available.
+ * Resolve topic-level completion percentage (completed_topics / total_topics), bounded 0-100.
+ */
+export function getTopicCompletionPercentage(
+  progress:
+    | Pick<JourneyProgress | SectionProgress, 'completed_topics' | 'total_topics' | 'percentage'>
+    | null
+    | undefined
+): number {
+  if (!progress) return 0;
+  const raw =
+    progress.total_topics > 0
+      ? (progress.completed_topics / progress.total_topics) * 100
+      : progress.percentage;
+  return Math.max(0, Math.min(100, Math.round(raw)));
+}
+
+/**
+ * Resolve checklist-level completion percentage (completed_subitems / total_subitems) when checklist items exist.
+ */
+export function getChecklistCompletionPercentage(
+  progress:
+    | Pick<JourneyProgress | SectionProgress, 'completed_subitems' | 'total_subitems'>
+    | null
+    | undefined
+): number | null {
+  if (!progress || !progress.total_subitems || progress.total_subitems <= 0) return null;
+  const completed = progress.completed_subitems ?? 0;
+  return Math.max(0, Math.min(100, Math.round((completed / progress.total_subitems) * 100)));
+}
+
+/**
+ * Resolve the effective completion percentage, preferring topic-level completion consistently.
  */
 export function getEffectivePercentage(
   progress: Pick<JourneyProgress | SectionProgress, 'percentage' | 'detailed_percentage'> | null | undefined
 ): number {
   if (!progress) return 0;
   const raw =
-    typeof progress.detailed_percentage === 'number'
-      ? progress.detailed_percentage
-      : progress.percentage;
+    typeof progress.percentage === 'number'
+      ? progress.percentage
+      : progress.detailed_percentage ?? 0;
   return Math.max(0, Math.min(100, Math.round(raw)));
 }
 

@@ -1,25 +1,32 @@
 'use client';
 
 import React from 'react';
+import { Bell, CheckCircle2, RotateCcw } from 'lucide-react';
 import { Badge, Card, LinkButton } from '@/components/ui';
 import type { RevisionDueItem } from '@/types/revision';
 
 interface RevisionOverviewCardProps {
   dueItems: RevisionDueItem[];
+  unreadNotificationsCount: number;
   className?: string;
 }
 
 export function RevisionOverviewCard({
   dueItems,
+  unreadNotificationsCount,
   className = '',
 }: RevisionOverviewCardProps) {
   const topDueItem = dueItems[0] ?? null;
 
   return (
-    <Card className={`flex flex-col justify-between gap-4 ${className}`.trim()} padding="md">
+    <Card
+      aria-label="Revision overview"
+      padding="md"
+      className={`flex flex-col justify-between gap-4 min-w-0 ${className}`.trim()}
+    >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[var(--text-main)]">
+          <h2 className="text-[15px] font-semibold text-[var(--text-main)]">
             Revision Overview
           </h2>
           <Badge
@@ -27,9 +34,7 @@ export function RevisionOverviewCard({
             dot={dueItems.length > 0}
             icon={
               dueItems.length === 0 ? (
-                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                </svg>
+                <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
               ) : undefined
             }
           >
@@ -38,41 +43,45 @@ export function RevisionOverviewCard({
         </div>
 
         {topDueItem ? (
-          <div className="rounded-xl bg-[var(--bg-subtle)]/60 p-3 space-y-1">
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">
-              Next scheduled review
-            </p>
-            <p className="text-sm font-semibold text-[var(--text-main)] leading-snug">
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 space-y-0.5">
+            <p className="text-[12px] text-[var(--text-muted)]">Next scheduled review</p>
+            <p className="text-[14px] font-medium text-[var(--text-main)] truncate">
               {topDueItem.target_title}
             </p>
-            <p className="text-xs text-[var(--text-muted)] truncate">
+            <p className="text-[12px] text-[var(--text-muted)] truncate">
               {topDueItem.journey_title}
+              {dueItems.length > 1 ? ` · +${dueItems.length - 1} more queued` : ''}
             </p>
-            {dueItems.length > 1 && (
-              <p className="text-[11px] text-[var(--text-muted)] pt-0.5">
-                +{dueItems.length - 1} more queued in Revision Center
-              </p>
-            )}
           </div>
         ) : (
-          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-            No spaced reviews are due right now. Completed modules automatically enter your recall queue.
+          <p className="text-[13px] text-[var(--text-muted)] leading-relaxed">
+            No spaced reviews are due right now. Completed topics enter your spaced recall schedule automatically.
           </p>
         )}
       </div>
 
-      <LinkButton
-        href={
-          topDueItem
-            ? `/revision?targetType=${topDueItem.target_type}&targetId=${topDueItem.target_id}`
-            : '/revision'
-        }
-        variant={topDueItem ? 'primary' : 'secondary'}
-        size="sm"
-        className="w-full"
-      >
-        {topDueItem ? 'Start Spaced Review' : 'Open Revision Center'}
-      </LinkButton>
+      <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)] tabular-nums">
+          <Bell className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            {unreadNotificationsCount}{' '}
+            {unreadNotificationsCount === 1 ? 'unread notification' : 'unread notifications'}
+          </span>
+        </span>
+
+        <LinkButton
+          href={
+            topDueItem
+              ? `/revision?targetType=${topDueItem.target_type}&targetId=${topDueItem.target_id}`
+              : '/revision'
+          }
+          variant={topDueItem ? 'primary' : 'secondary'}
+          size="sm"
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{topDueItem ? 'Start Review' : 'Revision Center'}</span>
+        </LinkButton>
+      </div>
     </Card>
   );
 }
