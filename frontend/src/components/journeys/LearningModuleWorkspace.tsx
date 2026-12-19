@@ -1,13 +1,36 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ClipboardCheck,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import { objectiveService } from '@/services/api/objectives';
 import { topicService } from '@/services/api/topics';
 import { ApiError } from '@/services/api/errors';
 import { computeReorderUpdates, getDestructiveConfirmMessage } from '@/lib/journeyEditHelpers';
 import { sortObjectives } from '@/lib/phaseWorkspaceHelpers';
 import { FullTopicItem, LearningObjective } from '@/types/journey';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  IconButton,
+  LinkButton,
+  ProgressBar,
+} from '@/components/ui';
 import { TopicNotesPanel } from './TopicNotesPanel';
 
 interface LearningModuleWorkspaceProps {
@@ -25,11 +48,13 @@ export function LearningModuleWorkspace({
   onError,
   onEditItem,
 }: LearningModuleWorkspaceProps) {
+  const router = useRouter();
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [isAddingObjective, setIsAddingObjective] = useState(false);
   const [newObjectiveText, setNewObjectiveText] = useState('');
   const [editingObjectiveId, setEditingObjectiveId] = useState<number | null>(null);
   const [editingObjectiveText, setEditingObjectiveText] = useState('');
+  const [pendingDeleteObj, setPendingDeleteObj] = useState<LearningObjective | null>(null);
 
   const objectives = sortObjectives(item.objectives || []);
   const pct = Math.round(item.progress.percentage);
@@ -68,15 +93,7 @@ export function LearningModuleWorkspace({
     }
   };
 
-  const handleDeleteObjective = async (obj: LearningObjective) => {
-    if (
-      obj.is_completed &&
-      !confirm(
-        getDestructiveConfirmMessage('completed objective', obj.description, 1, 'completed checkpoint')
-      )
-    ) {
-      return;
-    }
+  const performDeleteObjective = async (obj: LearningObjective) => {
     setBusyKey(`del-obj-${obj.id}`);
     try {
       await objectiveService.delete(obj.id);
@@ -85,7 +102,16 @@ export function LearningModuleWorkspace({
       onError(err instanceof ApiError ? err.userMessage : 'Failed to remove objective.');
     } finally {
       setBusyKey(null);
+      setPendingDeleteObj(null);
     }
+  };
+
+  const handleDeleteObjective = (obj: LearningObjective) => {
+    if (obj.is_completed) {
+      setPendingDeleteObj(obj);
+      return;
+    }
+    void performDeleteObjective(obj);
   };
 
   const handleSaveObjectiveEdit = async (objectiveId: number) => {
@@ -137,94 +163,111 @@ export function LearningModuleWorkspace({
   };
 
   return (
-    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-6">
+    <Card variant="default" padding="lg" className="space-y-6">
       {/* Header */}
-      <div className="space-y-3 pb-5 border-b border-[var(--border-subtle)]">
+      <div className="space-y-4 pb-5 border-b border-[var(--border-subtle)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md bg-[var(--brand-soft)] text-[var(--brand-text)] text-[11px] font-semibold">
-              {item.item_type === 'module' ? 'Learning module' : 'Study topic'}
-            </span>
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                item.is_completed
-                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-              }`}
-            >
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="neutral">
+              {item.item_type === 'module' ? 'Module' : 'Topic'}
+            </Badge>
+            <Badge variant={item.is_completed ? 'success' : 'brand'} dot>
               {item.is_completed ? 'Completed' : 'In progress'}
-            </span>
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {onEditItem && (
-              <button
-                type="button"
-                onClick={onEditItem}
-                className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
-              >
-                Edit
-              </button>
-            )}
-            <Link
+            <LinkButton
               href={`/topics/${item.id}/assessment?journeyId=${journeyId}`}
-              className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--brand-border)] text-xs font-medium text-[var(--text-main)] transition-colors"
+              variant="secondary"
+              size="sm"
             >
-              Assess Module
-            </Link>
-            {item.is_completed && (
-              <Link
-                href={`/revision?targetType=topic&targetId=${item.id}`}
-                className="px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-medium text-emerald-800 dark:text-emerald-300 transition-colors"
-              >
-                Revise Topic
-              </Link>
-            )}
-            <button
-              type="button"
+              <ClipboardCheck className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Assess</span>
+            </LinkButton>
+
+            <Button
+              variant={item.is_completed ? 'secondary' : 'primary'}
+              size="sm"
               disabled={busyKey === 'topic-toggle'}
               onClick={() => void handleToggleTopicDirect()}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
-                item.is_completed
-                  ? 'border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  : 'bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)]'
-              }`}
             >
-              {item.is_completed ? 'Reopen' : 'Mark Complete'}
-            </button>
+              {item.is_completed ? (
+                <>
+                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Reopen</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5" strokeWidth={2.2} aria-hidden="true" />
+                  <span>Mark Complete</span>
+                </>
+              )}
+            </Button>
+
+            {(onEditItem || item.is_completed) && (
+              <DropdownMenu
+                align="right"
+                label={`Actions for ${item.title}`}
+                trigger={
+                  <IconButton label={`More options for ${item.title}`}>
+                    <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  </IconButton>
+                }
+              >
+                {onEditItem && (
+                  <DropdownMenuItem
+                    icon={<Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                    onClick={onEditItem}
+                  >
+                    Edit module details
+                  </DropdownMenuItem>
+                )}
+                {item.is_completed && (
+                  <DropdownMenuItem
+                    icon={<RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                    onClick={() =>
+                      router.push(`/revision?targetType=topic&targetId=${item.id}`)
+                    }
+                  >
+                    Revise topic
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenu>
+            )}
           </div>
         </div>
 
-        <h2 className="text-xl sm:text-2xl font-semibold text-[var(--text-main)] leading-snug break-words">
-          {item.title}
-        </h2>
+        <div className="space-y-2">
+          <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[var(--text-main)] leading-snug break-words">
+            {item.title}
+          </h2>
 
-        {item.description && (
-          <p className="text-sm text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap">
-            {item.description}
-          </p>
-        )}
+          {item.description && (
+            <p className="text-[14px] text-[var(--text-muted)] leading-[1.6] whitespace-pre-wrap max-w-3xl">
+              {item.description}
+            </p>
+          )}
+        </div>
 
         {/* Item Progress */}
-        <div className="pt-2 space-y-1.5">
-          <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-[width] duration-300 ${
-                item.is_completed ? 'bg-emerald-500' : 'bg-[var(--brand-highlight)]'
-              }`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] tabular-nums">
+        <div className="pt-1 space-y-1.5">
+          <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)] tabular-nums">
             <span>
               {item.progress.uses_child_items
                 ? `${completedCount} of ${totalCount} learning objectives completed`
                 : item.is_completed
-                  ? 'Completed'
+                  ? 'Module marked complete'
                   : 'Not completed yet'}
             </span>
-            <span className="font-semibold text-[var(--text-main)]">{pct}%</span>
+            <span className="font-mono font-medium text-[var(--text-main)]">{pct}%</span>
           </div>
+          <ProgressBar
+            value={pct}
+            tone={item.is_completed ? 'success' : 'brand'}
+            size="sm"
+            label={`${item.title} completion`}
+          />
         </div>
       </div>
 
@@ -232,35 +275,36 @@ export function LearningModuleWorkspace({
       <section aria-label="Learning objectives checklist" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[var(--text-main)]">
+            <h3 className="text-[14px] font-semibold text-[var(--text-main)]">
               Learning Objectives ({objectives.filter((o) => o.is_completed).length}/{objectives.length})
             </h3>
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-[12px] text-[var(--text-muted)]">
               Check off each concept independently as you master it.
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setIsAddingObjective((prev) => !prev)}
-            className="text-xs font-semibold text-[var(--brand-text)] hover:underline cursor-pointer shrink-0"
           >
-            {isAddingObjective ? 'Cancel' : '+ Add Objective'}
-          </button>
+            {!isAddingObjective && <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />}
+            <span>{isAddingObjective ? 'Cancel' : 'Add Objective'}</span>
+          </Button>
         </div>
 
         {objectives.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--border-strong)] p-4 text-xs text-[var(--text-muted)]">
-            No individual objectives added yet. You can add objectives above or mark this topic complete directly.
+          <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--border-strong)] p-4 text-[13px] text-[var(--text-muted)]">
+            No individual objectives added yet. Add checkpoints above or mark this module complete when ready.
           </div>
         ) : (
           <ul className="space-y-2">
             {objectives.map((obj, idx) => (
               <li
                 key={obj.id}
-                className={`rounded-xl border p-3.5 transition-colors ${
+                className={`rounded-[var(--radius-md)] border px-3.5 py-2.5 transition-colors ${
                   obj.is_completed
-                    ? 'bg-emerald-500/6 border-emerald-500/25'
-                    : 'bg-[var(--bg-page)]/60 border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                    ? 'bg-[var(--status-success-bg)]/50 border-[var(--status-success-border)]'
+                    : 'bg-[var(--bg-page)]/50 border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
                 }`}
               >
                 {editingObjectiveId === obj.id ? (
@@ -270,41 +314,41 @@ export function LearningModuleWorkspace({
                       maxLength={1000}
                       value={editingObjectiveText}
                       onChange={(e) => setEditingObjectiveText(e.target.value)}
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)]"
+                      className="flex-1 px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/25"
                     />
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => {
                           setEditingObjectiveId(null);
                           setEditingObjectiveText('');
                         }}
-                        className="px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] text-xs text-[var(--text-muted)] cursor-pointer"
                       >
                         Cancel
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
                         disabled={busyKey === `edit-obj-${obj.id}` || !editingObjectiveText.trim()}
                         onClick={() => void handleSaveObjectiveEdit(obj.id)}
-                        className="px-3 py-1.5 rounded-lg bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
                         Save
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : (
                   <div className="flex items-start justify-between gap-2">
-                    <label className="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
+                    <label className="flex items-start gap-3 flex-1 min-w-0 cursor-pointer py-0.5">
                       <input
                         type="checkbox"
                         checked={obj.is_completed}
                         disabled={busyKey === `obj-${obj.id}`}
                         onChange={() => void handleToggleObjective(obj.id)}
-                        className="mt-0.5 w-4 h-4 rounded accent-[var(--brand-accent)] text-[var(--brand-accent)] bg-[var(--bg-surface)] border-[var(--border-strong)] focus:ring-[var(--brand-soft)] cursor-pointer shrink-0"
+                        className="mt-0.5 w-4 h-4 rounded accent-[var(--brand-accent)] bg-[var(--bg-surface)] border-[var(--border-strong)] cursor-pointer shrink-0"
                       />
                       <span
-                        className={`text-xs sm:text-sm leading-relaxed break-words ${
+                        className={`text-[13px] sm:text-[14px] leading-relaxed break-words ${
                           obj.is_completed
                             ? 'line-through text-[var(--text-muted)]'
                             : 'text-[var(--text-main)]'
@@ -314,58 +358,48 @@ export function LearningModuleWorkspace({
                       </span>
                     </label>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
+                    <DropdownMenu
+                      align="right"
+                      label={`Objective actions for ${obj.description}`}
+                      trigger={
+                        <IconButton label="Objective actions">
+                          <MoreHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        </IconButton>
+                      }
+                    >
+                      <DropdownMenuItem
                         disabled={idx === 0 || busyKey === 'reorder-obj'}
+                        icon={<ArrowUp className="w-3.5 h-3.5" strokeWidth={1.75} />}
                         onClick={() => void handleMoveObjective(idx, 'up')}
-                        aria-label={`Move objective up`}
-                        title="Move up"
-                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
                       >
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
+                        Move up
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
                         disabled={idx === objectives.length - 1 || busyKey === 'reorder-obj'}
+                        icon={<ArrowDown className="w-3.5 h-3.5" strokeWidth={1.75} />}
                         onClick={() => void handleMoveObjective(idx, 'down')}
-                        aria-label={`Move objective down`}
-                        title="Move down"
-                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
                       >
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
+                        Move down
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        icon={<Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />}
                         onClick={() => {
                           setEditingObjectiveId(obj.id);
                           setEditingObjectiveText(obj.description);
                         }}
-                        aria-label={`Edit objective "${obj.description}"`}
-                        title="Edit objective"
-                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                       >
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
+                        Edit objective
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        danger
                         disabled={busyKey === `del-obj-${obj.id}`}
-                        onClick={() => void handleDeleteObjective(obj)}
-                        aria-label={`Delete objective "${obj.description}"`}
-                        title="Remove objective"
-                        className="p-1 text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                        icon={<Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                        onClick={() => handleDeleteObjective(obj)}
                       >
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
-                    </div>
+                        Remove objective
+                      </DropdownMenuItem>
+                    </DropdownMenu>
                   </div>
                 )}
               </li>
@@ -383,15 +417,17 @@ export function LearningModuleWorkspace({
               value={newObjectiveText}
               onChange={(e) => setNewObjectiveText(e.target.value)}
               placeholder="e.g. Explain how MVCC prevents dirty reads in PostgreSQL"
-              className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] text-xs text-[var(--text-main)]"
+              className="flex-1 px-3 py-2 rounded-[var(--radius-md)] bg-[var(--bg-page)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/25"
             />
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="md"
               disabled={busyKey === 'create-obj' || !newObjectiveText.trim()}
-              className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
+              className="shrink-0"
             >
               {busyKey === 'create-obj' ? 'Adding...' : 'Add Objective'}
-            </button>
+            </Button>
           </form>
         )}
       </section>
@@ -403,6 +439,28 @@ export function LearningModuleWorkspace({
         onChanged={onRefresh}
         onError={onError}
       />
-    </div>
+
+      <ConfirmDialog
+        open={pendingDeleteObj !== null}
+        onClose={() => setPendingDeleteObj(null)}
+        onConfirm={() =>
+          pendingDeleteObj ? performDeleteObjective(pendingDeleteObj) : Promise.resolve()
+        }
+        title="Remove completed objective"
+        description={
+          pendingDeleteObj
+            ? getDestructiveConfirmMessage(
+                'completed objective',
+                pendingDeleteObj.description,
+                1,
+                'completed checkpoint'
+              )
+            : ''
+        }
+        confirmLabel="Remove"
+        variant="danger"
+        isLoading={pendingDeleteObj !== null && busyKey === `del-obj-${pendingDeleteObj.id}`}
+      />
+    </Card>
   );
 }

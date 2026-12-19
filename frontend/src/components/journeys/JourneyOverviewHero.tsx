@@ -1,260 +1,372 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { FullJourney } from '@/types/journey';
+import React from 'react';
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FolderGit2,
+  Layers,
+  Pencil,
+  Target,
+} from 'lucide-react';
+import type { FullJourney } from '@/types/journey';
 import {
   getChecklistCompletionPercentage,
   getTopicCompletionPercentage,
-  ProjectHighlight,
+  type ProjectHighlight,
 } from '@/lib/journeyOverviewHelpers';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  LinkButton,
+  ProgressBar,
+} from '@/components/ui';
 
-interface JourneyOverviewHeroProps {
+interface JourneySummaryCardProps {
   journey: FullJourney;
-  projectHighlights: ProjectHighlight[];
-  onJumpToPhase: (sectionId: number) => void;
 }
 
-export function JourneyOverviewHero({
-  journey,
-  projectHighlights,
-  onJumpToPhase,
-}: JourneyOverviewHeroProps) {
-  const [showBrief, setShowBrief] = useState(true);
-
-  const progress = journey.progress;
+export function JourneySummaryCard({ journey }: JourneySummaryCardProps) {
+  const { progress, sections } = journey;
   const pct = getTopicCompletionPercentage(progress);
   const checklistPct = getChecklistCompletionPercentage(progress);
-  const hasRichBrief =
-    (journey.goals?.length ?? 0) > 0 ||
-    (journey.expected_outcomes?.length ?? 0) > 0 ||
-    (journey.target_skills?.length ?? 0) > 0;
-  const totalSubitems = progress.total_subitems ?? 0;
-  const completedSubitems = progress.completed_subitems ?? 0;
-  const totalModules = progress.total_modules ?? 0;
-  const completedModules = progress.completed_modules ?? 0;
-  const totalProjects = progress.total_projects ?? 0;
-  const completedProjects = progress.completed_projects ?? 0;
+  const checklistTotal = progress.total_subitems ?? 0;
+  const checklistCompleted = progress.completed_subitems ?? 0;
+  const isComplete = progress.is_complete || (progress.total_topics > 0 && pct >= 100);
+  const isInProgress = !isComplete && (progress.completed_topics > 0 || checklistCompleted > 0);
+
+  const totalModules = sections.reduce((sum, s) => sum + s.modules_count, 0);
+  const totalProjects = sections.reduce((sum, s) => sum + s.projects_count, 0);
 
   return (
-    <section
-      aria-label="Learning journey overview"
-      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden"
-    >
-      {/* Top Progress & Schedule Summary */}
-      <div className="p-6 sm:p-7 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3 min-w-0 flex-1 max-w-2xl">
-            {(journey.estimated_duration || journey.weekly_study_schedule) && (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--text-muted)]">
-                {journey.estimated_duration && (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-main)]">
-                    <svg
-                      className="w-3.5 h-3.5 text-[var(--brand-text)] shrink-0"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      aria-hidden="true"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={1.9}
-                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
-                    </svg>
-                    <span>{journey.estimated_duration}</span>
-                  </span>
-                )}
-                {journey.weekly_study_schedule && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <svg
-                      className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      aria-hidden="true"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={1.9}
-                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                      />
-                    </svg>
-                    <span>{journey.weekly_study_schedule}</span>
-                  </span>
-                )}
-              </div>
-            )}
+    <Card variant="default" padding="md" className="space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <Badge
+            variant={isComplete ? 'success' : isInProgress ? 'brand' : 'neutral'}
+            dot
+          >
+            {isComplete ? 'Completed' : isInProgress ? 'Active' : 'Not started'}
+          </Badge>
 
-            <div className="space-y-2">
-              <div className="w-full h-2.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[var(--brand-accent)] transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] tabular-nums">
-                <span>
-                  <strong className="font-semibold text-[var(--text-main)]">
-                    {progress.completed_topics}
-                  </strong>{' '}
-                  of {progress.total_topics} topics completed
-                </span>
-                <span className="font-semibold text-[var(--brand-text)]">
-                  {pct}% topic completion
-                </span>
-              </div>
-              {totalSubitems > 0 && checklistPct !== null && (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
-                  <span>
-                    Checklist completion: {completedSubitems} of {totalSubitems} items
-                  </span>
-                  <span>{checklistPct}%</span>
-                </div>
-              )}
-            </div>
-          </div>
+          {journey.estimated_duration && (
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
+              <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{journey.estimated_duration}</span>
+            </span>
+          )}
 
-          {/* 3 Quiet Overview Numbers */}
-          <div className="grid grid-cols-3 gap-6 lg:pl-8 lg:border-l border-[var(--border-subtle)] shrink-0">
-            <div>
-              <span className="text-xs text-[var(--text-muted)] block">Phases</span>
-              <span className="mt-1 block text-2xl font-semibold tabular-nums text-[var(--text-main)]">
-                {journey.sections.filter((s) => s.progress.is_complete && s.progress.total_topics > 0).length}
-                <span className="text-sm font-normal text-[var(--text-muted)]">
-                  /{journey.sections.length}
-                </span>
-              </span>
-            </div>
-
-            <div>
-              <span className="text-xs text-[var(--text-muted)] block">Modules</span>
-              <span className="mt-1 block text-2xl font-semibold tabular-nums text-[var(--text-main)]">
-                {completedModules}
-                <span className="text-sm font-normal text-[var(--text-muted)]">
-                  /{totalModules}
-                </span>
-              </span>
-            </div>
-
-            <div>
-              <span className="text-xs text-[var(--text-muted)] block">Projects</span>
-              <span className="mt-1 block text-2xl font-semibold tabular-nums text-[var(--brand-text)]">
-                {completedProjects}
-                <span className="text-sm font-normal text-[var(--text-muted)]">
-                  /{totalProjects}
-                </span>
-              </span>
-            </div>
-          </div>
+          {journey.weekly_study_schedule && (
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
+              <Calendar className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{journey.weekly_study_schedule}</span>
+            </span>
+          )}
         </div>
 
-        {/* Toggle for Roadmap Goals, Outcomes & Target Skills */}
-        {hasRichBrief && (
-          <div className="pt-4 border-t border-[var(--border-subtle)] space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[var(--text-main)]">
-                Roadmap outcomes &amp; focus skills
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowBrief((prev) => !prev)}
-                className="text-xs font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
-              >
-                {showBrief ? 'Hide details' : 'Show details'}
-              </button>
-            </div>
-
-            {showBrief && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-                {(journey.goals?.length ?? 0) > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="font-semibold text-[var(--text-main)]">Learning goals</h3>
-                    <ul className="space-y-1.5 text-[var(--text-muted)]">
-                      {journey.goals!.map((goal, idx) => (
-                        <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] shrink-0" />
-                          <span>{goal}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {(journey.expected_outcomes?.length ?? 0) > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="font-semibold text-[var(--text-main)]">Expected outcomes</h3>
-                    <ul className="space-y-1.5 text-[var(--text-muted)]">
-                      {journey.expected_outcomes!.map((outcome, idx) => (
-                        <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                          <span>{outcome}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {(journey.target_skills?.length ?? 0) > 0 && (
-                  <div className="md:col-span-2 flex flex-wrap items-center gap-2 pt-1">
-                    <span className="text-[11px] font-medium text-[var(--text-muted)] mr-1">
-                      Target technologies:
-                    </span>
-                    {journey.target_skills!.map((skill) => (
-                      <span
-                        key={skill}
-                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-main)]"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3 text-[12px] text-[var(--text-muted)] tabular-nums">
+          <span>
+            <strong className="font-semibold text-[var(--text-main)]">{sections.length}</strong>{' '}
+            {sections.length === 1 ? 'phase' : 'phases'}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <strong className="font-semibold text-[var(--text-main)]">{totalModules}</strong>{' '}
+            {totalModules === 1 ? 'module' : 'modules'}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <strong className="font-semibold text-[var(--text-main)]">{totalProjects}</strong>{' '}
+            {totalProjects === 1 ? 'project' : 'projects'}
+          </span>
+        </div>
       </div>
 
-      {/* Practical Projects & Milestones Highlight Strip */}
-      {projectHighlights.length > 0 && (
-        <div className="px-6 py-4 bg-[var(--bg-page)] border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <span className="text-xs font-semibold text-[var(--text-main)] block">
-              Practical projects in this roadmap ({projectHighlights.length})
-            </span>
-            <p className="text-xs text-[var(--text-muted)] truncate">
-              {projectHighlights.map((p) => p.title).join(', ')}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {projectHighlights.slice(0, 3).map((proj) => (
-              <Link
-                key={proj.topicId}
-                href={`/journeys/${journey.id}/phases/${proj.sectionId}?itemId=${proj.topicId}`}
-                onClick={() => onJumpToPhase(proj.sectionId)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                  proj.isComplete
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--brand-border)] text-[var(--text-main)]'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    proj.isComplete ? 'bg-emerald-500' : 'bg-[var(--brand-highlight)]'
-                  }`}
-                />
-                <span className="max-w-[180px] truncate">{proj.title}</span>
-                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                  {proj.percentage}%
-                </span>
-              </Link>
-            ))}
-          </div>
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px] tabular-nums">
+          <span className="text-[var(--text-muted)]">
+            <strong className="font-semibold text-[var(--text-main)]">
+              {progress.completed_topics}/{progress.total_topics}
+            </strong>{' '}
+            {progress.total_topics === 1 ? 'topic' : 'topics'} completed
+          </span>
+          <span className="font-mono font-semibold text-[var(--text-main)]">{pct}%</span>
+        </div>
+
+        <ProgressBar
+          value={pct}
+          tone={isComplete ? 'success' : isInProgress ? 'brand' : 'neutral'}
+          size="md"
+          label="Journey topic completion"
+        />
+
+        {checklistPct !== null && (
+          <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+            Checklist progress: {checklistCompleted}/{checklistTotal} sub-items ({checklistPct}%)
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+interface JourneyOverviewTabProps {
+  journey: FullJourney;
+  onEditJourney: () => void;
+}
+
+export function JourneyOverviewTab({ journey, onEditJourney }: JourneyOverviewTabProps) {
+  const hasGoals = (journey.goals?.length ?? 0) > 0;
+  const hasOutcomes = (journey.expected_outcomes?.length ?? 0) > 0;
+  const hasSkills = (journey.target_skills?.length ?? 0) > 0;
+  const hasAnyBrief =
+    hasGoals ||
+    hasOutcomes ||
+    hasSkills ||
+    Boolean(journey.estimated_duration) ||
+    Boolean(journey.weekly_study_schedule);
+
+  const totalModules = journey.sections.reduce((sum, s) => sum + s.modules_count, 0);
+  const totalProjects = journey.sections.reduce((sum, s) => sum + s.projects_count, 0);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[13px] text-[var(--text-muted)]">
+          Roadmap scope, expected outcomes, and target skills for this journey.
+        </p>
+        <Button variant="secondary" size="sm" onClick={onEditJourney}>
+          <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span>Edit overview</span>
+        </Button>
+      </div>
+
+      {!hasAnyBrief ? (
+        <EmptyState
+          icon={<Target className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />}
+          title="No overview brief added yet"
+          description="Add learning goals, expected outcomes, target skills, or a weekly schedule to track what success looks like for this journey."
+          actions={
+            <Button variant="primary" size="sm" onClick={onEditJourney}>
+              Add journey details
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card variant="default" padding="md" className="space-y-3">
+            <h2 className="text-[14px] font-semibold text-[var(--text-main)] flex items-center gap-2">
+              <Target className="w-4 h-4 text-[var(--brand-text)]" strokeWidth={1.75} aria-hidden="true" />
+              <span>Learning Goals</span>
+            </h2>
+            {hasGoals ? (
+              <ul className="space-y-2 text-[13px] text-[var(--text-muted)]">
+                {journey.goals!.map((goal, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
+                    <span
+                      aria-hidden="true"
+                      className="mt-2 w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] shrink-0"
+                    />
+                    <span className="text-[var(--text-main)]">{goal}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-[var(--text-muted)]">No learning goals specified yet.</p>
+            )}
+          </Card>
+
+          <Card variant="default" padding="md" className="space-y-3">
+            <h2 className="text-[14px] font-semibold text-[var(--text-main)] flex items-center gap-2">
+              <CheckCircle2
+                className="w-4 h-4 text-[var(--status-success-text)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Expected Outcomes</span>
+            </h2>
+            {hasOutcomes ? (
+              <ul className="space-y-2 text-[13px] text-[var(--text-muted)]">
+                {journey.expected_outcomes!.map((outcome, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
+                    <span
+                      aria-hidden="true"
+                      className="mt-2 w-1.5 h-1.5 rounded-full bg-[var(--status-success-dot)] shrink-0"
+                    />
+                    <span className="text-[var(--text-main)]">{outcome}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-[var(--text-muted)]">
+                No expected outcomes specified yet.
+              </p>
+            )}
+          </Card>
+
+          <Card variant="default" padding="md" className="space-y-3">
+            <h2 className="text-[14px] font-semibold text-[var(--text-main)] flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+              <span>Schedule &amp; Scope</span>
+            </h2>
+            <dl className="grid grid-cols-2 gap-3 text-[13px]">
+              <div>
+                <dt className="text-[12px] text-[var(--text-muted)]">Estimated duration</dt>
+                <dd className="font-medium text-[var(--text-main)] mt-0.5">
+                  {journey.estimated_duration?.trim() || 'Flexible'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[12px] text-[var(--text-muted)]">Weekly cadence</dt>
+                <dd className="font-medium text-[var(--text-main)] mt-0.5">
+                  {journey.weekly_study_schedule?.trim() || 'Self-paced'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[12px] text-[var(--text-muted)]">Structure</dt>
+                <dd className="font-medium text-[var(--text-main)] mt-0.5 tabular-nums">
+                  {journey.sections.length} phases · {totalModules} modules
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[12px] text-[var(--text-muted)]">Hands-on projects</dt>
+                <dd className="font-medium text-[var(--text-main)] mt-0.5 tabular-nums">
+                  {totalProjects} {totalProjects === 1 ? 'project' : 'projects'}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Card variant="default" padding="md" className="space-y-3">
+            <h2 className="text-[14px] font-semibold text-[var(--text-main)]">
+              Target Skills &amp; Technologies
+            </h2>
+            {hasSkills ? (
+              <div className="flex flex-wrap gap-1.5">
+                {journey.target_skills!.map((skill) => (
+                  <Badge key={skill} variant="neutral">
+                    {skill}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[13px] text-[var(--text-muted)]">
+                No target technologies listed yet.
+              </p>
+            )}
+          </Card>
         </div>
       )}
-    </section>
+    </div>
+  );
+}
+
+interface JourneyProjectsTabProps {
+  journeyId: number;
+  projectHighlights: ProjectHighlight[];
+  onAddPhaseOrSwitchToPath: () => void;
+}
+
+export function JourneyProjectsTab({
+  journeyId,
+  projectHighlights,
+  onAddPhaseOrSwitchToPath,
+}: JourneyProjectsTabProps) {
+  if (projectHighlights.length === 0) {
+    return (
+      <EmptyState
+        icon={<FolderGit2 className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />}
+        title="No practical projects yet"
+        description="Practical projects live inside learning phases alongside modules and topics. Open a phase or add a learning item with type Project."
+        actions={
+          <Button variant="secondary" size="sm" onClick={onAddPhaseOrSwitchToPath}>
+            Browse Learning Path
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {projectHighlights.map((proj) => (
+        <Card
+          key={proj.topicId}
+          variant="default"
+          padding="md"
+          className="flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
+        >
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <Badge variant={proj.isComplete ? 'success' : 'warning'} dot>
+                {proj.isComplete ? 'Completed' : 'In progress'}
+              </Badge>
+              <span className="text-[12px] text-[var(--text-muted)] truncate">
+                {proj.sectionTitle}
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <h3 className="text-[15px] font-semibold text-[var(--text-main)] leading-snug">
+                {proj.title}
+              </h3>
+              {proj.description && (
+                <p className="text-[13px] text-[var(--text-muted)] leading-relaxed line-clamp-2">
+                  {proj.description}
+                </p>
+              )}
+            </div>
+
+            {proj.technologies.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {proj.technologies.slice(0, 4).map((tech) => (
+                  <Badge key={tech} variant="neutral">
+                    {tech}
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3 pt-1">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)] tabular-nums">
+                <span>
+                  {proj.requirementsTotal > 0
+                    ? `${proj.requirementsCompleted}/${proj.requirementsTotal} checklist items`
+                    : proj.deliverablesCount > 0
+                      ? `${proj.deliverablesCount} deliverables`
+                      : 'Project milestone'}
+                </span>
+                <span className="font-mono font-medium text-[var(--text-main)]">
+                  {proj.percentage}%
+                </span>
+              </div>
+              <ProgressBar
+                value={proj.percentage}
+                tone={proj.isComplete ? 'success' : 'warning'}
+                size="sm"
+                label={`${proj.title} progress`}
+              />
+            </div>
+
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] flex justify-end">
+              <LinkButton
+                href={`/journeys/${journeyId}/phases/${proj.sectionId}?itemId=${proj.topicId}`}
+                variant="secondary"
+                size="sm"
+              >
+                <span>Open project</span>
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+              </LinkButton>
+            </div>
+          </div>
+        </Card>
+      ))}
+    </div>
   );
 }

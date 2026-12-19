@@ -62,3 +62,40 @@ export function getAdjacentPhases(
     next: idx < sections.length - 1 ? sections[idx + 1] : null,
   };
 }
+
+/**
+ * Resolve requested topic/project item ID from either `?itemId=` or `?item=` query params.
+ */
+export function resolveRequestedItemId(params: {
+  get(key: string): string | null;
+}): number | null {
+  const raw = params.get('itemId') ?? params.get('item');
+  if (!raw) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+/**
+ * Resolve previous and next ordered topics/projects inside a phase for focused study navigation.
+ */
+export function getAdjacentTopics(
+  items: Pick<FullTopicItem, 'id' | 'title' | 'item_type'>[],
+  currentItemId: number | null
+): {
+  currentIndex: number;
+  previous: Pick<FullTopicItem, 'id' | 'title' | 'item_type'> | null;
+  next: Pick<FullTopicItem, 'id' | 'title' | 'item_type'> | null;
+} {
+  if (currentItemId === null) {
+    return { currentIndex: -1, previous: null, next: null };
+  }
+  const idx = items.findIndex((item) => item.id === currentItemId);
+  if (idx === -1) {
+    return { currentIndex: -1, previous: null, next: null };
+  }
+  return {
+    currentIndex: idx,
+    previous: idx > 0 ? items[idx - 1] : null,
+    next: idx < items.length - 1 ? items[idx + 1] : null,
+  };
+}

@@ -21,8 +21,8 @@ frontend/
 │   │   ├── profile/page.tsx    # Knowledge profile hub (overview, document library, completeness, populated section nav, review banner, modals)
 │   │   ├── journeys/
 │   │   │   ├── page.tsx        # Learning Journeys workspace (action hierarchy, search, status tabs, JourneyCatalogCard grid, modals)
-│   │   │   ├── [id]/page.tsx   # Learning Journey Overview dashboard (metadata hero, full edit modal, phase/item reordering, & destructive confirmation)
-│   │   │   └── [id]/phases/[sectionId]/page.tsx # Dedicated Phase Workspace (outcomes, priorities, curriculum switcher, reordering, Module & Project detail workspaces)
+│   │   │   ├── [id]/page.tsx   # Learning Journey Detail workspace (compact summary card, underline Tabs for Learning Path / Overview / Projects, contextual DropdownMenus, ConfirmDialog confirmations)
+│   │   │   └── [id]/phases/[sectionId]/page.tsx # Topic Study & Phase Workspace (?item / ?itemId selection, curriculum rail, Previous/Next Topic stepper, Module & Project workspaces)
 │   │   ├── assessments/
 │   │   │   ├── page.tsx        # Assessments hub (topic picker, saved assessments, recent attempts history)
 │   │   │   └── attempts/[attemptId]/page.tsx # Persistent post-submission score, feedback, explanations, concept breakdown & history

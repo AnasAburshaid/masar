@@ -2,7 +2,21 @@
 
 import React, { Suspense, use, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+} from 'lucide-react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { LearningModuleWorkspace } from '@/components/journeys/LearningModuleWorkspace';
@@ -15,14 +29,32 @@ import { topicService } from '@/services/api/topics';
 import { ApiError } from '@/services/api/errors';
 import {
   formatPhaseMixLabel,
-  getEffectivePercentage,
+  getChecklistCompletionPercentage,
+  getTopicCompletionPercentage,
 } from '@/lib/journeyOverviewHelpers';
 import {
   getAdjacentPhases,
+  getAdjacentTopics,
+  resolveRequestedItemId,
   selectActivePhaseItem,
 } from '@/lib/phaseWorkspaceHelpers';
 import { computeReorderUpdates } from '@/lib/journeyEditHelpers';
 import { FullJourney, FullSection, Topic } from '@/types/journey';
+import {
+  Badge,
+  Button,
+  Card,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  EmptyState,
+  IconButton,
+  InlineAlert,
+  LinkButton,
+  PageHeader,
+  ProgressBar,
+  SkeletonCard,
+} from '@/components/ui';
 
 interface PhaseDetailPageProps {
   params: Promise<{ id: string; sectionId: string }>;
@@ -35,9 +67,9 @@ function PhaseWorkspaceContent({
   journeyId: number;
   sectionId: number;
 }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const requestedItemIdParam = searchParams.get('itemId');
-  const requestedItemId = requestedItemIdParam ? parseInt(requestedItemIdParam, 10) : null;
+  const requestedItemId = resolveRequestedItemId(searchParams);
 
   const [journey, setJourney] = useState<FullJourney | null>(null);
   const [section, setSection] = useState<FullSection | null>(null);
@@ -117,6 +149,11 @@ function PhaseWorkspaceContent({
     [journey, sectionId]
   );
 
+  const adjacentTopics = useMemo(
+    () => getAdjacentTopics(section?.items ?? [], activeItem?.id ?? null),
+    [section, activeItem]
+  );
+
   const handleMoveCurriculumItem = async (
     itemIdx: number,
     direction: 'up' | 'down'
@@ -138,12 +175,15 @@ function PhaseWorkspaceContent({
 
   if (isLoading) {
     return (
-      <div className="max-w-6xl mx-auto space-y-6">
-        <div className="h-8 w-72 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse" />
-        <div className="h-36 w-full rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse" />
+      <div className="max-w-6xl mx-auto space-y-6" aria-busy="true" aria-label="Loading phase workspace">
+        <SkeletonCard />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 h-72 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse" />
-          <div className="lg:col-span-8 h-96 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse" />
+          <div className="lg:col-span-4">
+            <SkeletonCard />
+          </div>
+          <div className="lg:col-span-8">
+            <SkeletonCard />
+          </div>
         </div>
       </div>
     );
@@ -151,159 +191,179 @@ function PhaseWorkspaceContent({
 
   if (!section || !journey) {
     return (
-      <div className="max-w-3xl mx-auto py-16 text-center space-y-4">
-        <h2 className="text-xl font-semibold text-[var(--text-main)]">
-          Phase Not Found
-        </h2>
-        <p className="text-sm text-[var(--text-muted)]">
-          {errorMessage || 'The requested phase does not exist or could not be loaded.'}
-        </p>
-        <Link
-          href={journeyId > 0 ? `/journeys/${journeyId}` : '/journeys'}
-          className="inline-flex items-center px-4 py-2 rounded-xl bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-xs font-semibold"
-        >
-          Back to Journey Overview
-        </Link>
+      <div className="max-w-3xl mx-auto py-12">
+        <EmptyState
+          icon={<Layers className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />}
+          title="Phase Not Found"
+          description={
+            errorMessage || 'The requested phase does not exist or could not be loaded.'
+          }
+          actions={
+            <LinkButton href={journeyId > 0 ? `/journeys/${journeyId}` : '/journeys'} variant="primary" size="md">
+              Back to Journey Overview
+            </LinkButton>
+          }
+        />
       </div>
     );
   }
 
-  const phasePct = getEffectivePercentage(section.progress);
+  const phasePct = getTopicCompletionPercentage(section.progress);
+  const checklistPct = getChecklistCompletionPercentage(section.progress);
   const phaseMixLabel = formatPhaseMixLabel(
     section.modules_count,
     section.projects_count,
     section.items.length
   );
-  const hasOutcomesOrPriorities =
+  const hasPhaseContext =
+    Boolean(section.why_it_matters?.trim()) ||
     (section.learning_objectives?.length ?? 0) > 0 ||
     (section.recommended_priorities?.length ?? 0) > 0;
 
+  const handleSelectTopic = (itemId: number) => {
+    setSelectedItemId(itemId);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-12">
-      {/* Top Navigation & Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center flex-wrap gap-1.5 text-xs text-[var(--text-muted)]"
-        >
-          <Link href="/journeys" className="hover:text-[var(--text-main)] font-medium">
-            Journeys
-          </Link>
-          <span aria-hidden="true">/</span>
-          <Link
-            href={`/journeys/${journey.id}`}
-            className="hover:text-[var(--text-main)] font-medium max-w-[200px] truncate"
-          >
-            {journey.title}
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="text-[var(--text-main)] font-semibold break-words">
-            {section.title}
-          </span>
-        </nav>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsPhaseEditOpen(true)}
-            className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
-          >
-            Edit Phase
-          </button>
-          {adjacent.previous && (
-            <Link
-              href={`/journeys/${journey.id}/phases/${adjacent.previous.id}`}
-              className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
-            >
-              Previous Phase
+    <div className="max-w-6xl mx-auto space-y-5 pb-24 sm:pb-12 min-w-0">
+      <PageHeader
+        breadcrumb={
+          <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1">
+            <Link href="/journeys" className="hover:text-[var(--text-main)] font-medium transition-colors">
+              Learning Journeys
             </Link>
-          )}
-          {adjacent.next && (
+            <ChevronRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <Link
-              href={`/journeys/${journey.id}/phases/${adjacent.next.id}`}
-              className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
+              href={`/journeys/${journey.id}`}
+              className="hover:text-[var(--text-main)] font-medium max-w-[200px] truncate transition-colors"
             >
-              Next Phase
+              {journey.title}
             </Link>
-          )}
-          <Link
-            href={`/journeys/${journey.id}`}
-            className="px-3 py-1.5 rounded-lg bg-[var(--bg-subtle)] hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-medium text-[var(--text-main)] transition-colors"
-          >
-            Journey Overview
-          </Link>
-        </div>
-      </div>
-
-      {/* Phase Header Card */}
-      <header className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-          <div className="space-y-2 min-w-0 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              {adjacent.currentIndex >= 0 && (
-                <span className="font-semibold text-[var(--brand-text)]">
-                  Phase {adjacent.currentIndex + 1} of {journey.sections.length}
-                </span>
-              )}
-              {section.duration && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-subtle)] font-medium text-[var(--text-muted)]">
-                  {section.duration}
-                </span>
-              )}
-              <span className="text-[var(--text-muted)]">{phaseMixLabel}</span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[var(--text-main)] break-words">
+            <ChevronRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span className="text-[var(--text-main)] font-medium truncate max-w-[220px]">
               {section.title}
-            </h1>
+            </span>
+          </nav>
+        }
+        title={section.title}
+        actions={
+          <>
+            {adjacent.previous && (
+              <LinkButton
+                href={`/journeys/${journey.id}/phases/${adjacent.previous.id}`}
+                variant="secondary"
+                size="sm"
+              >
+                <ChevronLeft className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Previous Phase</span>
+              </LinkButton>
+            )}
+            {adjacent.next && (
+              <LinkButton
+                href={`/journeys/${journey.id}/phases/${adjacent.next.id}`}
+                variant="secondary"
+                size="sm"
+              >
+                <span>Next Phase</span>
+                <ChevronRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </LinkButton>
+            )}
 
-            {section.why_it_matters && (
-              <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                {section.why_it_matters}
-              </p>
+            <DropdownMenu
+              align="right"
+              label={`Phase actions for ${section.title}`}
+              trigger={
+                <IconButton label={`Phase options for ${section.title}`}>
+                  <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </IconButton>
+              }
+            >
+              <DropdownMenuItem
+                icon={<Plus className="w-3.5 h-3.5" strokeWidth={2} />}
+                onClick={() => {
+                  setEditingItem(null);
+                  setIsItemModalOpen(true);
+                }}
+              >
+                Add topic or project
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                icon={<Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                onClick={() => setIsPhaseEditOpen(true)}
+              >
+                Edit phase details
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                icon={<ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                onClick={() => router.push(`/journeys/${journey.id}`)}
+              >
+                Back to journey overview
+              </DropdownMenuItem>
+            </DropdownMenu>
+          </>
+        }
+      />
+
+      {/* Compact Phase Progress & Optional Context Toggle */}
+      <Card variant="default" padding="sm" className="px-4 py-3 space-y-2.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-muted)]">
+            {adjacent.currentIndex >= 0 && (
+              <Badge variant="brand">
+                Phase {adjacent.currentIndex + 1} of {journey.sections.length}
+              </Badge>
+            )}
+            {section.duration && <Badge variant="neutral">{section.duration}</Badge>}
+            <span>{phaseMixLabel}</span>
+            {hasPhaseContext && (
+              <button
+                type="button"
+                aria-expanded={showPhaseBrief}
+                onClick={() => setShowPhaseBrief((prev) => !prev)}
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--brand-text)] hover:underline cursor-pointer ml-1"
+              >
+                <span>{showPhaseBrief ? 'Hide phase notes' : 'Phase overview'}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${showPhaseBrief ? 'rotate-180' : ''}`}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </button>
             )}
           </div>
 
-          <div className="lg:w-64 shrink-0 space-y-2 pt-1">
-            <div className="flex items-center justify-between text-xs tabular-nums">
-              <span className="text-[var(--text-muted)]">Topic completion</span>
-              <span className="font-semibold text-[var(--brand-text)]">
-                {phasePct}%
-              </span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-[width] duration-300 ${
-                  section.progress.is_complete && section.items.length > 0
-                    ? 'bg-[var(--status-success-dot)]'
-                    : 'bg-[var(--brand-highlight)]'
-                }`}
-                style={{ width: `${phasePct}%` }}
+          <div className="flex items-center gap-3 md:w-72 shrink-0">
+            <div className="flex-1 min-w-0">
+              <ProgressBar
+                value={phasePct}
+                tone={section.progress.is_complete && section.items.length > 0 ? 'success' : 'brand'}
+                size="sm"
+                label={`${section.title} topic completion`}
               />
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
-              {section.progress.completed_topics}/{section.progress.total_topics} topics completed
-              {section.progress.total_subitems
-                ? ` · Checklist: ${section.progress.completed_subitems}/${section.progress.total_subitems}`
-                : ''}
-            </p>
+            <span className="text-[12px] font-mono text-[var(--text-main)] tabular-nums shrink-0">
+              {section.progress.completed_topics}/{section.progress.total_topics} ({phasePct}%)
+              {checklistPct !== null && (
+                <span className="text-[var(--text-muted)] ml-1.5">· {checklistPct}% checks</span>
+              )}
+            </span>
           </div>
         </div>
 
-        {hasOutcomesOrPriorities && (
-          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
-            <button
-              type="button"
-              onClick={() => setShowPhaseBrief((prev) => !prev)}
-              className="text-xs font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
-            >
-              {showPhaseBrief
-                ? 'Hide phase outcomes & priorities'
-                : 'View phase learning outcomes & priorities'}
-            </button>
-
-            {showPhaseBrief && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        {showPhaseBrief && hasPhaseContext && (
+          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3 text-[13px]">
+            {section.why_it_matters && (
+              <p className="text-[var(--text-muted)] leading-relaxed">
+                {section.why_it_matters}
+              </p>
+            )}
+            {(section.learning_objectives?.length ?? 0) > 0 ||
+            (section.recommended_priorities?.length ?? 0) > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[12px]">
                 {(section.learning_objectives?.length ?? 0) > 0 && (
                   <div className="space-y-1.5">
                     <h2 className="font-semibold text-[var(--text-main)]">
@@ -328,7 +388,7 @@ function PhaseWorkspaceContent({
                     <ul className="space-y-1 text-[var(--text-muted)]">
                       {section.recommended_priorities!.map((item, idx) => (
                         <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--status-warning-dot)] shrink-0" />
                           <span>{item}</span>
                         </li>
                       ))}
@@ -336,68 +396,70 @@ function PhaseWorkspaceContent({
                   </div>
                 )}
               </div>
-            )}
+            ) : null}
           </div>
         )}
-      </header>
+      </Card>
 
       {/* Error Alert */}
       {errorMessage && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
-        >
-          <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={() => setErrorMessage(null)}
-            className="font-semibold hover:underline cursor-pointer shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert
+          variant="error"
+          message={errorMessage}
+          onDismiss={() => setErrorMessage(null)}
+        />
       )}
 
       {/* Main Split Curriculum Experience */}
       {section.items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] py-14 px-6 text-center space-y-3">
-          <h2 className="text-base font-semibold text-[var(--text-main)]">
-            No learning modules or projects in this phase yet
-          </h2>
-          <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
-            Return to the Journey Overview to add modules, study topics, or a practical capstone project to this phase.
-          </p>
-          <Link
-            href={`/journeys/${journey.id}`}
-            className="inline-flex items-center px-4 py-2 rounded-xl bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-xs font-semibold"
-          >
-            Back to Journey Overview
-          </Link>
-        </div>
+        <EmptyState
+          icon={<Layers className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />}
+          title="No learning modules or projects in this phase yet"
+          description="Add a learning module or practical project to begin studying this phase."
+          actions={
+            <>
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  setEditingItem(null);
+                  setIsItemModalOpen(true);
+                }}
+              >
+                <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                <span>Add Learning Item</span>
+              </Button>
+              <LinkButton href={`/journeys/${journey.id}`} variant="secondary" size="md">
+                Back to Journey Overview
+              </LinkButton>
+            </>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Ordered Curriculum Rail */}
           <aside
             aria-label="Phase curriculum items"
-            className="lg:col-span-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2.5 lg:sticky lg:top-20"
+            className="lg:col-span-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3 lg:sticky lg:top-20"
           >
             <div className="flex items-center justify-between gap-2 px-1">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Phase Curriculum ({section.items.length})
+              <h2 className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                Curriculum ({section.items.length})
               </h2>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   setEditingItem(null);
                   setIsItemModalOpen(true);
                 }}
-                className="text-xs font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
               >
-                + Add
-              </button>
+                <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                <span>Add</span>
+              </Button>
             </div>
 
-            <nav className="space-y-1.5">
+            <nav className="space-y-1.5" aria-label="Phase topics">
               {section.items.map((item, idx) => {
                 const isSelected = activeItem?.id === item.id;
                 const isProject = item.item_type === 'project';
@@ -405,40 +467,44 @@ function PhaseWorkspaceContent({
                 return (
                   <div
                     key={item.id}
-                    className={`rounded-xl border transition-colors ${
+                    className={`rounded-[var(--radius-md)] border transition-colors ${
                       isSelected
-                        ? isProject
-                          ? 'border-amber-500/60 bg-amber-500/10'
-                          : 'border-[var(--brand-border)] bg-[var(--brand-soft)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-page)]/50 hover:border-[var(--border-strong)]'
+                        ? 'border-[var(--brand-border)] bg-[var(--brand-soft)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-page)]/40 hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <div className="flex items-start gap-2 p-3">
+                    <div className="flex items-start gap-2 p-2.5">
                       <button
                         type="button"
-                        onClick={() => setSelectedItemId(item.id)}
+                        onClick={() => handleSelectTopic(item.id)}
                         aria-current={isSelected ? 'step' : undefined}
                         className="flex-1 min-w-0 text-left space-y-1.5 cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2 text-[11px]">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[var(--text-muted)] font-semibold tabular-nums">
-                              {idx + 1}.
-                            </span>
                             <span
-                              className={`px-2 py-0.5 rounded font-semibold ${
-                                isProject
-                                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                  : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                              className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-mono shrink-0 ${
+                                item.is_completed
+                                  ? 'bg-[var(--status-success-dot)] text-white'
+                                  : isSelected
+                                    ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
+                                    : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
                               }`}
                             >
-                              {isProject ? 'Project' : item.item_type === 'module' ? 'Module' : 'Topic'}
+                              {item.is_completed ? (
+                                <Check className="w-2.5 h-2.5" strokeWidth={2.5} aria-hidden="true" />
+                              ) : (
+                                idx + 1
+                              )}
                             </span>
+                            <Badge variant={isProject ? 'warning' : 'neutral'}>
+                              {isProject ? 'Project' : 'Module'}
+                            </Badge>
                           </div>
                           <span
-                            className={`tabular-nums font-semibold ${
+                            className={`tabular-nums font-mono font-medium ${
                               item.is_completed
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-[var(--status-success-text)]'
                                 : 'text-[var(--text-muted)]'
                             }`}
                           >
@@ -447,7 +513,7 @@ function PhaseWorkspaceContent({
                         </div>
 
                         <p
-                          className={`text-xs font-medium leading-snug break-words ${
+                          className={`text-[13px] font-medium leading-snug break-words ${
                             item.is_completed && !isSelected
                               ? 'line-through text-[var(--text-muted)]'
                               : 'text-[var(--text-main)]'
@@ -457,32 +523,42 @@ function PhaseWorkspaceContent({
                         </p>
                       </button>
 
-                      <div className="flex flex-col gap-0.5 shrink-0">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => void handleMoveCurriculumItem(idx, 'up')}
-                          aria-label={`Move ${item.title} up`}
-                          title="Move up"
-                          className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
+                      {section.items.length > 1 && (
+                        <DropdownMenu
+                          align="right"
+                          label={`Item actions for ${item.title}`}
+                          trigger={
+                            <IconButton label={`Reorder or edit ${item.title}`}>
+                              <MoreHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            </IconButton>
+                          }
                         >
-                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === section.items.length - 1}
-                          onClick={() => void handleMoveCurriculumItem(idx, 'down')}
-                          aria-label={`Move ${item.title} down`}
-                          title="Move down"
-                          className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-main)] disabled:opacity-30 cursor-pointer"
-                        >
-                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                          </svg>
-                        </button>
-                      </div>
+                          <DropdownMenuItem
+                            disabled={idx === 0}
+                            icon={<ArrowUp className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                            onClick={() => void handleMoveCurriculumItem(idx, 'up')}
+                          >
+                            Move up
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={idx === section.items.length - 1}
+                            icon={<ArrowDown className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                            onClick={() => void handleMoveCurriculumItem(idx, 'down')}
+                          >
+                            Move down
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            icon={<Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                            onClick={() => {
+                              setEditingItem(item);
+                              setIsItemModalOpen(true);
+                            }}
+                          >
+                            Edit item
+                          </DropdownMenuItem>
+                        </DropdownMenu>
+                      )}
                     </div>
                   </div>
                 );
@@ -491,7 +567,7 @@ function PhaseWorkspaceContent({
           </aside>
 
           {/* Focused Active Item Workspace */}
-          <main className="lg:col-span-8 min-w-0">
+          <main className="lg:col-span-8 min-w-0 space-y-4">
             {activeItem &&
               (activeItem.item_type === 'project' ? (
                 <ProjectWorkspace
@@ -516,6 +592,73 @@ function PhaseWorkspaceContent({
                   }}
                 />
               ))}
+
+            {/* Previous / Next Topic Footer Navigation */}
+            {activeItem && (adjacentTopics.previous || adjacentTopics.next || adjacent.next) && (
+              <nav
+                aria-label="Topic navigation"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
+              >
+                <div className="min-w-0">
+                  {adjacentTopics.previous ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleSelectTopic(adjacentTopics.previous!.id)}
+                      className="max-w-full"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="truncate">
+                        Previous: {adjacentTopics.previous.title}
+                      </span>
+                    </Button>
+                  ) : adjacent.previous ? (
+                    <LinkButton
+                      href={`/journeys/${journey.id}/phases/${adjacent.previous.id}`}
+                      variant="ghost"
+                      size="sm"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="truncate">Previous phase: {adjacent.previous.title}</span>
+                    </LinkButton>
+                  ) : (
+                    <span className="text-[12px] text-[var(--text-muted)]">
+                      Item 1 of {section.items.length}
+                    </span>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex justify-end">
+                  {adjacentTopics.next ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleSelectTopic(adjacentTopics.next!.id)}
+                      className="max-w-full"
+                    >
+                      <span className="truncate">
+                        Next: {adjacentTopics.next.title}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    </Button>
+                  ) : adjacent.next ? (
+                    <LinkButton
+                      href={`/journeys/${journey.id}/phases/${adjacent.next.id}`}
+                      variant="primary"
+                      size="sm"
+                    >
+                      <span className="truncate">Next phase: {adjacent.next.title}</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    </LinkButton>
+                  ) : (
+                    <LinkButton href={`/journeys/${journey.id}`} variant="secondary" size="sm">
+                      <span>Finish &amp; return to journey</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                    </LinkButton>
+                  )}
+                </div>
+              </nav>
+            )}
           </main>
         </div>
       )}
