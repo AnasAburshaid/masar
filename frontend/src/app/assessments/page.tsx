@@ -233,7 +233,7 @@ function AssessmentsHubContent() {
                       onChange={(e) =>
                         setSelectedJourneyId(e.target.value ? Number(e.target.value) : '')
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)] focus:border-[var(--brand-accent)]"
                     >
                       {journeys.map((j) => (
                         <option key={j.id} value={j.id}>
@@ -257,7 +257,7 @@ function AssessmentsHubContent() {
                       onChange={(e) =>
                         setSelectedSectionId(e.target.value ? Number(e.target.value) : '')
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)] focus:border-[var(--brand-accent)]"
                     >
                       {sections.length === 0 ? (
                         <option value="">
@@ -287,7 +287,7 @@ function AssessmentsHubContent() {
                       onChange={(e) =>
                         setSelectedTopicId(e.target.value ? Number(e.target.value) : '')
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)] focus:border-[var(--brand-accent)]"
                     >
                       {topics.length === 0 ? (
                         <option value="">
@@ -307,7 +307,7 @@ function AssessmentsHubContent() {
                 <button
                   type="submit"
                   disabled={!selectedTopicId}
-                  className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-sm font-semibold transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-sm font-semibold transition-colors cursor-pointer"
                 >
                   Open Topic Assessment
                 </button>
@@ -340,7 +340,7 @@ function AssessmentsHubContent() {
                 {savedAssessments.map((assessment) => (
                   <li
                     key={assessment.id}
-                    className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] hover:border-blue-500/40 flex items-center justify-between gap-3 transition-colors"
+                    className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] hover:border-[var(--brand-border)] flex items-center justify-between gap-3 transition-colors"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <p className="text-sm font-medium text-[var(--text-main)] break-words">

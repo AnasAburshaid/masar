@@ -101,12 +101,12 @@ export function ProfileOverviewPanel({
   return (
     <div className="space-y-6">
       {/* Band 1: Calm Hero Summary & 3 Scannable Metrics */}
-      <section className="rounded-2xl border border-blue-200/80 dark:border-blue-500/25 bg-gradient-to-br from-blue-50/75 via-[var(--bg-surface)] to-sky-50/65 dark:from-blue-950/30 dark:via-[var(--bg-surface)] dark:to-sky-950/20 p-6 sm:p-7">
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-7">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-4 min-w-0 flex-1">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-xl bg-blue-600/15 dark:bg-blue-500/20 text-blue-800 dark:text-blue-200 font-semibold text-base flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-xl bg-[var(--brand-accent)]/15 dark:bg-[var(--brand-highlight)]/20 text-[var(--brand-text)] font-semibold text-base flex items-center justify-center shrink-0">
                   {userEmail?.charAt(0).toUpperCase() || 'M'}
                 </div>
                 <div className="min-w-0">
@@ -141,7 +141,7 @@ export function ProfileOverviewPanel({
                   placeholder="Summarize your engineering role, strengths, and career focus..."
                   rows={3}
                   maxLength={1000}
-                  className="w-full text-sm p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
+                  className="w-full text-sm p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)] focus:border-[var(--brand-accent)]"
                 />
                 <div className="flex justify-end gap-2">
                   <button
@@ -172,7 +172,7 @@ export function ProfileOverviewPanel({
           <div className="grid grid-cols-3 gap-5 lg:pl-7 lg:border-l border-[var(--border-subtle)] shrink-0">
             <div>
               <span className="text-xs text-[var(--text-muted)] block">Readiness</span>
-              <span className="mt-1 block text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+              <span className="mt-1 block text-2xl font-semibold tabular-nums text-[var(--brand-text)]">
                 {readinessScore}%
               </span>
             </div>
@@ -233,7 +233,7 @@ export function ProfileOverviewPanel({
             <button
               type="button"
               onClick={() => onNavigateSection('activity')}
-              className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
+              className="text-xs font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
             >
               Quality audit
             </button>
@@ -306,7 +306,7 @@ export function ProfileOverviewPanel({
                         );
                       }
                     }}
-                    className="font-semibold text-blue-700 dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
+                    className="font-semibold text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
                   >
                     {firstActionableSection?.action_label || 'Review alerts'}
                   </button>
@@ -324,7 +324,7 @@ export function ProfileOverviewPanel({
                   <button
                     type="button"
                     onClick={() => handleAttentionAction(item.actionType)}
-                    className="shrink-0 font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="shrink-0 font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
                   >
                     {item.actionLabel}
                   </button>
@@ -410,7 +410,7 @@ export function ProfileOverviewPanel({
                 <button
                   type="button"
                   onClick={() => onNavigateSection('skills')}
-                  className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
                 >
                   All ({totalSkillsCount})
                 </button>
@@ -440,13 +440,13 @@ export function ProfileOverviewPanel({
                     onClick={() => onInspectItem(skill)}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors cursor-pointer ${
                       isStrong
-                        ? 'bg-blue-500/8 border-blue-500/25 text-[var(--text-main)] hover:border-blue-500/60'
+                        ? 'bg-[var(--brand-soft)] border-[var(--brand-border)] text-[var(--text-main)] hover:border-[var(--brand-border)]'
                         : 'bg-[var(--bg-page)] border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     <span className="font-medium">{skill.name}</span>
                     {skill.level && (
-                      <span className="text-[10px] capitalize text-blue-700 dark:text-blue-400">
+                      <span className="text-[10px] capitalize text-[var(--brand-text)]">
                         {skill.level}
                       </span>
                     )}
@@ -466,7 +466,7 @@ export function ProfileOverviewPanel({
                   <button
                     type="button"
                     onClick={() => onNavigateSection('languages')}
-                    className="text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
+                    className="text-[11px] font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
                   >
                     {languageItems.length}
                   </button>
@@ -480,7 +480,7 @@ export function ProfileOverviewPanel({
                   <button
                     type="button"
                     onClick={() => onNavigateSection('knowledge')}
-                    className="text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
+                    className="text-[11px] font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer"
                   >
                     {knowledgeItems.length}
                   </button>
@@ -500,7 +500,7 @@ export function ProfileOverviewPanel({
                 <button
                   type="button"
                   onClick={() => onNavigateSection('experience')}
-                  className="font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
                 >
                   Experience ({experienceItems.length})
                 </button>
@@ -509,7 +509,7 @@ export function ProfileOverviewPanel({
                 <button
                   type="button"
                   onClick={() => onNavigateSection('projects')}
-                  className="font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
                 >
                   Projects ({projectItems.length})
                 </button>
@@ -518,7 +518,7 @@ export function ProfileOverviewPanel({
                 <button
                   type="button"
                   onClick={() => onNavigateSection('education')}
-                  className="font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
                 >
                   Education ({educationItems.length})
                 </button>
@@ -559,7 +559,7 @@ export function ProfileOverviewPanel({
                         <button
                           type="button"
                           onClick={() => onInspectItem(entry)}
-                          className="text-xs font-semibold text-[var(--text-main)] hover:text-blue-700 dark:hover:text-blue-400 text-left cursor-pointer"
+                          className="text-xs font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] text-left cursor-pointer"
                         >
                           {entry.name}
                         </button>
@@ -603,7 +603,7 @@ export function ProfileOverviewPanel({
           <button
             type="button"
             onClick={() => onNavigateSection('activity')}
-            className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+            className="text-xs font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
           >
             View full timeline
           </button>
@@ -634,7 +634,7 @@ export function ProfileOverviewPanel({
                 <button
                   type="button"
                   onClick={() => onNavigateSection(SECTION_BY_CATEGORY[item.category])}
-                  className="text-[var(--text-main)] hover:text-blue-700 dark:hover:text-blue-400 truncate text-left cursor-pointer"
+                  className="text-[var(--text-main)] hover:text-[var(--brand-text)] truncate text-left cursor-pointer"
                 >
                   {item.name} ({formatCategoryLabel(item.category)})
                 </button>

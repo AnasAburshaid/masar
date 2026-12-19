@@ -357,7 +357,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
         </p>
         <Link
           href="/journeys"
-          className="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold"
+          className="inline-flex items-center px-4 py-2 rounded-xl bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-xs font-semibold"
         >
           Back to Journeys
         </Link>
@@ -515,7 +515,7 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
               setEditingPhase(null);
               setIsPhaseModalOpen(true);
             }}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold cursor-pointer"
           >
             Create First Phase
           </button>

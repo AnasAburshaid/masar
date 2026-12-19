@@ -3,8 +3,10 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Compass, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/services/api/errors';
+import { Button, FormField, InlineAlert, Input } from '@/components/ui';
 
 export default function RegisterPage() {
   const [email, setEmail] = useState('');
@@ -37,7 +39,6 @@ export default function RegisterPage() {
     }
 
     setIsLoading(true);
-
     try {
       await register({ email: email.trim(), password });
       await login({ email: email.trim(), password });
@@ -58,182 +59,139 @@ export default function RegisterPage() {
   const isPasswordLongEnough = password.length >= 8;
   const doPasswordsMatch =
     password.length > 0 && confirmPassword.length > 0 && password === confirmPassword;
+  const showConfirmMismatch = confirmPassword.length > 0 && !doPasswordsMatch;
 
   return (
-    <div className="relative flex-1 flex items-center justify-center px-4 py-12 sm:px-6 overflow-hidden bg-[var(--bg-page)] transition-colors duration-200">
-      {/* Subtle Atmospheric Backdrop (Light & Dark) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(37, 99, 235,0.12),transparent_65%)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(59, 130, 246,0.16),transparent_65%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(79,70,229,0.07),transparent_60%)] dark:bg-[radial-gradient(ellipse_60%_50%_at_85%_100%,rgba(99,102,241,0.09),transparent_60%)]"
-      />
-
-      <div className="relative z-10 w-full max-w-[400px] space-y-6">
-        {/* Centered Brand Identity */}
+    <div className="flex-1 flex items-center justify-center px-4 py-12 sm:px-6 bg-[var(--bg-page)]">
+      <div className="w-full max-w-[380px] space-y-6">
         <div className="flex flex-col items-center text-center space-y-3">
           <Link
             href="/"
-            aria-label="Masar Home"
-            className="w-11 h-11 rounded-2xl bg-[var(--brand-accent)] flex items-center justify-center text-[var(--brand-on-accent)] shadow-[0_8px_20px_-6px_rgba(37, 99, 235,0.45)] transition-transform hover:scale-[1.04]"
+            aria-label="Masar home"
+            className="w-10 h-10 rounded-[var(--radius-md)] bg-[var(--brand-accent)] text-[var(--brand-on-accent)] flex items-center justify-center transition-transform duration-150 hover:scale-[1.03]"
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.4}
-                d="M13 10V3L4 14h7v7l9-11h-7z"
-              />
-            </svg>
+            <Compass className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
           </Link>
-          <h1 className="text-2xl font-bold tracking-[-0.025em] text-zinc-950 dark:text-zinc-50">
-            Create your Masar account
-          </h1>
+          <div className="space-y-1">
+            <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[var(--text-main)]">
+              Create your Masar account
+            </h1>
+            <p className="text-[13px] text-[var(--text-muted)]">
+              Start tracking roadmaps, assessments, and recall
+            </p>
+          </div>
         </div>
 
-        {/* Clean Elevated Auth Card */}
-        <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0f1219] p-6 sm:p-7 shadow-[0_20px_48px_-16px_rgba(15,23,42,0.08)] dark:shadow-[0_24px_56px_-16px_rgba(0,0,0,0.75)]">
+        <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-4">
           {errorMessage && (
-            <div
-              role="alert"
-              className="mb-5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5"
-            >
-              <svg className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span className="leading-relaxed">{errorMessage}</span>
-            </div>
+            <InlineAlert variant="error" message={errorMessage} />
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                Email
-              </label>
-              <input
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <FormField label="Email" htmlFor="email" required>
+              <Input
                 id="email"
+                name="email"
                 type="email"
                 required
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#fafbfd] dark:bg-[#090c12] border border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
+                disabled={isLoading}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1.5">
-              <label htmlFor="password" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#fafbfd] dark:bg-[#090c12] border border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  title={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
-                >
-                  {showPassword ? (
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                    </svg>
-                  ) : (
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                  )}
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5 text-[11px] pt-0.5">
+            <FormField label="Password" htmlFor="password" required>
+              <Input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                disabled={isLoading}
+                trailingElement={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    className="p-1.5 rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+                }
+              />
+              <div className="flex items-center gap-1.5 text-[12px] pt-0.5">
                 <span
+                  aria-hidden="true"
                   className={`w-1.5 h-1.5 rounded-full ${
                     isPasswordLongEnough
-                      ? 'bg-emerald-500'
-                      : 'bg-zinc-300 dark:bg-zinc-600'
+                      ? 'bg-[var(--status-success-dot)]'
+                      : 'bg-[var(--border-strong)]'
                   }`}
                 />
                 <span
                   className={
                     isPasswordLongEnough
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-zinc-500 dark:text-zinc-400'
+                      ? 'text-[var(--status-success-text)]'
+                      : 'text-[var(--text-muted)]'
                   }
                 >
                   At least 8 characters
                 </span>
               </div>
-            </div>
+            </FormField>
 
-            <div className="space-y-1.5">
-              <label htmlFor="confirmPassword" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                Confirm password
-              </label>
-              <input
+            <FormField
+              label="Confirm password"
+              htmlFor="confirmPassword"
+              required
+              error={showConfirmMismatch ? 'Passwords do not match' : null}
+            >
+              <Input
                 id="confirmPassword"
+                name="confirmPassword"
                 type={showPassword ? 'text' : 'password'}
                 required
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter your password"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#fafbfd] dark:bg-[#090c12] border border-zinc-200 dark:border-white/[0.1] text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-600 dark:focus:border-emerald-400 transition-all"
+                disabled={isLoading}
+                hasError={showConfirmMismatch}
               />
-              {confirmPassword.length > 0 && (
-                <div className="flex items-center gap-1.5 text-[11px] pt-0.5">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      doPasswordsMatch ? 'bg-emerald-500' : 'bg-rose-500'
-                    }`}
-                  />
-                  <span
-                    className={
-                      doPasswordsMatch
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-rose-500'
-                    }
-                  >
-                    {doPasswordsMatch ? 'Passwords match' : 'Passwords do not match'}
-                  </span>
-                </div>
+              {doPasswordsMatch && (
+                <p className="text-[12px] text-[var(--status-success-text)] pt-0.5">
+                  Passwords match
+                </p>
               )}
-            </div>
+            </FormField>
 
-            <button
+            <Button
               type="submit"
-              disabled={isLoading}
-              className="w-full mt-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] disabled:opacity-50 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              variant="primary"
+              size="lg"
+              isLoading={isLoading}
+              className="w-full"
             >
-              {isLoading ? (
-                <>
-                  <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
-                  <span>Creating account...</span>
-                </>
-              ) : (
-                <span>Create account</span>
-              )}
-            </button>
+              {isLoading ? 'Creating account...' : 'Create account'}
+            </Button>
           </form>
         </div>
 
-        <p className="text-center text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="text-center text-[13px] text-[var(--text-muted)]">
           Already have an account?{' '}
           <Link
             href="/login"
-            className="font-semibold text-[var(--text-main)] hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+            className="font-medium text-[var(--brand-text)] hover:underline"
           >
             Sign in
           </Link>

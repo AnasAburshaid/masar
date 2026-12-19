@@ -232,7 +232,7 @@ export function ProfileHubNav({
         <div className="pt-3 border-t border-[var(--border-subtle)] px-2 space-y-2.5">
           <div className="flex items-center justify-between text-xs">
             <span className="text-[var(--text-muted)] font-medium">Readiness</span>
-            <span className="font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+            <span className="font-semibold tabular-nums text-[var(--brand-text)]">
               {completenessScore}%
             </span>
           </div>

@@ -110,7 +110,7 @@ export function ProfileExtractModal({
               <select
                 value={selectedDocId || ''}
                 onChange={(e) => onSelectDocId(Number(e.target.value))}
-                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600"
+                className="w-full text-sm p-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)] focus:border-[var(--brand-accent)]"
               >
                 {documents.map((doc) => (
                   <option key={doc.id} value={doc.id}>

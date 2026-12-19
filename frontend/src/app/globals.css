@@ -3,115 +3,139 @@
 @variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
-  /* Surfaces */
-  --bg-page: #f8fafc;
+  /* Light Theme — Linear-inspired Precision Surface Tokens */
+  --bg-page: #f7f8fa;
   --bg-surface: #ffffff;
-  --bg-subtle: #f1f5f9;
+  --bg-subtle: #eff1f5;
   --bg-elevated: #ffffff;
 
-  /* Borders */
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
+  /* Hairline Borders */
+  --border-subtle: #e2e5eb;
+  --border-strong: #cdd2dc;
 
-  /* Typography Ink */
-  --text-main: #0f172a;
-  --text-muted: #64748b;
-  --text-subtle: #64748b;
-  --text-on-subtle: #475569;
+  /* Typography Ink (WCAG 2.2 AA >= 4.5:1) */
+  --text-main: #181b25;
+  --text-muted: #666d7c;
+  --text-subtle: #666d7c;
+  --text-on-subtle: #4b5262;
 
-  /* Brand Identity: Blue + Deep Navy */
-  --brand-navy: #0f172a;
-  --brand-primary: #0f172a;
-  --brand-accent: #2563eb;
-  --brand-hover: #1d4ed8;
-  --brand-highlight: #2563eb;
-  --brand-soft: rgba(37, 99, 235, 0.09);
-  --brand-border: rgba(37, 99, 235, 0.24);
-  --brand-text: #1d4ed8;
+  /* Brand Accent (Indigo #5145CD) */
+  --brand-accent: #5145cd;
+  --brand-hover: #4338ca;
+  --brand-highlight: #5145cd;
+  --brand-soft: rgba(81, 69, 205, 0.08);
+  --brand-border: rgba(81, 69, 205, 0.24);
+  --brand-text: #5145cd;
   --brand-on-accent: #ffffff;
 
   /* Semantic Status Colors */
   --status-success-bg: #f0fdf4;
+  --status-success-border: rgba(21, 128, 61, 0.22);
   --status-success-text: #15803d;
-  --status-success-dot: #16a34a;
+  --status-success-dot: #15803d;
 
   --status-warning-bg: #fffbeb;
+  --status-warning-border: rgba(180, 83, 9, 0.22);
   --status-warning-text: #b45309;
-  --status-warning-dot: #d97706;
+  --status-warning-dot: #b45309;
 
   --status-danger-bg: #fef2f2;
+  --status-danger-border: rgba(220, 38, 38, 0.24);
   --status-danger-text: #b91c1c;
+  --status-danger-solid: #dc2626;
   --status-danger-dot: #dc2626;
 
-  --status-info-bg: #eff6ff;
-  --status-info-text: #1d4ed8;
-  --status-info-dot: #2563eb;
+  --status-info-bg: rgba(81, 69, 205, 0.08);
+  --status-info-border: rgba(81, 69, 205, 0.22);
+  --status-info-text: #5145cd;
+  --status-info-dot: #5145cd;
 
-  /* Elevation & Shape */
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --shadow-popover: 0 18px 40px -12px rgba(15, 23, 42, 0.16);
+  /* Spacing Scale (4, 8, 12, 16, 24, 32, 48px) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* Radii (6-12px) */
+  --radius-sm: 0.375rem; /* 6px */
+  --radius-md: 0.5rem;   /* 8px */
+  --radius-lg: 0.75rem;  /* 12px */
+
+  /* Shell Dimensions */
+  --sidebar-width: 232px;
+  --sidebar-collapsed-width: 64px;
+
+  /* Elevation & Purposeful Motion (120-200ms) */
+  --shadow-popover: 0 12px 32px -8px rgba(24, 27, 37, 0.14), 0 2px 6px -1px rgba(24, 27, 37, 0.06);
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  /* Surfaces */
-  --bg-page: #0b1020;
-  --bg-surface: #111827;
-  --bg-subtle: #1e293b;
-  --bg-elevated: #161f30;
+  /* Dark Theme — Precision Obsidian & Cool Slate Equivalents */
+  --bg-page: #0d0f14;
+  --bg-surface: #13161e;
+  --bg-subtle: #1b202b;
+  --bg-elevated: #181c26;
 
-  /* Borders */
-  --border-subtle: #334155;
-  --border-strong: #475569;
+  /* Hairline Borders */
+  --border-subtle: #262b38;
+  --border-strong: #373f52;
 
-  /* Typography Ink (WCAG AA compliant) */
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --text-subtle: #94a3b8;
-  --text-on-subtle: #94a3b8;
+  /* Typography Ink (WCAG 2.2 AA >= 4.5:1) */
+  --text-main: #f3f4f6;
+  --text-muted: #9aa2b1;
+  --text-subtle: #9aa2b1;
+  --text-on-subtle: #b6becb;
 
-  /* Brand Identity: Blue + Deep Navy */
-  --brand-navy: #0b1020;
-  --brand-primary: #f8fafc;
-  --brand-accent: #2563eb;
-  --brand-hover: #1d4ed8;
-  --brand-highlight: #60a5fa;
-  --brand-soft: rgba(96, 165, 250, 0.14);
-  --brand-border: rgba(96, 165, 250, 0.34);
-  --brand-text: #60a5fa;
+  /* Brand Accent (Indigo #5145CD + accessible light indigo ink) */
+  --brand-accent: #5145cd;
+  --brand-hover: #6358e1;
+  --brand-highlight: #818cf8;
+  --brand-soft: rgba(129, 140, 248, 0.14);
+  --brand-border: rgba(129, 140, 248, 0.30);
+  --brand-text: #a5b4fc;
   --brand-on-accent: #ffffff;
 
   /* Semantic Status Colors */
-  --status-success-bg: rgba(22, 163, 74, 0.16);
+  --status-success-bg: rgba(21, 128, 61, 0.18);
+  --status-success-border: rgba(74, 222, 128, 0.28);
   --status-success-text: #4ade80;
-  --status-success-dot: #16a34a;
+  --status-success-dot: #22c55e;
 
-  --status-warning-bg: rgba(217, 119, 6, 0.16);
+  --status-warning-bg: rgba(180, 83, 9, 0.18);
+  --status-warning-border: rgba(251, 191, 36, 0.28);
   --status-warning-text: #fbbf24;
   --status-warning-dot: #d97706;
 
-  --status-danger-bg: rgba(220, 38, 38, 0.16);
-  --status-danger-text: #fca5a5;
-  --status-danger-dot: #dc2626;
+  --status-danger-bg: rgba(220, 38, 38, 0.18);
+  --status-danger-border: rgba(248, 113, 113, 0.30);
+  --status-danger-text: #f87171;
+  --status-danger-solid: #dc2626;
+  --status-danger-dot: #ef4444;
 
-  --status-info-bg: rgba(96, 165, 250, 0.16);
-  --status-info-text: #60a5fa;
-  --status-info-dot: #60a5fa;
+  --status-info-bg: rgba(129, 140, 248, 0.14);
+  --status-info-border: rgba(129, 140, 248, 0.28);
+  --status-info-text: #a5b4fc;
+  --status-info-dot: #818cf8;
 
   /* Elevation */
-  --shadow-popover: 0 20px 44px -12px rgba(0, 0, 0, 0.65);
+  --shadow-popover: 0 18px 40px -10px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 
 html {
   color-scheme: light dark;
   scroll-behavior: smooth;
+  font-size: 16px;
 }
 
 html.dark {
@@ -125,20 +149,23 @@ html:not(.dark) {
 body {
   background-color: var(--bg-page);
   color: var(--text-main);
+  font-size: 0.875rem; /* 14px standard interface base */
+  line-height: 1.5;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   caret-color: var(--brand-highlight);
-  transition: background-color 180ms var(--ease-out-expo), color 180ms var(--ease-out-expo);
+  transition: background-color var(--duration-normal) var(--ease-out-expo),
+    color var(--duration-normal) var(--ease-out-expo);
 }
 
 ::selection {
-  background-color: rgba(37, 99, 235, 0.18);
+  background-color: rgba(81, 69, 205, 0.18);
   color: var(--text-main);
 }
 
 .dark ::selection {
-  background-color: rgba(96, 165, 250, 0.28);
+  background-color: rgba(129, 140, 248, 0.28);
   color: #ffffff;
 }
 

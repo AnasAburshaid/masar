@@ -48,7 +48,7 @@ export function JourneyOverviewHero({
                 {journey.estimated_duration && (
                   <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-main)]">
                     <svg
-                      className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400 shrink-0"
+                      className="w-3.5 h-3.5 text-[var(--brand-text)] shrink-0"
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
@@ -111,7 +111,7 @@ export function JourneyOverviewHero({
                     </>
                   )}
                 </span>
-                <span className="font-semibold text-blue-700 dark:text-blue-400">
+                <span className="font-semibold text-[var(--brand-text)]">
                   {pct}% mastery
                 </span>
               </div>
@@ -142,7 +142,7 @@ export function JourneyOverviewHero({
 
             <div>
               <span className="text-xs text-[var(--text-muted)] block">Projects</span>
-              <span className="mt-1 block text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+              <span className="mt-1 block text-2xl font-semibold tabular-nums text-[var(--brand-text)]">
                 {completedProjects}
                 <span className="text-sm font-normal text-[var(--text-muted)]">
                   /{totalProjects}
@@ -162,7 +162,7 @@ export function JourneyOverviewHero({
               <button
                 type="button"
                 onClick={() => setShowBrief((prev) => !prev)}
-                className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                className="text-xs font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
               >
                 {showBrief ? 'Hide details' : 'Show details'}
               </button>
@@ -176,7 +176,7 @@ export function JourneyOverviewHero({
                     <ul className="space-y-1.5 text-[var(--text-muted)]">
                       {journey.goals!.map((goal, idx) => (
                         <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] shrink-0" />
                           <span>{goal}</span>
                         </li>
                       ))}
@@ -239,12 +239,12 @@ export function JourneyOverviewHero({
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                   proj.isComplete
                     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-blue-500/50 text-[var(--text-main)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--brand-border)] text-[var(--text-main)]'
                 }`}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    proj.isComplete ? 'bg-emerald-500' : 'bg-blue-500'
+                    proj.isComplete ? 'bg-emerald-500' : 'bg-[var(--brand-highlight)]'
                   }`}
                 />
                 <span className="max-w-[180px] truncate">{proj.title}</span>

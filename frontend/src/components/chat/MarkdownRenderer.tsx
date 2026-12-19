@@ -30,7 +30,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
   return (
     <div className="my-3 rounded-xl overflow-hidden border border-slate-700/60 bg-slate-950 shadow-sm text-xs">
       <div className="flex items-center justify-between px-3.5 py-1.5 bg-slate-900 border-b border-slate-800 text-[11px] text-slate-400 font-mono">
-        <span className="uppercase font-semibold tracking-wider text-blue-400">
+        <span className="uppercase font-semibold tracking-wider text-[var(--brand-highlight)]">
           {language || 'code'}
         </span>
         <button

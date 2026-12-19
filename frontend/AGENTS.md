@@ -13,10 +13,10 @@ frontend/
 ├── src/
 │   ├── app/                    # Next.js 16 App Router pages and route handlers
 │   │   ├── page.tsx            # Landing page (hero, interactive workspace preview, features, workflow)
-│   │   ├── layout.tsx          # RootLayout (Geist fonts, ThemeProvider, AuthProvider)
-│   │   ├── globals.css         # Tailwind v4 import, @variant dark override, CSS tokens
-│   │   ├── login/page.tsx      # Sign-in page with centered Masar identity and atmospheric dual-theme backdrop
-│   │   ├── register/page.tsx   # Sign-up page matching centered Masar identity & atmospheric dual-theme backdrop
+│   │   ├── layout.tsx          # RootLayout (Inter & Geist Mono fonts, ThemeProvider, AuthProvider)
+│   │   ├── globals.css         # Tailwind v4 import, @variant dark override, Indigo + Slate CSS tokens
+│   │   ├── login/page.tsx      # Compact accessible Sign-in page using FormField/Input/Button primitives
+│   │   ├── register/page.tsx   # Compact accessible Sign-up page with password checks and inline validation
 │   │   ├── dashboard/page.tsx  # Action-oriented learning dashboard (Continue Learning spotlight, Today's Next Step, Revision Overview, mastery strip, Other Journeys, Recent Activity)
 │   │   ├── profile/page.tsx    # Knowledge profile hub (overview, document library, completeness, populated section nav, review banner, modals)
 │   │   ├── journeys/
@@ -32,9 +32,9 @@ frontend/
 │   │   │   └── page.tsx        # Dedicated topic MCQ generation, interactive quiz workspace, retake & attempt links
 │   │   └── chat/page.tsx       # AI Mentor Hub inside fullBleed AppLayout with pinned header/composer & independent scroll
 │   ├── components/             # Reusable UI components
-│   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle
-│   │   ├── layout/             # AppLayout (unified workspace sidebar, mobile header, QuickAiWidget)
-│   │   ├── ui/                 # Standardized Masar primitives (BrandMark, Button, LinkButton, Badge, Card, ProgressBar, EmptyState, StatTile)
+│   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle & AppearanceMenu
+│   │   ├── layout/             # AppLayout (collapsible 232px/64px sidebar, mobile drawer, bottom utilities, QuickAiWidget drawer trigger)
+│   │   ├── ui/                 # Standardized Masar primitives (Button, IconButton, LinkButton, Input, Select, Textarea, FormField, DropdownMenu, Dialog, ConfirmDialog, Drawer, Tabs, Tooltip, Table/ListRow, PageHeader, Skeleton, EmptyState, ErrorState, InlineAlert, Badge, BrandMark, Card, ProgressBar, StatTile)
 │   │   ├── dashboard/          # Modular dashboard views (ContinueLearningCard, UpNextQueueCard, RevisionOverviewCard, OtherJourneysSection, RecentActivityFeed)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
 │   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
@@ -127,6 +127,7 @@ frontend/
 - **Next.js 16.4+:** React framework with App Router, Turbopack, and Partial Prerendering.
 - **React 19.3+:** Modern component runtime with `use()`, `Suspense`, and strict concurrency guards.
 - **Tailwind CSS v4:** Zero-configuration CSS engine with custom selector variant `@variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));`.
+- **Lucide Icons (`lucide-react`):** Standardized vector icon system across shell navigation and shared UI primitives.
 - **Node.js Test Runner (`tsx --test`):** Automated unit tests for API services and progress aggregators.
 - **ESLint 9:** Code quality enforcement using `eslint-config-next`.
 

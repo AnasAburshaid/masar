@@ -2,12 +2,16 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Bell } from 'lucide-react';
 import { notificationService } from '@/services/api/notifications';
 import { ApiError } from '@/services/api/errors';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { InAppNotification } from '@/types/notification';
 
 interface NotificationBellProps {
   align?: 'left' | 'right';
+  variant?: 'icon' | 'sidebar-row';
+  collapsed?: boolean;
 }
 
 function formatRelativeOrDate(iso: string): string {
@@ -16,7 +20,11 @@ function formatRelativeOrDate(iso: string): string {
   return parsed.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function NotificationBell({ align = 'left' }: NotificationBellProps) {
+export function NotificationBell({
+  align = 'left',
+  variant = 'icon',
+  collapsed = false,
+}: NotificationBellProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -147,46 +155,99 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
     }
   };
 
+  const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount);
+
   const panelPositionClass =
-    align === 'right'
-      ? 'top-16 md:top-full md:right-0 md:mt-2'
-      : 'top-16 md:top-full md:left-0 md:mt-2';
+    variant === 'sidebar-row'
+      ? 'bottom-full mb-2 left-0 md:bottom-0 md:mb-0 md:left-full md:ml-2'
+      : align === 'right'
+        ? 'top-16 md:top-full md:right-0 md:mt-2'
+        : 'top-16 md:top-full md:left-0 md:mt-2';
+
+  const sidebarButton = (
+    <button
+      type="button"
+      onClick={handleToggle}
+      aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+      aria-expanded={isOpen}
+      className={`relative w-full min-h-[40px] sm:min-h-[36px] flex items-center rounded-[var(--radius-md)] text-[13px] font-medium transition-colors duration-[140ms] cursor-pointer ${
+        isOpen
+          ? 'bg-[var(--brand-soft)] text-[var(--brand-text)]'
+          : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
+      } ${collapsed ? 'justify-center px-2' : 'justify-between px-2.5'}`}
+    >
+      <span className="flex items-center gap-2.5 min-w-0">
+        <span className="relative inline-flex shrink-0">
+          <Bell className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+          {collapsed && unreadCount > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[var(--brand-accent)]"
+            />
+          )}
+        </span>
+        {!collapsed && <span className="truncate">Notifications</span>}
+      </span>
+
+      {!collapsed && unreadCount > 0 && (
+        <span className="min-w-[20px] h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--brand-soft)] text-[var(--brand-text)] border border-[var(--brand-border)] text-[11px] font-semibold tabular-nums flex items-center justify-center">
+          {badgeLabel}
+        </span>
+      )}
+    </button>
+  );
 
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={handleToggle}
-        aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
-        aria-expanded={isOpen}
-        className="relative w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] border border-transparent hover:border-[var(--border-subtle)] transition-colors cursor-pointer"
-      >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.9}
-            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-          />
-        </svg>
-        {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-[10px] font-bold flex items-center justify-center leading-none">
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
-      </button>
+    <div
+      ref={containerRef}
+      className={`relative ${variant === 'sidebar-row' ? 'w-full' : ''}`.trim()}
+    >
+      {variant === 'sidebar-row' ? (
+        collapsed ? (
+          <Tooltip
+            content={
+              unreadCount > 0 ? `Notifications (${unreadCount})` : 'Notifications'
+            }
+            side="right"
+            className="w-full"
+          >
+            {sidebarButton}
+          </Tooltip>
+        ) : (
+          sidebarButton
+        )
+      ) : (
+        <button
+          type="button"
+          onClick={handleToggle}
+          aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+          aria-expanded={isOpen}
+          className="relative w-10 h-10 inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] border border-transparent hover:border-[var(--border-subtle)] transition-colors duration-[140ms] cursor-pointer"
+        >
+          <Bell className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+          {unreadCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--brand-accent)] text-[var(--brand-on-accent)] text-[10px] font-bold tabular-nums flex items-center justify-center leading-none">
+              {badgeLabel}
+            </span>
+          )}
+        </button>
+      )}
 
       {isOpen && (
         <div
           role="dialog"
           aria-label="In-app notifications"
-          className={`fixed md:absolute z-50 inset-x-3 md:inset-x-auto md:w-80 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] overflow-hidden ${panelPositionClass}`}
+          className={`fixed md:absolute z-50 inset-x-3 md:inset-x-auto md:w-80 rounded-[var(--radius-lg)] bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] overflow-hidden ${panelPositionClass}`}
         >
           <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-xs font-semibold text-[var(--text-main)]">Notifications</h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {unreadCount > 0 ? `${unreadCount} due revision alert${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
+              <h2 className="text-[13px] font-semibold text-[var(--text-main)]">
+                Notifications
+              </h2>
+              <p className="text-[12px] text-[var(--text-muted)]">
+                {unreadCount > 0
+                  ? `${unreadCount} due revision alert${unreadCount === 1 ? '' : 's'}`
+                  : 'All caught up'}
               </p>
             </div>
             {unreadCount > 0 && (
@@ -194,7 +255,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                 type="button"
                 onClick={() => void handleMarkAllRead()}
                 disabled={isMarkingAll}
-                className="text-[11px] font-medium text-[var(--brand-text)] hover:underline disabled:opacity-50 cursor-pointer"
+                className="text-[12px] font-medium text-[var(--brand-text)] hover:underline disabled:opacity-50 cursor-pointer"
               >
                 {isMarkingAll ? 'Updating…' : 'Mark all read'}
               </button>
@@ -204,26 +265,26 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
           <div className="max-h-80 overflow-y-auto divide-y divide-[var(--border-subtle)]">
             {isLoadingList ? (
               <div className="p-4 space-y-2.5 animate-pulse">
-                <div className="h-12 rounded-xl bg-[var(--bg-subtle)]" />
-                <div className="h-12 rounded-xl bg-[var(--bg-subtle)]" />
+                <div className="h-12 rounded-[var(--radius-md)] bg-[var(--bg-subtle)]" />
+                <div className="h-12 rounded-[var(--radius-md)] bg-[var(--bg-subtle)]" />
               </div>
             ) : errorMsg ? (
-              <div className="p-4 text-xs text-[var(--status-danger-text)] space-y-2">
+              <div className="p-4 text-[12px] text-[var(--status-danger-text)] space-y-2">
                 <p>{errorMsg}</p>
                 <button
                   type="button"
                   onClick={() => void loadNotifications()}
-                  className="text-xs font-semibold underline cursor-pointer"
+                  className="text-[12px] font-semibold underline cursor-pointer"
                 >
                   Retry
                 </button>
               </div>
             ) : notifications.length === 0 ? (
               <div className="p-6 text-center space-y-1.5">
-                <p className="text-xs font-medium text-[var(--text-main)]">
+                <p className="text-[13px] font-medium text-[var(--text-main)]">
                   No revision notifications yet
                 </p>
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="text-[12px] text-[var(--text-muted)]">
                   When a completed topic or section is ready for review, an alert appears here.
                 </p>
               </div>
@@ -242,7 +303,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                   }}
                   className={`p-3.5 transition-colors cursor-pointer ${
                     item.is_read
-                      ? 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] opacity-80'
+                      ? 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] opacity-85'
                       : 'bg-[var(--brand-soft)] hover:opacity-95'
                   }`}
                 >
@@ -257,13 +318,13 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                         }`}
                       />
                       <div className="min-w-0 space-y-1">
-                        <p className="text-xs font-semibold text-[var(--text-main)] leading-snug break-words">
+                        <p className="text-[13px] font-medium text-[var(--text-main)] leading-snug break-words">
                           {item.title}
                         </p>
-                        <p className="text-[11px] text-[var(--text-muted)] leading-relaxed break-words">
+                        <p className="text-[12px] text-[var(--text-muted)] leading-relaxed break-words">
                           {item.message}
                         </p>
-                        <p className="text-[10px] text-[var(--text-muted)]">
+                        <p className="text-[11px] text-[var(--text-muted)]">
                           {formatRelativeOrDate(item.created_at)}
                         </p>
                       </div>
@@ -272,7 +333,7 @@ export function NotificationBell({ align = 'left' }: NotificationBellProps) {
                       <button
                         type="button"
                         onClick={(e) => void handleMarkReadOnly(e, item)}
-                        className="text-[11px] font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer px-1.5 py-1 rounded"
+                        className="text-[12px] font-medium text-[var(--brand-text)] hover:underline shrink-0 cursor-pointer px-1.5 py-1 rounded"
                       >
                         Read
                       </button>
