@@ -12,6 +12,8 @@ interface NotificationBellProps {
   align?: 'left' | 'right';
   variant?: 'icon' | 'sidebar-row';
   collapsed?: boolean;
+  unreadCount?: number;
+  onUnreadCountChange?: (nextCount: number) => void;
 }
 
 function formatRelativeOrDate(iso: string): string {
@@ -24,24 +26,52 @@ export function NotificationBell({
   align = 'left',
   variant = 'icon',
   collapsed = false,
+  unreadCount: controlledUnreadCount,
+  onUnreadCountChange,
 }: NotificationBellProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [internalUnreadCount, setInternalUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
+  const isControlled = controlledUnreadCount !== undefined;
+  const unreadCount = isControlled ? controlledUnreadCount : internalUnreadCount;
+
+  const updateUnreadCount = useCallback(
+    (updater: number | ((prev: number) => number)) => {
+      if (typeof updater === 'function') {
+        if (onUnreadCountChange) {
+          onUnreadCountChange(updater(unreadCount));
+        }
+        if (!isControlled) {
+          setInternalUnreadCount(updater);
+        }
+      } else {
+        onUnreadCountChange?.(updater);
+        if (!isControlled) {
+          setInternalUnreadCount(updater);
+        }
+      }
+    },
+    [isControlled, onUnreadCountChange, unreadCount]
+  );
+
   const refreshUnreadCount = useCallback(async () => {
     try {
       const res = await notificationService.getUnreadCount();
-      setUnreadCount(res.unread_count);
+      if (isControlled) {
+        onUnreadCountChange?.(res.unread_count);
+      } else {
+        setInternalUnreadCount(res.unread_count);
+      }
     } catch {
       // Quietly skip badge refresh errors (e.g. during auth transitions)
     }
-  }, []);
+  }, [isControlled, onUnreadCountChange]);
 
   const loadNotifications = useCallback(async () => {
     setIsLoadingList(true);
@@ -52,7 +82,11 @@ export function NotificationBell({
         notificationService.getUnreadCount(),
       ]);
       setNotifications(items);
-      setUnreadCount(countRes.unread_count);
+      if (isControlled) {
+        onUnreadCountChange?.(countRes.unread_count);
+      } else {
+        setInternalUnreadCount(countRes.unread_count);
+      }
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof ApiError ? err.userMessage : 'Unable to load notifications.'
@@ -60,14 +94,15 @@ export function NotificationBell({
     } finally {
       setIsLoadingList(false);
     }
-  }, []);
+  }, [isControlled, onUnreadCountChange]);
 
   useEffect(() => {
+    if (isControlled) return;
     let active = true;
     async function init() {
       try {
         const res = await notificationService.getUnreadCount();
-        if (active) setUnreadCount(res.unread_count);
+        if (active) setInternalUnreadCount(res.unread_count);
       } catch {
         // Ignore silent initial badge load failures
       }
@@ -76,11 +111,16 @@ export function NotificationBell({
     const timer = window.setInterval(() => {
       if (active) void refreshUnreadCount();
     }, 60000);
+    const onUpdated = () => {
+      if (active) void refreshUnreadCount();
+    };
+    window.addEventListener('masar:notifications-updated', onUpdated);
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.removeEventListener('masar:notifications-updated', onUpdated);
     };
-  }, [refreshUnreadCount]);
+  }, [isControlled, refreshUnreadCount]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -113,7 +153,8 @@ export function NotificationBell({
       try {
         const updated = await notificationService.markRead(item.id);
         setNotifications((prev) => prev.map((n) => (n.id === item.id ? updated : n)));
-        setUnreadCount((prev) => Math.max(0, prev - 1));
+        updateUnreadCount((prev) => Math.max(0, prev - 1));
+        window.dispatchEvent(new CustomEvent('masar:notifications-updated'));
       } catch {
         // Continue navigation even if markRead transiently fails
       }
@@ -132,7 +173,8 @@ export function NotificationBell({
     try {
       const updated = await notificationService.markRead(item.id);
       setNotifications((prev) => prev.map((n) => (n.id === item.id ? updated : n)));
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      updateUnreadCount((prev) => Math.max(0, prev - 1));
+      window.dispatchEvent(new CustomEvent('masar:notifications-updated'));
     } catch (err: unknown) {
       setErrorMsg(err instanceof ApiError ? err.userMessage : 'Could not update notification.');
     }
@@ -147,7 +189,8 @@ export function NotificationBell({
       setNotifications((prev) =>
         prev.map((n) => (n.is_read ? n : { ...n, is_read: true, read_at: nowIso }))
       );
-      setUnreadCount(0);
+      updateUnreadCount(0);
+      window.dispatchEvent(new CustomEvent('masar:notifications-updated'));
     } catch (err: unknown) {
       setErrorMsg(err instanceof ApiError ? err.userMessage : 'Could not mark notifications read.');
     } finally {

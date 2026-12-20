@@ -1,8 +1,26 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Check, ChevronLeft, ChevronRight, Sparkles, Trash2 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  FormField,
+  IconButton,
+  InlineAlert,
+  LinkButton,
+  ListRow,
+  PageHeader,
+  ProgressBar,
+  SkeletonCard,
+  Textarea,
+} from '@/components/ui';
 import { ApiError } from '@/services/api/errors';
 import { assessmentService } from '@/services/api/assessments';
 import { noteService } from '@/services/api/notes';
@@ -30,9 +48,9 @@ const DIFFICULTY_OPTIONS: Array<{
   label: string;
   hint: string;
 }> = [
-  { value: 'easy', label: 'Easy', hint: 'Core concepts and definitions' },
-  { value: 'medium', label: 'Medium', hint: 'Applied reasoning and trade-offs' },
-  { value: 'hard', label: 'Hard', hint: 'Edge cases and system depth' },
+  { value: 'easy', label: 'Easy', hint: 'Core concepts & terms' },
+  { value: 'medium', label: 'Medium', hint: 'Applied reasoning' },
+  { value: 'hard', label: 'Hard', hint: 'Edge cases & depth' },
 ];
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -50,6 +68,7 @@ export function TopicAssessmentWorkspace({
   >({});
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Setup state
   const [questionCount, setQuestionCount] = useState<number>(5);
@@ -61,6 +80,10 @@ export function TopicAssessmentWorkspace({
   const [quickNoteContent, setQuickNoteContent] = useState('');
   const [isSavingNoteAndRetry, setIsSavingNoteAndRetry] = useState(false);
 
+  // Delete saved assessment confirmation
+  const [deleteTarget, setDeleteTarget] = useState<Assessment | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   // Active attempt state
   const [stage, setStage] = useState<WorkspaceStage>('setup');
   const [activeAssessment, setActiveAssessment] = useState<Assessment | null>(null);
@@ -68,63 +91,12 @@ export function TopicAssessmentWorkspace({
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingLeaveAction, setPendingLeaveAction] = useState<'setup' | 'back' | null>(null);
 
   // Completed attempt state
   const [completedResult, setCompletedResult] = useState<AssessmentAttemptResult | null>(null);
 
-  const backHref = journeyId ? `/journeys/${journeyId}` : '/journeys';
-
-  const loadTopicAndAssessments = useCallback(async () => {
-    setIsInitialLoading(true);
-    setLoadError(null);
-    setActionError(null);
-    const [topicResult, assessmentsResult] = await Promise.allSettled([
-      topicService.getTopic(topicId),
-      assessmentService.listTopicAssessments(topicId),
-    ]);
-
-    if (topicResult.status === 'rejected') {
-      const err = topicResult.reason;
-      setLoadError(
-        err instanceof ApiError
-          ? err.userMessage
-          : 'Unable to load topic details and assessments.'
-      );
-      setIsInitialLoading(false);
-      return;
-    }
-
-    setTopic(topicResult.value);
-    if (assessmentsResult.status === 'fulfilled') {
-      const assessmentsList = assessmentsResult.value;
-      setSavedAssessments(assessmentsList);
-      if (assessmentsList.length > 0) {
-        const attemptEntries = await Promise.all(
-          assessmentsList.map(async (item) => {
-            const list = await assessmentService.listAttempts(item.id).catch(() => []);
-            return [item.id, list] as const;
-          })
-        );
-        const mapped: Record<number, AssessmentAttemptSummary[]> = {};
-        for (const [id, list] of attemptEntries) {
-          mapped[id] = list;
-        }
-        setAttemptsByAssessment(mapped);
-      } else {
-        setAttemptsByAssessment({});
-      }
-    } else {
-      const err = assessmentsResult.reason;
-      setSavedAssessments([]);
-      setAttemptsByAssessment({});
-      setActionError(
-        err instanceof ApiError
-          ? `Could not load saved assessments (${err.userMessage}). You can still generate a new assessment.`
-          : 'Could not load saved assessments. You can still generate a new assessment.'
-      );
-    }
-    setIsInitialLoading(false);
-  }, [topicId]);
+  const backHref = journeyId ? `/journeys/${journeyId}` : '/assessments';
 
   useEffect(() => {
     let active = true;
@@ -215,7 +187,7 @@ export function TopicAssessmentWorkspace({
     return () => {
       active = false;
     };
-  }, [topicId, initialAttemptId, journeyId, router]);
+  }, [topicId, initialAttemptId, journeyId, router, reloadKey]);
 
   const sortedQuestions = useMemo(() => {
     if (!activeAssessment) return [];
@@ -237,6 +209,7 @@ export function TopicAssessmentWorkspace({
     totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
 
   const beginAttempt = async (assessment: Assessment) => {
+    if (startingAssessmentId !== null || isGenerating) return;
     setActionError(null);
     setStartingAssessmentId(assessment.id);
     try {
@@ -260,6 +233,7 @@ export function TopicAssessmentWorkspace({
 
   const handleGenerateAndStart = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isGenerating) return;
     setActionError(null);
     setInsufficientContextMessage(null);
     setIsGenerating(true);
@@ -294,6 +268,7 @@ export function TopicAssessmentWorkspace({
 
   const handleSaveQuickNoteAndGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingNoteAndRetry || isGenerating) return;
     const trimmed = quickNoteContent.trim();
     if (!trimmed) {
       setActionError('Please enter study notes describing what this topic covers before generating.');
@@ -338,6 +313,22 @@ export function TopicAssessmentWorkspace({
     }
   };
 
+  const handleDeleteAssessment = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await assessmentService.deleteAssessment(deleteTarget.id);
+      setSavedAssessments((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof ApiError ? err.userMessage : 'Could not delete assessment.'
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const handleSelectOption = (questionId: number, optionIndex: number) => {
     setSelectedAnswers((prev) => ({ ...prev, [questionId]: optionIndex }));
     setActionError(null);
@@ -351,7 +342,7 @@ export function TopicAssessmentWorkspace({
   };
 
   const handleSubmitAttempt = async () => {
-    if (!activeAttempt || !activeAssessment) return;
+    if (!activeAttempt || !activeAssessment || isSubmitting) return;
     if (unansweredCount > 0) {
       setActionError(
         `Please answer all remaining questions (${unansweredCount} left) before submitting.`
@@ -371,7 +362,10 @@ export function TopicAssessmentWorkspace({
       setCompletedResult(result);
       setAttemptsByAssessment((prev) => ({
         ...prev,
-        [activeAssessment.id]: [result, ...(prev[activeAssessment.id] ?? []).filter((a) => a.id !== result.id)],
+        [activeAssessment.id]: [
+          result,
+          ...(prev[activeAssessment.id] ?? []).filter((a) => a.id !== result.id),
+        ],
       }));
       const query = new URLSearchParams({ topicId: String(topicId) });
       if (journeyId) query.set('journeyId', String(journeyId));
@@ -387,44 +381,44 @@ export function TopicAssessmentWorkspace({
     }
   };
 
+  const requestExitQuiz = (destination: 'setup' | 'back') => {
+    if (stage === 'taking' && answeredCount > 0 && !isSubmitting) {
+      setPendingLeaveAction(destination);
+      return;
+    }
+    if (destination === 'setup') {
+      setStage('setup');
+      setActionError(null);
+    } else {
+      router.push(backHref);
+    }
+  };
+
   if (isInitialLoading) {
     return (
-      <div className="max-w-5xl mx-auto py-8 space-y-6 animate-pulse">
-        <div className="h-4 w-44 rounded bg-[var(--bg-subtle)]" />
-        <div className="h-9 w-80 rounded-lg bg-[var(--bg-subtle)]" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 h-72 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
-          <div className="h-72 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
-        </div>
+      <div className="max-w-5xl mx-auto py-4 space-y-5">
+        <SkeletonCard />
+        <SkeletonCard />
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="max-w-3xl mx-auto py-12">
-        <div className="p-6 sm:p-8 rounded-2xl bg-[var(--bg-surface)] border border-rose-300 dark:border-rose-900/60 space-y-4">
-          <h1 className="text-xl font-bold text-[var(--text-main)]">
-            Could not open topic assessment
-          </h1>
-          <p className="text-sm text-rose-700 dark:text-rose-300 leading-relaxed">
-            {loadError}
-          </p>
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => void loadTopicAndAssessments()}
-              className="px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Try Again
-            </button>
-            <Link
-              href={backHref}
-              className="px-4 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
-            >
-              Back to Journeys
-            </Link>
-          </div>
+      <div className="max-w-3xl mx-auto py-10 space-y-4">
+        <ErrorState
+          title="Could not open topic assessment"
+          message={loadError}
+          onRetry={() => {
+            setIsInitialLoading(true);
+            setLoadError(null);
+            setReloadKey((k) => k + 1);
+          }}
+        />
+        <div className="flex justify-center">
+          <LinkButton href={backHref} variant="secondary" size="sm">
+            Back to Assessments
+          </LinkButton>
         </div>
       </div>
     );
@@ -432,369 +426,319 @@ export function TopicAssessmentWorkspace({
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
-      {/* Top Context Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1.5">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <Link href={backHref} className="hover:text-[var(--text-main)] transition-colors">
-              {journeyId ? 'Journey' : 'Journeys'}
+      <PageHeader
+        breadcrumb={
+          <span className="inline-flex items-center gap-1.5">
+            <Link href="/assessments" className="hover:text-[var(--text-main)]">
+              Assessments
             </Link>
+            {journeyId && (
+              <>
+                <span aria-hidden="true">/</span>
+                <Link href={`/journeys/${journeyId}`} className="hover:text-[var(--text-main)]">
+                  Journey
+                </Link>
+              </>
+            )}
             <span aria-hidden="true">/</span>
-            <span className="text-[var(--text-main)] font-medium truncate">
-              Topic Assessment
-            </span>
-          </nav>
+            <span className="text-[var(--text-main)] font-medium">Topic Assessment</span>
+          </span>
+        }
+        title={topic?.title ?? `Topic #${topicId}`}
+        description={
+          stage === 'taking'
+            ? activeAssessment?.title
+            : 'Configure and launch a multiple-choice quiz grounded in this topic and your study notes.'
+        }
+        actions={
+          <>
+            {stage !== 'setup' && (
+              <Button variant="secondary" size="sm" onClick={() => requestExitQuiz('setup')}>
+                All Topic Quizzes
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" onClick={() => requestExitQuiz('back')}>
+              {journeyId ? 'Back to Journey' : 'Assessments Hub'}
+            </Button>
+          </>
+        }
+      />
 
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--text-main)] break-words">
-            {topic?.title ?? `Topic #${topicId}`}
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {stage !== 'setup' && (
-            <button
-              type="button"
-              onClick={() => {
-                setStage('setup');
-                setActionError(null);
-              }}
-              className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
-            >
-              All Assessments
-            </button>
-          )}
-          <Link
-            href={backHref}
-            className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
-          >
-            Back to Topic
-          </Link>
-        </div>
-      </div>
-
-      {/* Insufficient / Ambiguous Topic Context Guidance */}
       {insufficientContextMessage && stage === 'setup' && (
-        <div
-          role="alert"
-          className="p-4 sm:p-5 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800/70 space-y-4"
+        <Card
+          padding="md"
+          className="border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] space-y-4"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-                More topic context or study notes needed
+              <h2 className="text-sm font-semibold text-[var(--status-warning-text)]">
+                More topic context needed before generating
               </h2>
-              <p className="text-xs sm:text-sm text-amber-800 dark:text-amber-200/90 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[var(--status-warning-text)] leading-relaxed">
                 {insufficientContextMessage}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setInsufficientContextMessage(null)}
-              className="text-xs font-semibold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer shrink-0"
+              className="text-xs font-semibold text-[var(--status-warning-text)] hover:underline cursor-pointer shrink-0"
             >
               Dismiss
             </button>
           </div>
 
           <form onSubmit={handleSaveQuickNoteAndGenerate} className="space-y-2.5">
-            <label
+            <FormField
+              label="Add a quick study note describing this topic"
               htmlFor="quick-topic-note"
-              className="block text-xs font-medium text-amber-900 dark:text-amber-200"
             >
-              Add a quick study note explaining what this topic covers
-            </label>
-            <textarea
-              id="quick-topic-note"
-              rows={3}
-              value={quickNoteContent}
-              onChange={(e) => setQuickNoteContent(e.target.value)}
-              disabled={isSavingNoteAndRetry}
-              placeholder="Describe key concepts, subtopics, or reference points for this topic..."
-              className="w-full rounded-xl border border-amber-300 dark:border-amber-800/80 bg-[var(--bg-surface)] px-3 py-2 text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-            />
+              <Textarea
+                id="quick-topic-note"
+                rows={3}
+                value={quickNoteContent}
+                onChange={(e) => setQuickNoteContent(e.target.value)}
+                disabled={isSavingNoteAndRetry}
+                placeholder="Describe key concepts, subtopics, or reference points..."
+              />
+            </FormField>
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
+              <Button
                 type="submit"
-                disabled={isSavingNoteAndRetry || !quickNoteContent.trim()}
-                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 disabled:opacity-55 text-white dark:text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
+                variant="primary"
+                size="sm"
+                isLoading={isSavingNoteAndRetry}
+                disabled={!quickNoteContent.trim() || isGenerating}
               >
-                {isSavingNoteAndRetry ? 'Saving Note & Generating...' : 'Save Note & Generate Assessment'}
-              </button>
-              <Link
-                href={backHref}
-                className="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
-              >
+                Save Note &amp; Generate Assessment
+              </Button>
+              <LinkButton href={backHref} variant="secondary" size="sm">
                 Edit Topic in Journey
-              </Link>
+              </LinkButton>
             </div>
           </form>
-        </div>
+        </Card>
       )}
 
-      {/* Inline Action Error Banner */}
       {actionError && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
-        >
-          <span>{actionError}</span>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            className="font-semibold hover:underline cursor-pointer shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert
+          variant="error"
+          message={actionError}
+          onDismiss={() => setActionError(null)}
+        />
       )}
 
-      {/* Stage 1: Configure, Generate, or Resume Saved Assessments */}
+      {/* Stage 1: Configure & Saved Assessments */}
       {stage === 'setup' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* AI Quiz Generator Panel */}
-          <form
-            onSubmit={handleGenerateAndStart}
-            className="lg:col-span-7 p-6 sm:p-7 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-6"
-          >
-            <div className="space-y-1">
-              <h2 className="text-base sm:text-lg font-semibold text-[var(--text-main)]">
-                Generate a practice MCQ quiz
-              </h2>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
-                Questions focus strictly on this topic and your study notes, using parent roadmap context only when relevant.
-              </p>
-            </div>
-
-            {/* Question Count Selector */}
-            <fieldset className="space-y-2.5">
-              <legend className="text-xs font-semibold text-[var(--text-main)]">
-                Number of questions
-              </legend>
-              <div className="grid grid-cols-4 gap-2.5">
-                {QUESTION_COUNT_OPTIONS.map((count) => {
-                  const selected = questionCount === count;
-                  return (
-                    <button
-                      key={count}
-                      type="button"
-                      disabled={isGenerating}
-                      aria-pressed={selected}
-                      onClick={() => setQuestionCount(count)}
-                      className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)] ${
-                        selected
-                          ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)] text-[var(--brand-text)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
-                      }`}
-                    >
-                      {count} Qs
-                    </button>
-                  );
-                })}
+          <Card padding="lg" className="lg:col-span-7">
+            <form onSubmit={handleGenerateAndStart} className="space-y-5">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold text-[var(--text-main)]">
+                  Quiz configuration
+                </h2>
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                  Questions evaluate this specific topic first, using study notes and curriculum objectives.
+                </p>
               </div>
-            </fieldset>
 
-            {/* Difficulty Selector */}
-            <fieldset className="space-y-2.5">
-              <legend className="text-xs font-semibold text-[var(--text-main)]">
-                Target difficulty
-              </legend>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {DIFFICULTY_OPTIONS.map((opt) => {
-                  const selected = difficulty === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      disabled={isGenerating}
-                      aria-pressed={selected}
-                      onClick={() => setDifficulty(opt.value)}
-                      className={`p-3 rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)] ${
-                        selected
-                          ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
-                      }`}
-                    >
-                      <div
-                        className={`text-xs sm:text-sm font-semibold ${
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-[var(--text-main)]">
+                  Question count
+                </legend>
+                <div className="grid grid-cols-4 gap-2">
+                  {QUESTION_COUNT_OPTIONS.map((count) => {
+                    const selected = questionCount === count;
+                    return (
+                      <button
+                        key={count}
+                        type="button"
+                        disabled={isGenerating}
+                        aria-pressed={selected}
+                        onClick={() => setQuestionCount(count)}
+                        className={`h-10 px-3 rounded-[var(--radius-md)] border text-xs font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-highlight)] ${
                           selected
-                            ? 'text-[var(--brand-text)]'
-                            : 'text-[var(--text-main)]'
+                            ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)] text-[var(--brand-text)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                         }`}
                       >
-                        {opt.label}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
-                        {opt.hint}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
+                        {count} Qs
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
 
-            {isGenerating && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="p-3.5 rounded-xl bg-[var(--brand-soft)] border border-[var(--brand-border)] flex items-center gap-3 text-xs text-[var(--brand-text)]"
-              >
-                <span className="w-4 h-4 rounded-full border-2 border-[var(--brand-accent)] border-t-transparent animate-spin shrink-0" />
-                <span>
-                  Generating {questionCount} {difficulty} questions grounded in your notes and roadmap...
-                </span>
-              </div>
-            )}
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-[var(--text-main)]">
+                  Difficulty level
+                </legend>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {DIFFICULTY_OPTIONS.map((opt) => {
+                    const selected = difficulty === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        disabled={isGenerating}
+                        aria-pressed={selected}
+                        onClick={() => setDifficulty(opt.value)}
+                        className={`p-3 rounded-[var(--radius-md)] border text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-highlight)] ${
+                          selected
+                            ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
+                        }`}
+                      >
+                        <div
+                          className={`text-xs font-semibold ${
+                            selected ? 'text-[var(--brand-text)]' : 'text-[var(--text-main)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                          {opt.hint}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
 
-            <button
-              type="submit"
-              disabled={isGenerating}
-              className="w-full py-3 px-4 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-white dark:text-white text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)]"
-            >
-              {isGenerating ? (
-                <>
-                  <span className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
-                  <span>Generating Assessment...</span>
-                </>
-              ) : (
-                <span>Generate &amp; Start Assessment</span>
+              {isGenerating && (
+                <InlineAlert
+                  variant="info"
+                  message={`Generating ${questionCount} ${difficulty} questions grounded in your notes and topic scope...`}
+                />
               )}
-            </button>
-          </form>
 
-          {/* Previously Generated Assessments for This Topic */}
-          <div className="lg:col-span-5 p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm sm:text-base font-semibold text-[var(--text-main)]">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                isLoading={isGenerating}
+                className="w-full"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {isGenerating ? 'Generating Assessment...' : 'Generate & Start Assessment'}
+                </span>
+              </Button>
+            </form>
+          </Card>
+
+          <Card padding="none" className="lg:col-span-5 overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--text-main)]">
                 Saved for this topic
               </h2>
-              <span className="text-xs font-medium tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                {savedAssessments.length}
-              </span>
+              <Badge variant="neutral">{savedAssessments.length}</Badge>
             </div>
 
             {savedAssessments.length === 0 ? (
-              <div className="py-8 px-4 rounded-xl border border-dashed border-[var(--border-subtle)] text-center space-y-1.5">
-                <p className="text-xs sm:text-sm font-medium text-[var(--text-main)]">
-                  No assessments generated yet
-                </p>
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                  Select a question count and difficulty on the left to create your first quiz.
-                </p>
+              <div className="p-6">
+                <EmptyState
+                  title="No saved quizzes yet"
+                  description="Choose question count and difficulty on the left to generate your first quiz."
+                />
               </div>
             ) : (
-              <ul className="space-y-3 max-h-[440px] overflow-y-auto pr-1">
+              <ul className="divide-y divide-[var(--border-subtle)] max-h-[460px] overflow-y-auto">
                 {savedAssessments.map((item) => {
                   const isStarting = startingAssessmentId === item.id;
                   const completedAttempts = (attemptsByAssessment[item.id] ?? []).filter(
                     (att) => att.status === 'completed'
                   );
                   return (
-                    <li
-                      key={item.id}
-                      className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0 space-y-0.5">
-                          <p className="text-xs sm:text-sm font-medium text-[var(--text-main)] break-words">
-                            {item.title}
-                          </p>
-                          <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                            {item.total_questions}{' '}
-                            {item.total_questions === 1 ? 'question' : 'questions'}
-                            {completedAttempts.length > 0 &&
-                              ` | ${completedAttempts.length} ${completedAttempts.length === 1 ? 'attempt' : 'attempts'}`}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={isStarting || isGenerating}
-                          onClick={() => void beginAttempt(item)}
-                          className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] disabled:opacity-60 text-xs font-semibold text-[var(--text-main)] shrink-0 transition-colors cursor-pointer"
-                        >
-                          {isStarting
-                            ? 'Starting...'
-                            : completedAttempts.length > 0
-                              ? 'Retake'
-                              : 'Start'}
-                        </button>
-                      </div>
-
-                      {completedAttempts.length > 0 && (
-                        <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap gap-1.5">
-                          {completedAttempts.map((att, attIdx) => {
-                            const attemptNumber = completedAttempts.length - attIdx;
-                            const resultHref = `/assessments/attempts/${att.id}?topicId=${topicId}${journeyId ? `&journeyId=${journeyId}` : ''}`;
-                            return (
-                              <Link
-                                key={att.id}
-                                href={resultHref}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium tabular-nums transition-colors ${
-                                  att.passed
-                                    ? 'border-emerald-500/30 bg-emerald-500/8 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15'
-                                    : 'border-amber-500/30 bg-amber-500/8 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15'
-                                }`}
-                              >
-                                <span>Attempt #{attemptNumber}</span>
-                                <span>
-                                  {att.score}/{att.total_questions} ({Math.round(att.percentage)}%)
-                                </span>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      )}
+                    <li key={item.id}>
+                      <ListRow
+                        className="items-start"
+                        title={item.title}
+                        meta={
+                          <div className="space-y-1.5">
+                            <span className="block tabular-nums">
+                              {item.total_questions}{' '}
+                              {item.total_questions === 1 ? 'question' : 'questions'}
+                              {completedAttempts.length > 0 &&
+                                ` · ${completedAttempts.length} ${completedAttempts.length === 1 ? 'attempt' : 'attempts'}`}
+                            </span>
+                            {completedAttempts.length > 0 && (
+                              <span className="flex flex-wrap gap-1.5">
+                                {completedAttempts.map((att, attIdx) => {
+                                  const attemptNumber = completedAttempts.length - attIdx;
+                                  const resultHref = `/assessments/attempts/${att.id}?topicId=${topicId}${
+                                    journeyId ? `&journeyId=${journeyId}` : ''
+                                  }`;
+                                  return (
+                                    <Link key={att.id} href={resultHref}>
+                                      <Badge variant={att.passed ? 'success' : 'warning'}>
+                                        #{attemptNumber} · {att.score}/{att.total_questions} (
+                                        {Math.round(att.percentage)}%)
+                                      </Badge>
+                                    </Link>
+                                  );
+                                })}
+                              </span>
+                            )}
+                          </div>
+                        }
+                        trailing={
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              isLoading={isStarting}
+                              disabled={isGenerating}
+                              onClick={() => void beginAttempt(item)}
+                            >
+                              {completedAttempts.length > 0 ? 'Retake' : 'Start'}
+                            </Button>
+                            <IconButton
+                              label={`Delete ${item.title}`}
+                              variant="ghost"
+                              onClick={() => setDeleteTarget(item)}
+                            >
+                              <Trash2
+                                className="w-3.5 h-3.5 text-[var(--text-muted)]"
+                                aria-hidden="true"
+                              />
+                            </IconButton>
+                          </div>
+                        }
+                      />
                     </li>
                   );
                 })}
               </ul>
             )}
-          </div>
+          </Card>
         </div>
       )}
 
-      {/* Stage 2: Interactive MCQ Question Runner */}
+      {/* Stage 2: Focused Quiz-Taking Interface */}
       {stage === 'taking' && activeAssessment && currentQuestion && (
         <div className="space-y-5">
-          {/* Quiz Header & Progress Bar */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm sm:text-base font-semibold text-[var(--text-main)] break-words">
-                {activeAssessment.title}
-              </h2>
-              <div className="flex items-center gap-3 text-xs tabular-nums text-[var(--text-muted)]">
-                <span>
-                  Question <strong className="text-[var(--text-main)]">{currentQuestionIndex + 1}</strong> of{' '}
-                  <strong className="text-[var(--text-main)]">{totalQuestions}</strong>
-                </span>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">|</span>
-                <span>
-                  <strong className="text-[var(--brand-text)]">{answeredCount}</strong>/{totalQuestions} answered
-                </span>
-              </div>
+          <Card padding="md" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+              <span className="font-semibold text-[var(--text-main)]">
+                Question {currentQuestionIndex + 1} of {totalQuestions}
+              </span>
+              <span className="text-[var(--text-muted)]">
+                <strong className="text-[var(--brand-text)]">{answeredCount}</strong> /{' '}
+                {totalQuestions} answered
+              </span>
             </div>
-
-            <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[var(--brand-accent)] transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
+            <ProgressBar value={progressPercent} size="sm" />
+          </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Active Question Card */}
-            <div className="lg:col-span-8 p-5 sm:p-7 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-6">
+            <Card padding="lg" className="lg:col-span-8 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] text-xs font-semibold tabular-nums text-[var(--text-main)]">
-                  Question {currentQuestionIndex + 1}
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] capitalize">
+                <Badge variant="neutral">Question {currentQuestionIndex + 1}</Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="neutral" className="capitalize">
                     {currentQuestion.difficulty}
-                  </span>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 text-[11px] font-medium">
-                    {currentQuestion.tested_concept}
-                  </span>
+                  </Badge>
+                  <Badge variant="info">{currentQuestion.tested_concept}</Badge>
                 </div>
               </div>
 
@@ -802,11 +746,10 @@ export function TopicAssessmentWorkspace({
                 {currentQuestion.prompt}
               </h3>
 
-              {/* Four Selectable Options */}
               <div
                 role="radiogroup"
                 aria-label={`Options for question ${currentQuestionIndex + 1}`}
-                className="space-y-3"
+                className="space-y-2.5"
               >
                 {currentQuestion.options.map((optionText, idx) => {
                   const isSelected = selectedAnswers[currentQuestion.id] === idx;
@@ -818,14 +761,14 @@ export function TopicAssessmentWorkspace({
                       role="radio"
                       aria-checked={isSelected}
                       onClick={() => handleSelectOption(currentQuestion.id, idx)}
-                      className={`w-full min-h-[52px] p-3.5 sm:p-4 rounded-xl border text-left flex items-start gap-3.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)] ${
+                      className={`w-full min-h-[50px] p-3.5 rounded-[var(--radius-md)] border text-left flex items-start gap-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-highlight)] ${
                         isSelected
                           ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]/70'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
                       <span
-                        className={`w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                        className={`w-7 h-7 rounded-[var(--radius-sm)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                           isSelected
                             ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
                             : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
@@ -839,229 +782,196 @@ export function TopicAssessmentWorkspace({
                       </span>
 
                       {isSelected && (
-                        <svg
-                          className="w-5 h-5 text-[var(--brand-text)] shrink-0 mt-0.5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
+                        <Check
+                          className="w-4 h-4 text-[var(--brand-text)] shrink-0 mt-1"
                           aria-hidden="true"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2.2}
-                            d="M5 13l4 4L19 7"
-                          />
-                        </svg>
+                        />
                       )}
                     </button>
                   );
                 })}
               </div>
 
-              {/* Question Navigation Footer */}
               <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="md"
                   disabled={currentQuestionIndex === 0}
                   onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
-                  className="px-4 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 disabled:cursor-not-allowed text-xs sm:text-sm font-medium text-[var(--text-main)] transition-colors cursor-pointer"
                 >
-                  Previous
-                </button>
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>Previous</span>
+                </Button>
 
                 {currentQuestionIndex < totalQuestions - 1 ? (
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="md"
                     onClick={() =>
                       setCurrentQuestionIndex((prev) => Math.min(totalQuestions - 1, prev + 1))
                     }
-                    className="px-5 py-2.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                   >
-                    Next Question
-                  </button>
+                    <span>Next Question</span>
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </Button>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={isSubmitting || unansweredCount > 0}
+                  <Button
+                    variant="primary"
+                    size="md"
+                    isLoading={isSubmitting}
+                    disabled={unansweredCount > 0}
                     onClick={() => void handleSubmitAttempt()}
-                    className="px-5 py-2.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                   >
-                    {isSubmitting ? 'Submitting...' : 'Submit Assessment'}
-                  </button>
+                    {isSubmitting ? 'Grading Answers...' : 'Submit Assessment'}
+                  </Button>
                 )}
               </div>
-            </div>
+            </Card>
 
-            {/* Question Navigator Rail */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-6 p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">
-                  Question navigator
-                </h3>
-                <span className="text-xs tabular-nums text-[var(--text-muted)]">
-                  {answeredCount}/{totalQuestions}
-                </span>
-              </div>
+            <aside className="lg:col-span-4 lg:sticky lg:top-6">
+              <Card padding="md" className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-[var(--text-main)]">
+                    Question navigator
+                  </h3>
+                  <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                    {answeredCount}/{totalQuestions}
+                  </span>
+                </div>
 
-              <div className="grid grid-cols-5 gap-2">
-                {sortedQuestions.map((q, idx) => {
-                  const isCurrent = idx === currentQuestionIndex;
-                  const isAnswered = selectedAnswers[q.id] !== undefined;
-                  return (
-                    <button
-                      key={q.id}
-                      type="button"
-                      onClick={() => setCurrentQuestionIndex(idx)}
-                      aria-label={`Go to question ${idx + 1}${isAnswered ? ' (answered)' : ' (unanswered)'}`}
-                      aria-current={isCurrent ? 'step' : undefined}
-                      className={`h-10 rounded-xl border text-xs font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)] ${
-                        isCurrent
-                          ? 'border-[var(--brand-accent)] ring-1 ring-[var(--brand-accent)] bg-[var(--bg-page)] text-[var(--text-main)]'
-                          : isAnswered
-                            ? 'border-[var(--brand-border)] bg-[var(--brand-soft)] text-[var(--brand-text)]'
-                            : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)]'
-                      }`}
-                    >
-                      {idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {sortedQuestions.map((q, idx) => {
+                    const isCurrent = idx === currentQuestionIndex;
+                    const isAnswered = selectedAnswers[q.id] !== undefined;
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => setCurrentQuestionIndex(idx)}
+                        aria-label={`Go to question ${idx + 1}${isAnswered ? ' (answered)' : ' (unanswered)'}`}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        className={`h-9 rounded-[var(--radius-md)] border text-xs font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-highlight)] ${
+                          isCurrent
+                            ? 'border-[var(--brand-accent)] ring-1 ring-[var(--brand-accent)] bg-[var(--bg-page)] text-[var(--text-main)]'
+                            : isAnswered
+                              ? 'border-[var(--brand-border)] bg-[var(--brand-soft)] text-[var(--brand-text)]'
+                              : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)]'
+                        }`}
+                      >
+                        {idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
 
-              <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
-                {unansweredCount > 0 ? (
-                  <>
-                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                      {unansweredCount} {unansweredCount === 1 ? 'question' : 'questions'} left to answer before submitting.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleJumpToNextUnanswered}
-                      className="w-full py-2 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
-                    >
-                      Jump to next unanswered
-                    </button>
-                  </>
-                ) : (
-                  <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-                    All questions answered. Ready to submit!
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  disabled={isSubmitting || unansweredCount > 0}
-                  onClick={() => void handleSubmitAttempt()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
-                >
-                  {isSubmitting ? (
+                <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
+                  {unansweredCount > 0 ? (
                     <>
-                      <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />
-                      <span>Grading Answers...</span>
+                      <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                        {unansweredCount} {unansweredCount === 1 ? 'question' : 'questions'} left to answer before submitting.
+                      </p>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="w-full"
+                        onClick={handleJumpToNextUnanswered}
+                      >
+                        Jump to next unanswered
+                      </Button>
                     </>
                   ) : (
-                    <span>Submit Assessment</span>
+                    <p className="text-xs font-medium text-[var(--status-success-text)]">
+                      All questions answered. Ready to submit!
+                    </p>
                   )}
-                </button>
-              </div>
+
+                  <Button
+                    variant="primary"
+                    size="md"
+                    className="w-full"
+                    isLoading={isSubmitting}
+                    disabled={unansweredCount > 0}
+                    onClick={() => void handleSubmitAttempt()}
+                  >
+                    {isSubmitting ? 'Grading Answers...' : 'Submit Assessment'}
+                  </Button>
+                </div>
+              </Card>
             </aside>
           </div>
         </div>
       )}
 
-      {/* Stage 3: Completion Summary */}
+      {/* Stage 3 Fallback */}
       {stage === 'completed' && completedResult && activeAssessment && (
-        <div className="max-w-3xl mx-auto p-6 sm:p-8 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <Card padding="lg" className="max-w-3xl mx-auto space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                  completedResult.passed
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                }`}
-              >
+              <Badge variant={completedResult.passed ? 'success' : 'warning'}>
                 {completedResult.passed ? 'Assessment Passed' : 'Completed — Review Recommended'}
-              </span>
-              <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-main)] break-words pt-1">
+              </Badge>
+              <h2 className="text-xl font-semibold text-[var(--text-main)] pt-1">
                 {activeAssessment.title}
               </h2>
             </div>
 
-            <div className="flex items-baseline gap-2 shrink-0 tabular-nums">
-              <span className="text-3xl sm:text-4xl font-bold text-[var(--text-main)]">
+            <div className="flex items-baseline gap-2 tabular-nums">
+              <span className="text-3xl font-bold text-[var(--text-main)]">
                 {completedResult.score}/{completedResult.total_questions}
               </span>
-              <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+              <span className="text-sm font-semibold text-[var(--status-success-text)]">
                 ({Math.round(completedResult.percentage)}%)
               </span>
             </div>
           </div>
 
-          {/* Quick per-question outcome list */}
-          {completedResult.results.length > 0 && (
-            <div className="space-y-2.5 pt-2 border-t border-[var(--border-subtle)]">
-              <h3 className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">
-                Question summary
-              </h3>
-              <ul className="space-y-2">
-                {completedResult.results.map((item, idx) => (
-                  <li
-                    key={item.question_id}
-                    className={`p-3 rounded-xl border text-xs flex items-start justify-between gap-3 ${
-                      item.is_correct
-                        ? 'bg-emerald-500/6 border-emerald-500/25'
-                        : 'bg-rose-500/6 border-rose-500/25'
-                    }`}
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="font-medium text-[var(--text-main)] break-words">
-                        {idx + 1}. {item.prompt}
-                      </p>
-                      <p className="text-[11px] text-[var(--text-muted)]">
-                        Concept: {item.tested_concept}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 font-semibold ${
-                        item.is_correct
-                          ? 'text-emerald-700 dark:text-emerald-300'
-                          : 'text-rose-700 dark:text-rose-300'
-                      }`}
-                    >
-                      {item.is_correct ? 'Correct' : 'Incorrect'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-subtle)]">
-            <button
-              type="button"
-              onClick={() => void beginAttempt(activeAssessment)}
-              className="px-4 py-2.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-            >
+          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
+            <Button variant="primary" size="sm" onClick={() => void beginAttempt(activeAssessment)}>
               Retake Assessment
-            </button>
-            <button
-              type="button"
-              onClick={() => setStage('setup')}
-              className="px-4 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-xs sm:text-sm font-medium text-[var(--text-main)] transition-colors cursor-pointer"
-            >
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setStage('setup')}>
               Generate Another Quiz
-            </button>
-            <Link
-              href={backHref}
-              className="px-4 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-xs sm:text-sm font-medium text-[var(--text-main)] transition-colors"
-            >
+            </Button>
+            <LinkButton href={backHref} variant="secondary" size="sm">
               Back to Journey
-            </Link>
+            </LinkButton>
           </div>
-        </div>
+        </Card>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => !isDeleting && setDeleteTarget(null)}
+        onConfirm={() => void handleDeleteAssessment()}
+        title="Delete assessment?"
+        description={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.title}" and all recorded attempt history?`
+            : ''
+        }
+        confirmLabel="Delete Assessment"
+        variant="danger"
+        isLoading={isDeleting}
+      />
+
+      <ConfirmDialog
+        open={pendingLeaveAction !== null}
+        onClose={() => setPendingLeaveAction(null)}
+        onConfirm={() => {
+          const action = pendingLeaveAction;
+          setPendingLeaveAction(null);
+          if (action === 'setup') {
+            setStage('setup');
+            setActionError(null);
+          } else if (action === 'back') {
+            router.push(backHref);
+          }
+        }}
+        title="Leave active assessment?"
+        description={`You have ${answeredCount} of ${totalQuestions} answers selected in this unsubmitted attempt. Unsubmitted selections will be cleared if you leave now.`}
+        confirmLabel="Leave Quiz"
+        variant="danger"
+      />
     </div>
   );
 }

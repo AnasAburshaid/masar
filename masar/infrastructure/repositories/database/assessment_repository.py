@@ -158,6 +158,25 @@ class SqlAssessmentRepository(AssessmentRepository):
         self._session.commit()
         return True
 
+    def delete_assessments_by_topic(self, topic_id: int) -> int:
+        stmt = (
+            select(AssessmentModel)
+            .options(
+                selectinload(AssessmentModel.questions),
+                selectinload(AssessmentModel.attempts).selectinload(
+                    AssessmentAttemptModel.answers
+                ),
+            )
+            .where(AssessmentModel.topic_id == topic_id)
+        )
+        models = self._session.scalars(stmt).all()
+        if not models:
+            return 0
+        for model in models:
+            self._session.delete(model)
+        self._session.commit()
+        return len(models)
+
     def add_attempt(self, attempt: AssessmentAttempt) -> AssessmentAttempt:
         model = AssessmentAttemptModel(
             assessment_id=attempt.assessment_id,

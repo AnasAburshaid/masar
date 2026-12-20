@@ -3,6 +3,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { BookOpen, RefreshCw } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  InlineAlert,
+  LinkButton,
+  ListRow,
+  PageHeader,
+  Select,
+  SkeletonCard,
+  SkeletonRow,
+} from '@/components/ui';
 import { ApiError } from '@/services/api/errors';
 import { journeyService } from '@/services/api/journeys';
 import { notificationService } from '@/services/api/notifications';
@@ -42,52 +57,56 @@ export function RevisionCenterView() {
   const [showLibraryPicker, setShowLibraryPicker] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [hasUncompletedWork, setHasUncompletedWork] = useState(false);
+  const [pendingTarget, setPendingTarget] = useState<ActiveRevisionTarget | null>(null);
+
   const loadCompletedTargetsLibrary = useCallback(
     async (journeyList: Journey[], dueList: RevisionDueItem[]) => {
       setIsLoadingLibrary(true);
       try {
-        const dueKeys = new Set(dueList.map((d) => `${d.target_type}:${d.target_id}`));
+        const dueMap = new Map(
+          dueList.map((d) => [`${d.target_type}:${d.target_id}`, d] as const)
+        );
         const gathered: CompletedTargetOption[] = [];
 
-        const sectionEntries = await Promise.all(
-          journeyList.map(async (j) => {
-            const secs = await sectionService.listSections(j.id).catch(() => []);
-            return { journey: j, sections: secs };
-          })
+        const fullJourneys = await Promise.all(
+          journeyList.map((j) => journeyService.getFullJourney(j.id).catch(() => null))
         );
 
-        await Promise.all(
-          sectionEntries.map(async ({ journey, sections }) => {
-            await Promise.all(
-              sections.map(async (sec) => {
-                const topics = await topicService.listTopics(sec.id).catch(() => []);
-                const completedTopics = topics.filter((t) => t.is_completed);
-                for (const t of completedTopics) {
-                  gathered.push({
-                    targetType: 'topic',
-                    targetId: t.id,
-                    title: t.title,
-                    journeyId: journey.id,
-                    journeyTitle: journey.title,
-                    sectionTitle: sec.title,
-                    isDue: dueKeys.has(`topic:${t.id}`),
-                  });
-                }
-                if (topics.length > 0 && completedTopics.length === topics.length) {
-                  gathered.push({
-                    targetType: 'section',
-                    targetId: sec.id,
-                    title: sec.title,
-                    journeyId: journey.id,
-                    journeyTitle: journey.title,
-                    sectionTitle: null,
-                    isDue: dueKeys.has(`section:${sec.id}`),
-                  });
-                }
-              })
-            );
-          })
-        );
+        for (const full of fullJourneys) {
+          if (!full) continue;
+          for (const sec of full.sections) {
+            const completedTopics = sec.items.filter((t) => t.is_completed);
+            for (const t of completedTopics) {
+              const dueMatch = dueMap.get(`topic:${t.id}`);
+              gathered.push({
+                targetType: 'topic',
+                targetId: t.id,
+                title: t.title,
+                journeyId: full.id,
+                journeyTitle: full.title,
+                sectionTitle: sec.title,
+                hasFlashcards: dueMatch?.has_flashcards,
+                hasQuiz: dueMatch?.has_quiz,
+                isDue: Boolean(dueMatch),
+              });
+            }
+            if (sec.items.length > 0 && completedTopics.length === sec.items.length) {
+              const dueMatch = dueMap.get(`section:${sec.id}`);
+              gathered.push({
+                targetType: 'section',
+                targetId: sec.id,
+                title: sec.title,
+                journeyId: full.id,
+                journeyTitle: full.title,
+                sectionTitle: null,
+                hasFlashcards: dueMatch?.has_flashcards,
+                hasQuiz: dueMatch?.has_quiz,
+                isDue: Boolean(dueMatch),
+              });
+            }
+          }
+        }
 
         setCompletedOptions(gathered);
         return gathered;
@@ -111,7 +130,11 @@ export function RevisionCenterView() {
       setJourneys(journeyList);
       setUnreadNotices(noticeList);
 
-      if ((paramType === 'topic' || paramType === 'section') && Number.isInteger(paramId) && paramId > 0) {
+      if (
+        (paramType === 'topic' || paramType === 'section') &&
+        Number.isInteger(paramId) &&
+        paramId > 0
+      ) {
         const matchingDue = dueList.find(
           (item) => item.target_type === paramType && item.target_id === paramId
         );
@@ -123,6 +146,8 @@ export function RevisionCenterView() {
             journeyId: matchingDue.journey_id,
             journeyTitle: matchingDue.journey_title,
             sectionTitle: matchingDue.section_title,
+            hasFlashcards: matchingDue.has_flashcards,
+            hasQuiz: matchingDue.has_quiz,
           });
         } else {
           const fallbackLabel =
@@ -151,6 +176,8 @@ export function RevisionCenterView() {
             journeyId: first.journey_id,
             journeyTitle: first.journey_title,
             sectionTitle: first.section_title,
+            hasFlashcards: first.has_flashcards,
+            hasQuiz: first.has_quiz,
           }
         );
       }
@@ -168,15 +195,86 @@ export function RevisionCenterView() {
   useEffect(() => {
     let active = true;
     async function init() {
-      if (active) {
-        await loadRevisionCenter();
+      try {
+        const [dueList, journeyList, noticeList] = await Promise.all([
+          revisionService.listDue(),
+          journeyService.listJourneys(),
+          notificationService.listNotifications(true).catch(() => []),
+        ]);
+        if (!active) return;
+        setDueItems(dueList);
+        setJourneys(journeyList);
+        setUnreadNotices(noticeList);
+        setErrorMsg(null);
+
+        if (
+          (paramType === 'topic' || paramType === 'section') &&
+          Number.isInteger(paramId) &&
+          paramId > 0
+        ) {
+          const matchingDue = dueList.find(
+            (item) => item.target_type === paramType && item.target_id === paramId
+          );
+          if (matchingDue) {
+            setActiveTarget({
+              targetType: matchingDue.target_type,
+              targetId: matchingDue.target_id,
+              title: matchingDue.target_title,
+              journeyId: matchingDue.journey_id,
+              journeyTitle: matchingDue.journey_title,
+              sectionTitle: matchingDue.section_title,
+              hasFlashcards: matchingDue.has_flashcards,
+              hasQuiz: matchingDue.has_quiz,
+            });
+          } else {
+            const fallbackLabel =
+              paramType === 'topic'
+                ? await topicService
+                    .getTopic(paramId)
+                    .then((t) => t.title)
+                    .catch(() => `Topic #${paramId}`)
+                : await sectionService
+                    .getSection(paramId)
+                    .then((s) => s.title)
+                    .catch(() => `Section #${paramId}`);
+            if (!active) return;
+            setActiveTarget({
+              targetType: paramType as RevisionTargetType,
+              targetId: paramId,
+              title: fallbackLabel,
+            });
+          }
+        } else if (dueList.length > 0) {
+          const first = dueList[0];
+          setActiveTarget((prev) =>
+            prev ?? {
+              targetType: first.target_type,
+              targetId: first.target_id,
+              title: first.target_title,
+              journeyId: first.journey_id,
+              journeyTitle: first.journey_title,
+              sectionTitle: first.section_title,
+              hasFlashcards: first.has_flashcards,
+              hasQuiz: first.has_quiz,
+            }
+          );
+        }
+      } catch (err: unknown) {
+        if (!active) return;
+        setErrorMsg(
+          err instanceof ApiError
+            ? err.userMessage
+            : 'Unable to load Revision Center data.'
+        );
+      } finally {
+        if (active) setIsLoading(false);
       }
     }
     void init();
     return () => {
       active = false;
     };
-  }, [loadRevisionCenter]);
+  }, [paramId, paramType]);
 
   const handleOpenCompletedLibrary = async () => {
     const nextShow = !showLibraryPicker;
@@ -184,6 +282,22 @@ export function RevisionCenterView() {
     if (nextShow && completedOptions.length === 0 && journeys.length > 0) {
       await loadCompletedTargetsLibrary(journeys, dueItems);
     }
+  };
+
+  const selectTargetSafely = (nextTarget: ActiveRevisionTarget) => {
+    if (
+      activeTarget &&
+      activeTarget.targetType === nextTarget.targetType &&
+      activeTarget.targetId === nextTarget.targetId
+    ) {
+      return;
+    }
+    if (hasUncompletedWork) {
+      setPendingTarget(nextTarget);
+      return;
+    }
+    setActiveTarget(nextTarget);
+    setShowLibraryPicker(false);
   };
 
   const handleSessionCompleted = (completion: RevisionSessionCompletion) => {
@@ -199,6 +313,8 @@ export function RevisionCenterView() {
     setUnreadNotices((prev) =>
       prev.filter((n) => n.schedule_id !== completion.schedule.schedule_id)
     );
+    setCompletedOptions([]);
+    setHasUncompletedWork(false);
   };
 
   const visibleDueItems =
@@ -207,115 +323,99 @@ export function RevisionCenterView() {
       : dueItems.filter((item) => item.journey_id === selectedJourneyFilter);
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--text-main)]">
-            Revision Center
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-            Review due topics and sections with flashcards and short quizzes tailored to your recall history.
-          </p>
-        </div>
+    <div className="max-w-6xl mx-auto space-y-6 pb-12">
+      <PageHeader
+        title="Revision Center"
+        description="Strengthen long-term retention on due topics and phases using active-recall flashcards and checkpoints."
+        actions={
+          <>
+            <Badge variant={visibleDueItems.length > 0 ? 'warning' : 'neutral'}>
+              {visibleDueItems.length} due
+            </Badge>
+            <Badge variant={unreadNotices.length > 0 ? 'info' : 'neutral'}>
+              {unreadNotices.length} unread {unreadNotices.length === 1 ? 'alert' : 'alerts'}
+            </Badge>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleOpenCompletedLibrary()}
+            >
+              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{showLibraryPicker ? 'Hide Completed' : 'Browse Completed'}</span>
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void loadRevisionCenter()}
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Refresh Queue</span>
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => void handleOpenCompletedLibrary()}
-            className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
-          >
-            {showLibraryPicker ? 'Hide Completed Picker' : 'Browse Completed Material'}
-          </button>
-          <button
-            type="button"
-            onClick={() => void loadRevisionCenter()}
-            className="px-3.5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
-          >
-            Refresh Queue
-          </button>
-        </div>
-      </div>
-
-      {/* Due Notifications Strip */}
       {unreadNotices.length > 0 && (
-        <div className="p-4 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand-border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <span
-              aria-hidden="true"
-              className="mt-1 w-2 h-2 rounded-full bg-[var(--brand-highlight)] shrink-0"
-            />
-            <div>
-              <p className="text-xs font-semibold text-[var(--text-main)]">
-                {unreadNotices.length} due revision notification{unreadNotices.length === 1 ? '' : 's'}
-              </p>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {unreadNotices[0].title}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={async () => {
-              await notificationService.markAllRead().catch(() => undefined);
-              setUnreadNotices([]);
-            }}
-            className="text-xs font-semibold text-[var(--brand-text)] hover:underline self-start sm:self-center cursor-pointer"
-          >
-            Mark all read
-          </button>
-        </div>
+        <InlineAlert
+          variant="info"
+          title={`${unreadNotices.length} unread revision notification${unreadNotices.length === 1 ? '' : 's'}`}
+          message={unreadNotices[0].title}
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={async () => {
+                await notificationService.markAllRead().catch(() => undefined);
+                setUnreadNotices([]);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new CustomEvent('masar:notifications-updated'));
+                }
+              }}
+            >
+              Mark all read
+            </Button>
+          }
+        />
       )}
 
-      {/* Optional Completed Target Browser (for revising/inspecting any completed topic or section) */}
       {showLibraryPicker && (
-        <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--text-main)]">
-                Completed Topics & Sections
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Open flashcards, quizzes, or review history for any completed learning target.
-              </p>
-            </div>
+        <Card padding="md" className="space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text-main)]">
+              Completed Topics &amp; Phases
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Select any completed item to practice flashcards, take a revision quiz, or inspect review history.
+            </p>
           </div>
 
           {isLoadingLibrary ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 animate-pulse">
-              <div className="h-16 rounded-xl bg-[var(--bg-subtle)]" />
-              <div className="h-16 rounded-xl bg-[var(--bg-subtle)]" />
+            <div className="space-y-2">
+              <SkeletonRow />
+              <SkeletonRow />
             </div>
           ) : completedOptions.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)]">
               No completed topics yet. Mark topics completed inside a{' '}
               <Link href="/journeys" className="underline font-medium text-[var(--text-main)]">
-                journey
+                learning journey
               </Link>{' '}
-              to unlock revision material.
+              to unlock spaced-repetition reviews.
             </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {completedOptions.map((opt) => (
                 <button
                   key={`${opt.targetType}:${opt.targetId}`}
                   type="button"
-                  onClick={() => {
-                    setActiveTarget(opt);
-                    setShowLibraryPicker(false);
-                  }}
-                  className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--brand-border)] text-left space-y-1 transition-colors cursor-pointer"
+                  onClick={() => selectTargetSafely(opt)}
+                  className="p-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--brand-border)] hover:bg-[var(--bg-subtle)] text-left space-y-1 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                    <Badge variant="neutral" className="capitalize">
                       {opt.targetType}
-                    </span>
-                    {opt.isDue && (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                        Due now
-                      </span>
-                    )}
+                    </Badge>
+                    {opt.isDue && <Badge variant="warning">Due now</Badge>}
                   </div>
                   <p className="text-xs font-semibold text-[var(--text-main)] line-clamp-2">
                     {opt.title}
@@ -328,146 +428,163 @@ export function RevisionCenterView() {
               ))}
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {errorMsg && (
-        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
-          {errorMsg}
-        </div>
+        <InlineAlert
+          variant="error"
+          message={errorMsg}
+          onDismiss={() => setErrorMsg(null)}
+        />
       )}
 
-      {/* Main Split View */}
       {isLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
-          <div className="lg:col-span-4 h-72 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
-          <div className="lg:col-span-8 h-96 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-4 space-y-2.5">
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+          </div>
+          <div className="lg:col-span-8">
+            <SkeletonCard />
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Due Queue */}
+          {/* Compact Left Revision Queue */}
           <section
             aria-label="Due revision queue"
             className={`lg:col-span-4 space-y-3 ${activeTarget ? 'hidden md:block' : 'block'}`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[var(--text-main)]">
-                Due Now ({visibleDueItems.length})
-              </h2>
-
-              {journeys.length > 1 && (
-                <select
-                  aria-label="Filter due revisions by journey"
-                  value={selectedJourneyFilter === 'all' ? 'all' : String(selectedJourneyFilter)}
-                  onChange={(e) =>
-                    setSelectedJourneyFilter(
-                      e.target.value === 'all' ? 'all' : Number(e.target.value)
-                    )
-                  }
-                  className="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-main)]"
-                >
-                  <option value="all">All journeys</option>
-                  {journeys.map((j) => (
-                    <option key={j.id} value={j.id}>
-                      {j.title}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            {visibleDueItems.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-3 text-center">
-                <p className="text-sm font-semibold text-[var(--text-main)]">
-                  No revisions due right now
-                </p>
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                  You&apos;re caught up. Completed topics and sections appear here automatically when
-                  ready for reinforcement.
-                </p>
-                <div className="flex flex-wrap justify-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => void handleOpenCompletedLibrary()}
-                    className="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] cursor-pointer"
-                  >
-                    Browse Completed
-                  </button>
-                  <Link
-                    href="/journeys"
-                    className="px-3 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors"
-                  >
-                    Open Journeys
-                  </Link>
+            <Card padding="none" className="overflow-hidden">
+              <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-xs font-semibold text-[var(--text-main)]">Due Queue</h2>
+                  <Badge variant="neutral">{visibleDueItems.length}</Badge>
                 </div>
+
+                {journeys.length > 1 && (
+                  <Select
+                    aria-label="Filter due revisions by journey"
+                    value={selectedJourneyFilter === 'all' ? 'all' : String(selectedJourneyFilter)}
+                    onChange={(e) =>
+                      setSelectedJourneyFilter(
+                        e.target.value === 'all' ? 'all' : Number(e.target.value)
+                      )
+                    }
+                    className="w-auto max-w-[160px] h-8 text-xs"
+                  >
+                    <option value="all">All journeys</option>
+                    {journeys.map((j) => (
+                      <option key={j.id} value={j.id}>
+                        {j.title}
+                      </option>
+                    ))}
+                  </Select>
+                )}
               </div>
-            ) : (
-              <div className="space-y-2.5">
-                {visibleDueItems.map((item) => {
-                  const isSelected =
-                    activeTarget?.targetType === item.target_type &&
-                    activeTarget?.targetId === item.target_id;
-                  return (
-                    <button
-                      key={item.schedule_id}
-                      type="button"
-                      onClick={() =>
-                        setActiveTarget({
-                          targetType: item.target_type,
-                          targetId: item.target_id,
-                          title: item.target_title,
-                          journeyId: item.journey_id,
-                          journeyTitle: item.journey_title,
-                          sectionTitle: item.section_title,
-                        })
-                      }
-                      className={`w-full text-left p-4 rounded-2xl border transition-colors space-y-2 cursor-pointer ${
-                        isSelected
-                          ? 'bg-[var(--bg-surface)] border-[var(--brand-accent)] ring-1 ring-[var(--brand-border)]'
-                          : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-main)] capitalize">
-                          {item.target_type}
-                        </span>
-                        <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                          Due now
-                        </span>
-                      </div>
 
-                      <p className="text-sm font-semibold text-[var(--text-main)] leading-snug break-words">
-                        {item.target_title}
-                      </p>
-
-                      <p className="text-[11px] text-[var(--text-muted)] truncate">
-                        {item.journey_title}
-                        {item.section_title ? ` · ${item.section_title}` : ''}
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-[var(--text-muted)] pt-0.5">
-                        {item.has_flashcards && (
-                          <span className="px-2 py-0.5 rounded bg-[var(--bg-subtle)]">
-                            Flashcards ready
-                          </span>
-                        )}
-                        {item.has_quiz && (
-                          <span className="px-2 py-0.5 rounded bg-[var(--bg-subtle)]">
-                            Quiz ready
-                          </span>
-                        )}
-                        {item.repetitions > 0 && (
-                          <span>{item.repetitions} prior review(s)</span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+              {visibleDueItems.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    title="No revisions due"
+                    description="You are caught up. Completed topics and phases appear here automatically when ready."
+                    actions={
+                      <>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void handleOpenCompletedLibrary()}
+                        >
+                          Browse Completed
+                        </Button>
+                        <LinkButton href="/journeys" variant="primary" size="sm">
+                          Open Journeys
+                        </LinkButton>
+                      </>
+                    }
+                  />
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--border-subtle)] max-h-[560px] overflow-y-auto">
+                  {visibleDueItems.map((item) => {
+                    const isSelected =
+                      activeTarget?.targetType === item.target_type &&
+                      activeTarget?.targetId === item.target_id;
+                    return (
+                      <li key={item.schedule_id}>
+                        <ListRow
+                          role="button"
+                          tabIndex={0}
+                          aria-current={isSelected ? 'true' : undefined}
+                          onClick={() =>
+                            selectTargetSafely({
+                              targetType: item.target_type,
+                              targetId: item.target_id,
+                              title: item.target_title,
+                              journeyId: item.journey_id,
+                              journeyTitle: item.journey_title,
+                              sectionTitle: item.section_title,
+                              hasFlashcards: item.has_flashcards,
+                              hasQuiz: item.has_quiz,
+                            })
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              selectTargetSafely({
+                                targetType: item.target_type,
+                                targetId: item.target_id,
+                                title: item.target_title,
+                                journeyId: item.journey_id,
+                                journeyTitle: item.journey_title,
+                                sectionTitle: item.section_title,
+                                hasFlashcards: item.has_flashcards,
+                                hasQuiz: item.has_quiz,
+                              });
+                            }
+                          }}
+                          className={`cursor-pointer ${
+                            isSelected
+                              ? 'bg-[var(--brand-soft)]/60 border-l-2 border-l-[var(--brand-accent)]'
+                              : ''
+                          }`}
+                          title={
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate font-semibold text-[var(--text-main)]">
+                                {item.target_title}
+                              </span>
+                            </span>
+                          }
+                          meta={
+                            <span className="block truncate">
+                              <span className="capitalize">{item.target_type}</span>
+                              {item.journey_title ? ` · ${item.journey_title}` : ''}
+                              {item.section_title ? ` · ${item.section_title}` : ''}
+                              {item.repetitions > 0 ? ` · ${item.repetitions} reviews` : ''}
+                            </span>
+                          }
+                          trailing={
+                            <div className="flex flex-col items-end gap-1">
+                              <span className="text-[11px] font-medium text-[var(--status-warning-text)]">
+                                Due now
+                              </span>
+                              <div className="flex items-center gap-1">
+                                {item.has_flashcards && <Badge variant="info">Cards</Badge>}
+                                {item.has_quiz && <Badge variant="info">Quiz</Badge>}
+                              </div>
+                            </div>
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Card>
           </section>
 
-          {/* Right Column: Active Revision Session Workspace */}
           <section aria-label="Revision session workspace" className="lg:col-span-8">
             {activeTarget ? (
               <RevisionSessionWorkspace
@@ -475,21 +592,35 @@ export function RevisionCenterView() {
                 target={activeTarget}
                 onSessionCompleted={handleSessionCompleted}
                 onBack={() => setActiveTarget(null)}
+                onActiveWorkChange={setHasUncompletedWork}
               />
             ) : (
-              <div className="p-8 sm:p-12 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center space-y-2.5">
-                <h2 className="text-base font-semibold text-[var(--text-main)]">
-                  Select a target to begin reviewing
-                </h2>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
-                  Pick a due item from the queue on the left—or open your completed topics and
-                  sections—to study flashcards, take a quick quiz, and log your review.
-                </p>
-              </div>
+              <EmptyState
+                title="Select a topic or phase to review"
+                description="Choose a due item from the queue on the left—or open completed material—to study flashcards, take a revision quiz, and log your session."
+              />
             )}
           </section>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingTarget !== null}
+        onClose={() => setPendingTarget(null)}
+        onConfirm={() => {
+          const next = pendingTarget;
+          setPendingTarget(null);
+          setHasUncompletedWork(false);
+          if (next) {
+            setActiveTarget(next);
+            setShowLibraryPicker(false);
+          }
+        }}
+        title="Switch revision item?"
+        description="Your flashcard ratings and quiz score in the current session are saved on the server, though you have not clicked Complete Revision yet. Switch to the selected item anyway?"
+        confirmLabel="Switch Item"
+        variant="primary"
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import type {
   AssessmentAttemptResult,
   AssessmentAttemptSummary,
   AssessmentGeneratePayload,
+  AssessmentLibraryOverview,
   AttemptSubmitPayload,
 } from '@/types/assessment';
 
@@ -30,6 +31,13 @@ export const assessmentService = {
    */
   async listUserAssessments(): Promise<Assessment[]> {
     return apiClient.get<Assessment[]>('/assessments');
+  },
+
+  /**
+   * Retrieve enriched saved assessments and recent attempts in a single request (GET /assessments/library).
+   */
+  async getLibraryOverview(): Promise<AssessmentLibraryOverview> {
+    return apiClient.get<AssessmentLibraryOverview>('/assessments/library');
   },
 
   /**

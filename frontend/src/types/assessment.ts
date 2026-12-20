@@ -63,3 +63,36 @@ export interface AttemptQuestionResult {
 export interface AssessmentAttemptResult extends AssessmentAttemptSummary {
   results: AttemptQuestionResult[];
 }
+
+export interface AssessmentLibraryItem {
+  id: number;
+  topic_id: number;
+  topic_title: string;
+  section_id: number;
+  section_title: string;
+  journey_id: number;
+  journey_title: string;
+  user_id: number;
+  title: string;
+  total_questions: number;
+  completed_attempts_count: number;
+  latest_attempt: AssessmentAttemptSummary | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssessmentRecentAttemptItem {
+  attempt: AssessmentAttemptSummary;
+  assessment_id: number;
+  assessment_title: string;
+  topic_id: number;
+  topic_title: string;
+  section_title: string;
+  journey_id: number;
+  journey_title: string;
+}
+
+export interface AssessmentLibraryOverview {
+  assessments: AssessmentLibraryItem[];
+  recent_attempts: AssessmentRecentAttemptItem[];
+}

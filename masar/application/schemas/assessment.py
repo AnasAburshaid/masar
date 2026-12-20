@@ -226,3 +226,48 @@ class AssessmentAttemptResultSchema(AssessmentAttemptSummarySchema):
             submitted_at=attempt.submitted_at,
             results=results,
         )
+
+
+class AssessmentLibraryItemSchema(BaseModel):
+    """Saved assessment enriched with associated topic, phase, journey, and latest attempt."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    topic_id: int
+    topic_title: str
+    section_id: int
+    section_title: str
+    journey_id: int
+    journey_title: str
+    user_id: int
+    title: str
+    total_questions: int
+    completed_attempts_count: int
+    latest_attempt: AssessmentAttemptSummarySchema | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class AssessmentRecentAttemptItemSchema(BaseModel):
+    """Completed attempt entry paired with parent assessment and topic hierarchy labels."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    attempt: AssessmentAttemptSummarySchema
+    assessment_id: int
+    assessment_title: str
+    topic_id: int
+    topic_title: str
+    section_title: str
+    journey_id: int
+    journey_title: str
+
+
+class AssessmentLibraryOverviewSchema(BaseModel):
+    """Aggregated Assessments Library response eliminating N+1 attempt lookups."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    assessments: list[AssessmentLibraryItemSchema] = Field(default_factory=list)
+    recent_attempts: list[AssessmentRecentAttemptItemSchema] = Field(default_factory=list)

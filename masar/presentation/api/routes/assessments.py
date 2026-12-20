@@ -7,6 +7,9 @@ from masar.application.schemas.assessment import (
     AssessmentAttemptResultSchema,
     AssessmentAttemptSummarySchema,
     AssessmentGenerationRequestSchema,
+    AssessmentLibraryItemSchema,
+    AssessmentLibraryOverviewSchema,
+    AssessmentRecentAttemptItemSchema,
     AssessmentResponseSchema,
     AttemptSubmitRequestSchema,
 )
@@ -83,6 +86,60 @@ def list_user_assessments(
         user_id=current_user.id or 1,
     )
     return [AssessmentResponseSchema.model_validate(a) for a in assessments]
+
+
+@router.get(
+    "/assessments/library",
+    response_model=AssessmentLibraryOverviewSchema,
+    status_code=status.HTTP_200_OK,
+    summary="List saved assessments enriched with topic, phase, journey, and attempt history",
+)
+def get_assessment_library(
+    assessment_service: Annotated[AssessmentService, Depends(get_assessment_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> AssessmentLibraryOverviewSchema:
+    """Return enriched assessment library and recent completed attempts in a single request."""
+    entries, recent = assessment_service.get_assessment_library(
+        user_id=current_user.id or 1
+    )
+    return AssessmentLibraryOverviewSchema(
+        assessments=[
+            AssessmentLibraryItemSchema(
+                id=item.assessment.id or 0,
+                topic_id=item.assessment.topic_id,
+                topic_title=item.topic_title,
+                section_id=item.section_id,
+                section_title=item.section_title,
+                journey_id=item.journey_id,
+                journey_title=item.journey_title,
+                user_id=item.assessment.user_id,
+                title=item.assessment.title,
+                total_questions=item.assessment.total_questions,
+                completed_attempts_count=item.completed_attempts_count,
+                latest_attempt=(
+                    AssessmentAttemptSummarySchema.model_validate(item.latest_attempt)
+                    if item.latest_attempt is not None
+                    else None
+                ),
+                created_at=item.assessment.created_at,
+                updated_at=item.assessment.updated_at,
+            )
+            for item in entries
+        ],
+        recent_attempts=[
+            AssessmentRecentAttemptItemSchema(
+                attempt=AssessmentAttemptSummarySchema.model_validate(entry.attempt),
+                assessment_id=entry.attempt.assessment_id,
+                assessment_title=entry.assessment_title,
+                topic_id=entry.topic_id,
+                topic_title=entry.topic_title,
+                section_title=entry.section_title,
+                journey_id=entry.journey_id,
+                journey_title=entry.journey_title,
+            )
+            for entry in recent
+        ],
+    )
 
 
 @router.get(

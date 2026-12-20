@@ -3,6 +3,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Check, RotateCcw } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  InlineAlert,
+  LinkButton,
+  ListRow,
+  PageHeader,
+  ProgressBar,
+  SkeletonCard,
+  StatTile,
+  Tabs,
+} from '@/components/ui';
 import { ApiError } from '@/services/api/errors';
 import { assessmentService } from '@/services/api/assessments';
 import type {
@@ -135,7 +151,7 @@ export function AssessmentResultView({
   );
 
   const handleRetake = async () => {
-    if (!attemptResult || !effectiveTopicId) return;
+    if (!attemptResult || !effectiveTopicId || isRetaking) return;
     setIsRetaking(true);
     setActionError(null);
     try {
@@ -158,39 +174,25 @@ export function AssessmentResultView({
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto py-8 space-y-6 animate-pulse">
-        <div className="h-4 w-48 rounded bg-[var(--bg-subtle)]" />
-        <div className="h-36 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
-        <div className="h-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+      <div className="max-w-5xl mx-auto py-4 space-y-5">
+        <SkeletonCard />
+        <SkeletonCard />
       </div>
     );
   }
 
   if (loadError || !attemptResult || !performance) {
     return (
-      <div className="max-w-3xl mx-auto py-12">
-        <div className="p-6 sm:p-8 rounded-2xl bg-[var(--bg-surface)] border border-rose-300 dark:border-rose-900/60 space-y-4">
-          <h1 className="text-xl font-bold text-[var(--text-main)]">
-            Could not open attempt results
-          </h1>
-          <p className="text-sm text-rose-700 dark:text-rose-300 leading-relaxed">
-            {loadError || 'Attempt not found or you do not have permission to view it.'}
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => void loadResultData()}
-              className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Try Again
-            </button>
-            <Link
-              href="/assessments"
-              className="px-4 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
-            >
-              Back to Assessments
-            </Link>
-          </div>
+      <div className="max-w-3xl mx-auto py-10 space-y-4">
+        <ErrorState
+          title="Could not open attempt results"
+          message={loadError || 'Attempt not found or you do not have permission to view it.'}
+          onRetry={() => void loadResultData()}
+        />
+        <div className="flex justify-center">
+          <LinkButton href="/assessments" variant="secondary" size="sm">
+            Back to Assessments
+          </LinkButton>
         </div>
       </div>
     );
@@ -198,255 +200,202 @@ export function AssessmentResultView({
 
   if (attemptResult.status !== 'completed') {
     return (
-      <div className="max-w-3xl mx-auto py-12">
-        <div className="p-6 sm:p-8 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
-          <span className="inline-flex px-2.5 py-0.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 text-xs font-semibold">
-            In Progress
-          </span>
-          <h1 className="text-xl font-bold text-[var(--text-main)]">
+      <div className="max-w-3xl mx-auto py-10">
+        <Card padding="lg" className="space-y-4">
+          <Badge variant="warning">In Progress</Badge>
+          <h1 className="text-xl font-semibold text-[var(--text-main)]">
             {assessment?.title ?? 'Assessment Attempt'}
           </h1>
           <p className="text-sm text-[var(--text-muted)] leading-relaxed">
             This attempt has not been submitted yet. Complete and submit your answers to view the score, explanations, and concept feedback.
           </p>
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
             {effectiveTopicId && (
-              <Link
+              <LinkButton
                 href={`/topics/${effectiveTopicId}/assessment?attemptId=${attemptResult.id}&assessmentId=${attemptResult.assessment_id}${journeyId ? `&journeyId=${journeyId}` : ''}`}
-                className="px-4 py-2.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors"
+                variant="primary"
+                size="sm"
               >
                 Continue Assessment
-              </Link>
+              </LinkButton>
             )}
-            <Link
-              href={topicAssessmentHref}
-              className="px-4 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
-            >
-              Back to Topic Assessments
-            </Link>
+            <LinkButton href={topicAssessmentHref} variant="secondary" size="sm">
+              Topic Assessments
+            </LinkButton>
           </div>
-        </div>
+        </Card>
       </div>
     );
   }
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-14">
-      {/* Breadcrumb + Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-          <Link href="/assessments" className="hover:text-[var(--text-main)] transition-colors">
-            Assessments
-          </Link>
-          <span aria-hidden="true">/</span>
-          {effectiveTopicId && (
-            <>
-              <Link href={topicAssessmentHref} className="hover:text-[var(--text-main)] transition-colors">
-                Topic Workspace
-              </Link>
-              <span aria-hidden="true">/</span>
-            </>
-          )}
-          <span className="text-[var(--text-main)] font-medium">Attempt #{attemptResult.id}</span>
-        </nav>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={isRetaking || !effectiveTopicId}
-            onClick={() => void handleRetake()}
-            className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-white dark:text-white text-xs font-semibold transition-colors cursor-pointer"
-          >
-            {isRetaking ? 'Starting Retake...' : 'Retake Assessment'}
-          </button>
-          <Link
-            href={topicAssessmentHref}
-            className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
-          >
-            Topic Assessments
-          </Link>
-          {journeyId && (
-            <Link
-              href={`/journeys/${journeyId}`}
-              className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
-            >
-              Back to Journey
+      <PageHeader
+        breadcrumb={
+          <span className="inline-flex items-center gap-1.5">
+            <Link href="/assessments" className="hover:text-[var(--text-main)]">
+              Assessments
             </Link>
-          )}
-        </div>
-      </div>
+            <span aria-hidden="true">/</span>
+            {effectiveTopicId && (
+              <>
+                <Link href={topicAssessmentHref} className="hover:text-[var(--text-main)]">
+                  Topic Assessment
+                </Link>
+                <span aria-hidden="true">/</span>
+              </>
+            )}
+            <span className="text-[var(--text-main)] font-medium">
+              Attempt #{attemptResult.id}
+            </span>
+          </span>
+        }
+        title={assessment?.title ?? `Assessment #${attemptResult.assessment_id}`}
+        description={performance.summaryMessage}
+        actions={
+          <>
+            <LinkButton href={topicAssessmentHref} variant="secondary" size="sm">
+              Topic Assessments
+            </LinkButton>
+            {journeyId && (
+              <LinkButton href={`/journeys/${journeyId}`} variant="secondary" size="sm">
+                Back to Journey
+              </LinkButton>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={isRetaking}
+              disabled={!effectiveTopicId}
+              onClick={() => void handleRetake()}
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Retake Assessment</span>
+            </Button>
+          </>
+        }
+      />
 
       {actionError && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
-        >
-          <span>{actionError}</span>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            className="font-semibold hover:underline cursor-pointer shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert
+          variant="error"
+          message={actionError}
+          onDismiss={() => setActionError(null)}
+        />
       )}
 
-      {/* Overall Score & Performance Summary Card */}
-      <section className="p-6 sm:p-8 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-6">
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-5">
-          <div className="space-y-2 min-w-0">
+      {/* Overall Score Summary */}
+      <Card padding="lg" className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                  attemptResult.passed
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                }`}
-              >
+              <Badge variant={attemptResult.passed ? 'success' : 'warning'}>
                 {performance.statusLabel}
-              </span>
+              </Badge>
               <span className="text-xs text-[var(--text-muted)] tabular-nums">
                 Submitted {formatTimestamp(attemptResult.submitted_at)}
               </span>
             </div>
-
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--text-main)] break-words">
-              {assessment?.title ?? `Assessment #${attemptResult.assessment_id}`}
-            </h1>
-            <p className="text-sm text-[var(--text-muted)] max-w-[68ch] leading-relaxed">
-              {performance.summaryMessage}
-            </p>
+            <div className="flex items-baseline gap-2.5 tabular-nums">
+              <span className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-main)]">
+                {performance.percentageRounded}%
+              </span>
+              <span className="text-sm font-medium text-[var(--text-muted)]">
+                {attemptResult.score} of {attemptResult.total_questions} correct
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-baseline gap-2.5 shrink-0 tabular-nums md:text-right">
-            <span className="text-4xl sm:text-5xl font-bold tracking-tight text-[var(--text-main)]">
-              {performance.percentageRounded}%
-            </span>
-            <span className="text-sm sm:text-base font-medium text-[var(--text-muted)]">
-              ({attemptResult.score}/{attemptResult.total_questions})
-            </span>
+          <div className="w-full sm:w-64">
+            <ProgressBar
+              value={performance.percentageRounded}
+              tone={attemptResult.passed ? 'success' : 'warning'}
+              size="md"
+            />
           </div>
         </div>
 
-        {/* Stat Strip */}
-        <div className="grid grid-cols-3 gap-3 pt-4 border-t border-[var(--border-subtle)]">
-          <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-            <div className="text-xs text-[var(--text-muted)]">Correct answers</div>
-            <div className="text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300 mt-0.5">
-              {performance.correctCount}
-            </div>
-          </div>
-          <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-            <div className="text-xs text-[var(--text-muted)]">Incorrect answers</div>
-            <div className="text-xl font-bold tabular-nums text-rose-700 dark:text-rose-300 mt-0.5">
-              {performance.incorrectCount}
-            </div>
-          </div>
-          <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)]">
-            <div className="text-xs text-[var(--text-muted)]">Concepts evaluated</div>
-            <div className="text-xl font-bold tabular-nums text-[var(--text-main)] mt-0.5">
-              {conceptBreakdown.length}
-            </div>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-[var(--border-subtle)]">
+          <StatTile
+            label="Correct answers"
+            value={performance.correctCount}
+            tone="success"
+          />
+          <StatTile
+            label="Incorrect answers"
+            value={performance.incorrectCount}
+            tone={performance.incorrectCount > 0 ? 'warning' : 'default'}
+          />
+          <StatTile
+            label="Concepts evaluated"
+            value={conceptBreakdown.length}
+            tone="brand"
+          />
         </div>
 
-        {/* Tested Concepts Breakdown */}
         {conceptBreakdown.length > 0 && (
-          <div className="space-y-2.5 pt-2">
-            <h2 className="text-xs sm:text-sm font-semibold text-[var(--text-main)]">
+          <div className="space-y-2 pt-2">
+            <h2 className="text-xs font-semibold text-[var(--text-main)]">
               Performance by tested concept
             </h2>
             <div className="flex flex-wrap gap-2">
               {conceptBreakdown.map((item) => (
-                <div
-                  key={item.concept}
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs ${
-                    item.mastered
-                      ? 'border-emerald-500/30 bg-emerald-500/8 text-emerald-800 dark:text-emerald-200'
-                      : 'border-rose-500/30 bg-rose-500/8 text-rose-800 dark:text-rose-200'
-                  }`}
-                >
-                  <span className="font-medium">{item.concept}</span>
-                  <span className="tabular-nums font-semibold">
+                <Badge key={item.concept} variant={item.mastered ? 'success' : 'danger'}>
+                  <span>{item.concept}</span>
+                  <span className="tabular-nums font-semibold ml-1">
                     {item.correct}/{item.total}
                   </span>
-                </div>
+                </Badge>
               ))}
             </div>
           </div>
         )}
-      </section>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Detailed Question-by-Question Review */}
         <section className="lg:col-span-8 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base sm:text-lg font-semibold text-[var(--text-main)]">
+            <h2 className="text-base font-semibold text-[var(--text-main)]">
               Question review and explanations
             </h2>
 
-            <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 gap-1">
-              {(
-                [
-                  { key: 'all', label: `All (${attemptResult.results.length})` },
-                  { key: 'incorrect', label: `Incorrect (${performance.incorrectCount})` },
-                  { key: 'correct', label: `Correct (${performance.correctCount})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setReviewFilter(tab.key)}
-                  aria-pressed={reviewFilter === tab.key}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium tabular-nums transition-colors cursor-pointer ${
-                    reviewFilter === tab.key
-                      ? 'bg-[var(--bg-subtle)] text-[var(--text-main)] font-semibold'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              variant="segmented"
+              ariaLabel="Filter reviewed questions"
+              value={reviewFilter}
+              onChange={(id) => setReviewFilter(id)}
+              items={[
+                { id: 'all', label: 'All', count: attemptResult.results.length },
+                { id: 'incorrect', label: 'Incorrect', count: performance.incorrectCount },
+                { id: 'correct', label: 'Correct', count: performance.correctCount },
+              ]}
+            />
           </div>
 
           {filteredQuestions.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center text-xs sm:text-sm text-[var(--text-muted)]">
-              No questions match this filter.
-            </div>
+            <EmptyState
+              title="No questions in this filter"
+              description="Switch tabs above to inspect the rest of your responses."
+            />
           ) : (
             <div className="space-y-4">
               {filteredQuestions.map((item) => {
                 const displayNumber = item.order_index + 1;
                 return (
-                  <article
-                    key={item.question_id}
-                    className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4"
-                  >
+                  <Card key={item.question_id} padding="md" className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[var(--bg-subtle)] text-xs font-semibold tabular-nums text-[var(--text-main)]">
-                          Question {displayNumber}
-                        </span>
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                            item.is_correct
-                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
-                          }`}
-                        >
+                        <Badge variant="neutral">Question {displayNumber}</Badge>
+                        <Badge variant={item.is_correct ? 'success' : 'danger'}>
                           {item.is_correct ? 'Correct' : 'Incorrect'}
-                        </span>
+                        </Badge>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] capitalize">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="neutral" className="capitalize">
                           {item.difficulty}
-                        </span>
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                          {item.tested_concept}
-                        </span>
+                        </Badge>
+                        <Badge variant="info">{item.tested_concept}</Badge>
                       </div>
                     </div>
 
@@ -462,32 +411,35 @@ export function AssessmentResultView({
 
                         let optionClasses =
                           'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-main)]';
-                        let badgeClasses = 'bg-[var(--bg-subtle)] text-[var(--text-muted)]';
+                        let letterClasses = 'bg-[var(--bg-subtle)] text-[var(--text-muted)]';
                         let statusTag: string | null = null;
 
                         if (isCorrectOpt) {
                           optionClasses =
-                            'border-emerald-600/60 dark:border-emerald-500/60 bg-emerald-500/8 text-[var(--text-main)]';
-                          badgeClasses =
-                            'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950';
+                            'border-[var(--status-success-dot)]/60 bg-[var(--status-success-bg)] text-[var(--text-main)]';
+                          letterClasses = 'bg-[var(--status-success-dot)] text-white';
                           statusTag = isSelected ? 'Your answer · Correct' : 'Correct answer';
                         } else if (isSelected) {
                           optionClasses =
-                            'border-rose-500/60 bg-rose-500/8 text-[var(--text-main)]';
-                          badgeClasses = 'bg-rose-600 text-white';
+                            'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--text-main)]';
+                          letterClasses = 'bg-[var(--status-danger-text)] text-white';
                           statusTag = 'Your answer';
                         }
 
                         return (
                           <li
                             key={idx}
-                            className={`p-3 rounded-xl border flex items-start justify-between gap-3 ${optionClasses}`}
+                            className={`p-3 rounded-[var(--radius-md)] border flex items-start justify-between gap-3 ${optionClasses}`}
                           >
                             <div className="flex items-start gap-3 min-w-0">
                               <span
-                                className={`w-6 h-6 rounded-md text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${badgeClasses}`}
+                                className={`w-6 h-6 rounded-[var(--radius-sm)] text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5 ${letterClasses}`}
                               >
-                                {letter}
+                                {isCorrectOpt && isSelected ? (
+                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                ) : (
+                                  letter
+                                )}
                               </span>
                               <span className="text-xs sm:text-sm leading-relaxed break-words pt-0.5">
                                 {optText}
@@ -495,22 +447,19 @@ export function AssessmentResultView({
                             </div>
 
                             {statusTag && (
-                              <span
-                                className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md mt-0.5 ${
-                                  isCorrectOpt
-                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                                }`}
+                              <Badge
+                                variant={isCorrectOpt ? 'success' : 'danger'}
+                                className="shrink-0 mt-0.5"
                               >
                                 {statusTag}
-                              </span>
+                              </Badge>
                             )}
                           </li>
                         );
                       })}
                     </ul>
 
-                    <div className="p-3.5 rounded-xl bg-[var(--bg-subtle)]/70 border border-[var(--border-subtle)] space-y-1">
+                    <div className="p-3.5 rounded-[var(--radius-md)] bg-[var(--bg-subtle)] border border-[var(--border-subtle)] space-y-1">
                       <div className="text-xs font-semibold text-[var(--text-main)]">
                         Explanation
                       </div>
@@ -518,83 +467,66 @@ export function AssessmentResultView({
                         {item.explanation}
                       </p>
                     </div>
-                  </article>
+                  </Card>
                 );
               })}
             </div>
           )}
         </section>
 
-        {/* Attempt History Sidebar for This Assessment */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-6 p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm sm:text-base font-semibold text-[var(--text-main)]">
-              Attempt history
-            </h2>
-            <span className="text-xs font-medium tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-              {completedHistory.length}
-            </span>
-          </div>
+        <aside className="lg:col-span-4 lg:sticky lg:top-6">
+          <Card padding="none" className="overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--text-main)]">Attempt history</h2>
+              <Badge variant="neutral">{completedHistory.length}</Badge>
+            </div>
 
-          {completedHistory.length === 0 ? (
-            <p className="text-xs text-[var(--text-muted)]">
-              No completed attempts recorded yet.
-            </p>
-          ) : (
-            <ul className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-              {completedHistory.map((item, idx) => {
-                const isCurrent = item.id === attemptResult.id;
-                const attemptNumber = completedHistory.length - idx;
-                const href = `/assessments/attempts/${item.id}${effectiveTopicId ? `?topicId=${effectiveTopicId}${journeyId ? `&journeyId=${journeyId}` : ''}` : ''}`;
+            {completedHistory.length === 0 ? (
+              <p className="p-4 text-xs text-[var(--text-muted)]">
+                No completed attempts recorded yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[var(--border-subtle)] max-h-[420px] overflow-y-auto">
+                {completedHistory.map((item, idx) => {
+                  const isCurrent = item.id === attemptResult.id;
+                  const attemptNumber = completedHistory.length - idx;
+                  const href = `/assessments/attempts/${item.id}${
+                    effectiveTopicId
+                      ? `?topicId=${effectiveTopicId}${journeyId ? `&journeyId=${journeyId}` : ''}`
+                      : ''
+                  }`;
 
-                return (
-                  <li key={item.id}>
-                    <Link
-                      href={href}
-                      aria-current={isCurrent ? 'page' : undefined}
-                      className={`block p-3 rounded-xl border transition-colors ${
-                        isCurrent
-                          ? 'border-emerald-600/60 dark:border-emerald-500/60 bg-emerald-500/10'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-page)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]/60'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[var(--text-main)] tabular-nums">
-                          Attempt #{attemptNumber}
-                        </span>
-                        <span
-                          className={`text-xs font-semibold tabular-nums ${
-                            item.passed
-                              ? 'text-emerald-700 dark:text-emerald-300'
-                              : 'text-amber-700 dark:text-amber-300'
-                          }`}
-                        >
-                          {item.score}/{item.total_questions} ({Math.round(item.percentage)}%)
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 mt-1 text-[11px] text-[var(--text-muted)]">
-                        <span>{formatTimestamp(item.submitted_at)}</span>
-                        {isCurrent && (
-                          <span className="font-medium text-emerald-700 dark:text-emerald-300">
-                            Viewing
-                          </span>
-                        )}
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          <button
-            type="button"
-            disabled={isRetaking || !effectiveTopicId}
-            onClick={() => void handleRetake()}
-            className="w-full py-2.5 px-4 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-white dark:text-white text-xs font-semibold transition-colors cursor-pointer"
-          >
-            {isRetaking ? 'Starting New Attempt...' : 'Retake Without Overwriting'}
-          </button>
+                  return (
+                    <li key={item.id}>
+                      <ListRow
+                        className={isCurrent ? 'bg-[var(--brand-soft)]/50' : ''}
+                        title={
+                          <Link
+                            href={href}
+                            aria-current={isCurrent ? 'page' : undefined}
+                            className="font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] tabular-nums"
+                          >
+                            Attempt #{attemptNumber}
+                            {isCurrent && (
+                              <span className="ml-1.5 text-[11px] font-medium text-[var(--brand-text)]">
+                                (Viewing)
+                              </span>
+                            )}
+                          </Link>
+                        }
+                        meta={formatTimestamp(item.submitted_at)}
+                        trailing={
+                          <Badge variant={item.passed ? 'success' : 'warning'}>
+                            {item.score}/{item.total_questions} ({Math.round(item.percentage)}%)
+                          </Badge>
+                        }
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
         </aside>
       </div>
     </div>

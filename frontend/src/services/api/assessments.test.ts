@@ -112,6 +112,37 @@ test('assessmentService handles generation, retrieval, attempt start, submit, an
       );
     }
 
+    if (method === 'GET' && url.endsWith('/assessments/library')) {
+      return new Response(
+        JSON.stringify({
+          assessments: [
+            {
+              id: 10,
+              topic_id: 5,
+              topic_title: 'B-Tree Indexes',
+              section_id: 2,
+              section_title: 'Storage Internals',
+              journey_id: 1,
+              journey_title: 'PostgreSQL Internals',
+              user_id: 1,
+              title: 'B-Tree Indexes Quiz',
+              total_questions: 1,
+              completed_attempts_count: 1,
+              latest_attempt: null,
+              created_at: '2026-12-12T10:00:00Z',
+              updated_at: '2026-12-12T10:00:00Z',
+            },
+          ],
+          recent_attempts: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (method === 'DELETE' && url.endsWith('/assessments/10')) {
+      return new Response(null, { status: 204 });
+    }
+
     return new Response(JSON.stringify({ detail: 'Not found' }), {
       status: 404,
       headers: { 'Content-Type': 'application/json' },
@@ -144,6 +175,12 @@ test('assessmentService handles generation, retrieval, attempt start, submit, an
 
   const attempts = await assessmentService.listAttempts(10);
   assert.equal(attempts.length, 1);
+
+  const library = await assessmentService.getLibraryOverview();
+  assert.equal(library.assessments.length, 1);
+  assert.equal(library.assessments[0].topic_title, 'B-Tree Indexes');
+
+  await assessmentService.deleteAssessment(10);
 
   assert.match(requests[0].body ?? '', /"question_count":1/);
   assert.match(requests[4].body ?? '', /"selected_option_index":0/);

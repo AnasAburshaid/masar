@@ -1,6 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight, Eye, RotateCw } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  ProgressBar,
+  SkeletonCard,
+} from '@/components/ui';
 import type { Flashcard, RevisionOutcome } from '@/types/revision';
 
 interface FlashcardDeckProps {
@@ -27,17 +35,19 @@ const OUTCOME_BUTTONS: Array<{
     outcome: 'again',
     label: 'Again',
     hint: 'Could not recall',
-    activeClass: 'border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300',
+    activeClass:
+      'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]',
     idleClass:
-      'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-rose-500/50 hover:bg-rose-500/8',
+      'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--status-danger-border)] hover:bg-[var(--status-danger-bg)]',
   },
   {
     outcome: 'hard',
     label: 'Hard',
     hint: 'Recalled with effort',
-    activeClass: 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300',
+    activeClass:
+      'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]',
     idleClass:
-      'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-amber-500/50 hover:bg-amber-500/8',
+      'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--status-warning-border)] hover:bg-[var(--status-warning-bg)]',
   },
   {
     outcome: 'good',
@@ -53,7 +63,7 @@ const OUTCOME_BUTTONS: Array<{
     label: 'Easy',
     hint: 'Effortless recall',
     activeClass:
-      'border-[var(--brand-highlight)] bg-[var(--brand-soft)] text-[var(--brand-text)]',
+      'border-[var(--brand-accent)] bg-[var(--brand-soft)] text-[var(--brand-text)]',
     idleClass:
       'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--brand-border)] hover:bg-[var(--brand-soft)]',
   },
@@ -77,6 +87,8 @@ export function FlashcardDeck({
   const currentCard = cards[safeIndex] ?? null;
   const ratedCount = cards.filter((c) => ratings[c.id] !== undefined).length;
   const currentRating = currentCard ? ratings[currentCard.id] : undefined;
+  const progressPercent =
+    cards.length > 0 ? Math.round((ratedCount / cards.length) * 100) : 0;
 
   const handleSelectCard = (nextIdx: number) => {
     setCardIndex(Math.max(0, Math.min(cards.length - 1, nextIdx)));
@@ -93,37 +105,36 @@ export function FlashcardDeck({
   };
 
   if (isLoading) {
-    return (
-      <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4 animate-pulse">
-        <div className="h-5 w-40 rounded bg-[var(--bg-subtle)]" />
-        <div className="h-44 rounded-xl bg-[var(--bg-subtle)]" />
-      </div>
-    );
+    return <SkeletonCard />;
   }
 
   if (cards.length === 0) {
     return (
-      <div className="p-6 sm:p-8 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-5">
+      <Card padding="lg" className="space-y-5">
         <div className="space-y-1.5">
           <h3 className="text-base font-semibold text-[var(--text-main)]">
             Active Recall Flashcards
           </h3>
           <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-xl leading-relaxed">
-            Generate targeted front-and-back flashcards from your topic notes and curriculum context,
-            then rate how well you recalled each concept.
+            Generate targeted front-and-back flashcards grounded in your topic notes and curriculum context, then rate your recall.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 rounded-xl bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)]">
+          <div
+            role="group"
+            aria-label="Flashcard count"
+            className="flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)]"
+          >
             {CARD_COUNT_OPTIONS.map((count) => (
               <button
                 key={count}
                 type="button"
+                aria-pressed={desiredCount === count}
                 onClick={() => setDesiredCount(count)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium transition-colors cursor-pointer ${
                   desiredCount === count
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs font-semibold'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -132,126 +143,99 @@ export function FlashcardDeck({
             ))}
           </div>
 
-          <button
-            type="button"
-            disabled={isGenerating}
+          <Button
+            variant="primary"
+            size="md"
+            isLoading={isGenerating}
             onClick={() => {
               setCardIndex(0);
               setIsRevealed(false);
               onGenerate(desiredCount, false);
             }}
-            className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
           >
-            {isGenerating ? 'Generating Flashcards…' : 'Generate Flashcards'}
-          </button>
+            {isGenerating ? 'Generating Flashcards...' : 'Generate Flashcards'}
+          </Button>
         </div>
-      </div>
+      </Card>
     );
   }
 
   return (
     <div className="space-y-4">
-      {/* Deck Progress Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-[var(--text-main)]">
-            Card {safeIndex + 1} of {cards.length}
-          </span>
-          <span className="text-xs text-[var(--text-muted)]">
-            {ratedCount} / {cards.length} rated
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1">
-            {cards.map((card, idx) => {
-              const rated = ratings[card.id];
-              const isCurrent = idx === safeIndex;
-              return (
-                <button
-                  key={card.id}
-                  type="button"
-                  aria-label={`Go to card ${idx + 1}`}
-                  onClick={() => handleSelectCard(idx)}
-                  className={`h-2 rounded-full transition-all cursor-pointer ${
-                    isCurrent ? 'w-6 bg-[var(--brand-highlight)]' : 'w-2'
-                  } ${
-                    !isCurrent && rated
-                      ? 'bg-[var(--brand-soft)]0'
-                      : !isCurrent
-                        ? 'bg-[var(--border-strong)]'
-                        : ''
-                  }`}
-                />
-              );
-            })}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3 text-xs tabular-nums">
+            <span className="font-semibold text-[var(--text-main)]">
+              Card {safeIndex + 1} of {cards.length}
+            </span>
+            <span className="text-[var(--text-muted)]">
+              {ratedCount} / {cards.length} rated
+            </span>
           </div>
 
-          <button
-            type="button"
-            disabled={isGenerating}
+          <Button
+            variant="ghost"
+            size="sm"
+            isLoading={isGenerating}
             onClick={() => {
               setCardIndex(0);
               setIsRevealed(false);
               onGenerate(cards.length, true);
             }}
-            className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors disabled:opacity-60 cursor-pointer"
           >
-            {isGenerating ? 'Regenerating…' : 'Regenerate Deck'}
-          </button>
+            <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{isGenerating ? 'Regenerating...' : 'Regenerate Deck'}</span>
+          </Button>
         </div>
+
+        <ProgressBar value={progressPercent} size="sm" />
       </div>
 
-      {/* Flashcard Stage */}
       {currentCard && (
-        <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
-          <div className="p-6 sm:p-8 space-y-5">
+        <Card padding="none" className="overflow-hidden">
+          <div className="p-6 sm:p-8 space-y-6">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[var(--brand-text)]">
-                Prompt
-              </span>
+              <Badge variant="info">Question</Badge>
               {currentRating && (
-                <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-main)] capitalize">
+                <Badge variant="neutral" className="capitalize">
                   Rated: {currentRating}
-                </span>
+                </Badge>
               )}
             </div>
 
-            <p className="text-base sm:text-lg font-medium text-[var(--text-main)] leading-relaxed whitespace-pre-wrap break-words">
+            <p className="text-base sm:text-lg font-medium text-[var(--text-main)] leading-relaxed whitespace-pre-wrap break-words max-w-[66ch]">
               {currentCard.front}
             </p>
 
             {isRevealed ? (
               <div className="pt-5 border-t border-[var(--border-subtle)] space-y-2.5">
-                <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-                  Answer & Explanation
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                  Answer &amp; Explanation
                 </span>
-                <p className="text-sm text-[var(--text-main)] leading-relaxed whitespace-pre-wrap break-words bg-[var(--bg-subtle)]/70 p-4 rounded-xl border border-[var(--border-subtle)]">
-                  {currentCard.back}
-                </p>
+                <div className="p-4 rounded-[var(--radius-md)] bg-[var(--bg-subtle)] border border-[var(--border-subtle)]">
+                  <p className="text-sm text-[var(--text-main)] leading-relaxed whitespace-pre-wrap break-words">
+                    {currentCard.back}
+                  </p>
+                </div>
               </div>
             ) : (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsRevealed(true)}
-                  className="px-4 py-2.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  Show Answer
-                </button>
+              <div className="pt-1">
+                <Button variant="primary" size="md" onClick={() => setIsRevealed(true)}>
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                  <span>Show Answer</span>
+                </Button>
               </div>
             )}
           </div>
 
-          {/* Recall Rating Bar */}
           {isRevealed && (
-            <div className="px-6 py-4 sm:px-8 bg-[var(--bg-subtle)]/50 border-t border-[var(--border-subtle)] space-y-3">
+            <div className="px-6 py-4 sm:px-8 bg-[var(--bg-subtle)] border-t border-[var(--border-subtle)] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[var(--text-muted)]">
-                  How well did you remember this?
+                  How well did you recall this?
                 </span>
                 {isSavingRating && (
-                  <span className="text-[11px] text-[var(--text-muted)]">Saving rating…</span>
+                  <span className="text-[11px] text-[var(--text-muted)]">Saving rating...</span>
                 )}
               </div>
 
@@ -265,39 +249,64 @@ export function FlashcardDeck({
                       disabled={disabled || isSavingRating}
                       aria-pressed={isSelected}
                       onClick={() => void handleRate(btn.outcome)}
-                      className={`p-3 rounded-xl border text-left transition-colors disabled:opacity-60 cursor-pointer ${
+                      className={`p-3 rounded-[var(--radius-md)] border text-left transition-colors disabled:opacity-55 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-highlight)] ${
                         isSelected ? btn.activeClass : btn.idleClass
                       }`}
                     >
                       <div className="text-xs font-semibold">{btn.label}</div>
-                      <div className="text-[11px] opacity-80">{btn.hint}</div>
+                      <div className="text-[11px] opacity-85 mt-0.5">{btn.hint}</div>
                     </button>
                   );
                 })}
               </div>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
-      {/* Prev / Next Navigation */}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
+      <div className="flex items-center justify-between gap-3">
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => handleSelectCard(safeIndex - 1)}
           disabled={safeIndex === 0}
-          className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] disabled:opacity-40 cursor-pointer"
         >
-          Previous Card
-        </button>
-        <button
-          type="button"
+          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+          <span>Previous</span>
+        </Button>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto px-1">
+          {cards.map((card, idx) => {
+            const rated = ratings[card.id];
+            const isCurrent = idx === safeIndex;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                aria-label={`Go to card ${idx + 1}${rated ? ` (rated ${rated})` : ''}`}
+                aria-current={isCurrent ? 'step' : undefined}
+                onClick={() => handleSelectCard(idx)}
+                className={`h-2 rounded-full transition-all cursor-pointer ${
+                  isCurrent
+                    ? 'w-6 bg-[var(--brand-accent)]'
+                    : rated
+                      ? 'w-2 bg-[var(--status-success-dot)]'
+                      : 'w-2 bg-[var(--border-strong)]'
+                }`}
+              />
+            );
+          })}
+        </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => handleSelectCard(safeIndex + 1)}
           disabled={safeIndex >= cards.length - 1}
-          className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] disabled:opacity-40 cursor-pointer"
         >
-          Next Card
-        </button>
+          <span>Next</span>
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </Button>
       </div>
     </div>
   );

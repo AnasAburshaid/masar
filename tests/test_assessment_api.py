@@ -576,6 +576,63 @@ class TestAssessmentAPI(unittest.TestCase):
         self.assertEqual(ok_res.json()["title"], "Batman Detective Assessment")
         self.assertEqual(ok_res.json()["total_questions"], 1)
 
+    def test_assessment_library_enrichment_and_topic_cascade_cleanup(self) -> None:
+        self._enqueue_mock_ai(
+            _mock_quiz_json(count=2, difficulty="medium", title="MVCC Isolation Quiz")
+        )
+        gen_res = self.client.post(
+            f"/topics/{self.topic_id}/assessments/generate",
+            json={"question_count": 2, "difficulty": "medium"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(gen_res.status_code, 201)
+        assessment = gen_res.json()
+
+        # Start and submit an attempt
+        att_res = self.client.post(
+            f"/assessments/{assessment['id']}/attempts", headers=self.headers_a
+        )
+        self.assertEqual(att_res.status_code, 201)
+        attempt_id = att_res.json()["id"]
+        sub_res = self.client.post(
+            f"/assessments/attempts/{attempt_id}/submit",
+            json={
+                "answers": [
+                    {"question_id": q["id"], "selected_option_index": idx % 4}
+                    for idx, q in enumerate(assessment["questions"])
+                ]
+            },
+            headers=self.headers_a,
+        )
+        self.assertEqual(sub_res.status_code, 200)
+
+        # Library returns topic, phase, journey, latest attempt, and recent attempts in one call
+        lib_res = self.client.get("/assessments/library", headers=self.headers_a)
+        self.assertEqual(lib_res.status_code, 200)
+        lib = lib_res.json()
+        self.assertEqual(len(lib["assessments"]), 1)
+        entry = lib["assessments"][0]
+        self.assertEqual(entry["topic_title"], "Isolation Levels")
+        self.assertEqual(entry["section_title"], "Concurrency Control")
+        self.assertEqual(entry["journey_title"], "PostgreSQL Internals")
+        self.assertEqual(entry["completed_attempts_count"], 1)
+        self.assertEqual(entry["latest_attempt"]["score"], 2)
+        self.assertEqual(len(lib["recent_attempts"]), 1)
+
+        # User B sees nothing
+        lib_b = self.client.get("/assessments/library", headers=self.headers_b)
+        self.assertEqual(lib_b.status_code, 200)
+        self.assertEqual(lib_b.json(), {"assessments": [], "recent_attempts": []})
+
+        # Deleting the topic cascades cleanly so no orphaned assessment remains
+        del_res = self.client.delete(f"/topics/{self.topic_id}", headers=self.headers_a)
+        self.assertEqual(del_res.status_code, 204)
+        self.assertEqual(self.client.get("/assessments", headers=self.headers_a).json(), [])
+        self.assertEqual(
+            self.client.get("/assessments/library", headers=self.headers_a).json(),
+            {"assessments": [], "recent_attempts": []},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

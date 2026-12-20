@@ -126,6 +126,24 @@ class InMemoryAssessmentRepository(AssessmentRepository):
             del self._attempts[att_id]
         return True
 
+    def delete_assessments_by_topic(self, topic_id: int) -> int:
+        deleted_ids = [
+            aid for aid, item in self._assessments.items() if item.topic_id == topic_id
+        ]
+        if not deleted_ids:
+            return 0
+        deleted_set = set(deleted_ids)
+        for aid in deleted_ids:
+            del self._assessments[aid]
+        to_delete = [
+            att_id
+            for att_id, att in self._attempts.items()
+            if att.assessment_id in deleted_set
+        ]
+        for att_id in to_delete:
+            del self._attempts[att_id]
+        return len(deleted_ids)
+
     def add_attempt(self, attempt: AssessmentAttempt) -> AssessmentAttempt:
         stored = self._clone_attempt(attempt)
         if stored.id is None:

@@ -29,6 +29,10 @@ class AssessmentRepository(ABC):
         """Delete an assessment and cascade remove its questions and attempts."""
 
     @abstractmethod
+    def delete_assessments_by_topic(self, topic_id: int) -> int:
+        """Delete all assessments associated with a topic and cascade remove their questions and attempts."""
+
+    @abstractmethod
     def add_attempt(self, attempt: AssessmentAttempt) -> AssessmentAttempt:
         """Persist a user assessment attempt along with its submitted answers."""
 

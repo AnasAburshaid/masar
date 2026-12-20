@@ -1,5 +1,8 @@
 """Topic application service."""
 
+from masar.application.interfaces.repositories.assessment_repository import (
+    AssessmentRepository,
+)
 from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
@@ -35,6 +38,7 @@ class TopicService:
         revision_service: RevisionService | None = None,
         learning_objective_repository: LearningObjectiveRepository | None = None,
         project_requirement_repository: ProjectRequirementRepository | None = None,
+        assessment_repository: AssessmentRepository | None = None,
     ) -> None:
         self._topic_repository = topic_repository
         self._section_repository = section_repository
@@ -43,6 +47,7 @@ class TopicService:
         self._revision_service = revision_service
         self._objective_repository = learning_objective_repository
         self._requirement_repository = project_requirement_repository
+        self._assessment_repository = assessment_repository
 
     def _verify_section_ownership(self, section_id: int, user_id: int | None) -> None:
         if self._section_repository:
@@ -164,6 +169,8 @@ class TopicService:
             self._objective_repository.delete_by_topic_id(topic_id)
         if self._requirement_repository:
             self._requirement_repository.delete_by_topic_id(topic_id)
+        if self._assessment_repository:
+            self._assessment_repository.delete_assessments_by_topic(topic_id)
 
         deleted = self._topic_repository.delete(topic_id)
         if not deleted:

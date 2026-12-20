@@ -24,12 +24,12 @@ frontend/
 │   │   │   ├── [id]/page.tsx   # Learning Journey Detail workspace (compact summary card, underline Tabs for Learning Path / Overview / Projects, contextual DropdownMenus, ConfirmDialog confirmations)
 │   │   │   └── [id]/phases/[sectionId]/page.tsx # Topic Study & Phase Workspace (?item / ?itemId selection, curriculum rail, Previous/Next Topic stepper, Module & Project workspaces)
 │   │   ├── assessments/
-│   │   │   ├── page.tsx        # Assessments hub (topic picker, saved assessments, recent attempts history)
-│   │   │   └── attempts/[attemptId]/page.tsx # Persistent post-submission score, feedback, explanations, concept breakdown & history
+│   │   │   ├── page.tsx        # Assessments hub (single-request /assessments/library overview, compact Journey/Phase/Topic launcher, Saved Assessments vs Attempt History Tabs, ListRows)
+│   │   │   └── attempts/[attemptId]/page.tsx # Persistent post-submission score, StatTiles, ProgressBar, tested-concept Badges, explanations & attempt history
 │   │   ├── revision/
-│   │   │   └── page.tsx        # Revision Center (due queue, flashcards recall deck, short MCQ quiz runner, history; no future dates)
+│   │   │   └── page.tsx        # Revision Center (compact Due Queue ListRows, unread-alert vs due-count distinction, focused Flashcards/Quiz/History workspace, ConfirmDialog leave guard)
 │   │   ├── topics/[topicId]/assessment/
-│   │   │   └── page.tsx        # Dedicated topic MCQ generation, interactive quiz workspace, retake & attempt links
+│   │   │   └── page.tsx        # Dedicated topic MCQ configuration, focused single-question quiz runner with ConfirmDialog abandonment guard, retake & attempt links
 │   │   └── chat/page.tsx       # AI Mentor Workspace inside fullBleed AppLayout: collapsible rail, 760px prose column, smart scroll, per-thread isolation, ConfirmDialog
 │   ├── components/             # Reusable UI components
 │   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle & AppearanceMenu
@@ -37,7 +37,7 @@ frontend/
 │   │   ├── ui/                 # Standardized Masar primitives (Button, IconButton, LinkButton, Input, Select, Textarea, FormField, DropdownMenu, Dialog, ConfirmDialog, Drawer, Tabs, Tooltip, Table/ListRow, PageHeader, Skeleton, EmptyState, ErrorState, InlineAlert, Badge, BrandMark, Card, ProgressBar, StatTile)
 │   │   ├── dashboard/          # Modular dashboard views (ContinueLearningCard, LearningProgressCard, UpNextQueueCard, RevisionOverviewCard, OtherJourneysSection, RecentActivityFeed)
 │   │   ├── auth/               # ProtectedRoute (session guard and redirection)
-│   │   ├── assessments/        # TopicAssessmentWorkspace, AssessmentResultView, & assessmentSummary helpers
+│   │   ├── assessments/        # TopicAssessmentWorkspace (with ConfirmDialog leave guard), AssessmentResultView, & assessmentSummary helpers
 │   │   ├── journeys/           # JourneyCatalogCard, JourneyCatalogModals, JourneyOverviewHero, JourneyPhaseCard, LearningModuleWorkspace, ProjectWorkspace, TopicNotesPanel, EditJourneyModal, EditPhaseModal, EditLearningItemModal
 │   │   ├── profile/            # ProfileHubNav (horizontal underline tabs + More categories dropdown), ProfileOverviewPanel (display name header + compact readiness rows), ProfileActivityPanel, ProfileDocumentsPanel (table + upload dropzone), ProfileDocumentDetailModal, ProfileDocumentDeleteModal, ProfileReviewBanner, ProfileSectionList (Skills Table, chronological Experience/Education, project cards, Filter DropdownMenu), ProfileSourceBadge, ProfileItemModal, ProfileItemDetailModal (right-side Drawer), ProfileDeleteConfirmModal, ProfileExtractModal
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
@@ -62,7 +62,7 @@ frontend/
 │   │   ├── profile.ts          # /profile (getProfile, updateBio, addItem, confirmItem, deleteItem, extract)
 │   │   ├── recommendations.ts  # /recommendations (getRecommendations, improveJourney)
 │   │   ├── actions.ts          # /conversations/{id}/proposals (list, get, approve, reject)
-│   │   ├── assessments.ts      # /topics/{id}/assessments & /assessments/{id}/attempts lifecycle
+│   │   ├── assessments.ts      # /topics/{id}/assessments, /assessments/library enriched overview, & /assessments/{id}/attempts lifecycle
 │   │   ├── notifications.ts    # /notifications, /unread-count, /{id}/read, /read-all
 │   │   ├── revision.ts         # /revision/due, flashcards, quiz, sessions (/start, /rate, /quiz/submit, /complete), & history
 │   │   ├── progress.ts         # /journeys/{id}/progress & dashboard metrics aggregator

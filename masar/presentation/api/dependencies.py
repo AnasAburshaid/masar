@@ -276,7 +276,11 @@ def get_assessment_service(request: Request) -> AssessmentService:
         learning_objective_service=get_learning_objective_service(request),
         project_requirement_service=get_project_requirement_service(request),
     )
-    service = build_assessment_service(settings=settings, services_bundle=bundle)
+    service = build_assessment_service(
+        settings=settings,
+        services_bundle=bundle,
+        assessment_repository=services_tuple[2]._assessment_repository,
+    )
     request.app.state.assessment_service = service
     return service
 

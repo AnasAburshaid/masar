@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Badge, Card, EmptyState, ListRow, SkeletonRow, type BadgeVariant } from '@/components/ui';
 import type { ReviewRecord, RevisionOutcome } from '@/types/revision';
 
 interface RevisionHistoryListProps {
@@ -8,11 +9,11 @@ interface RevisionHistoryListProps {
   isLoading: boolean;
 }
 
-const OUTCOME_BADGE: Record<RevisionOutcome, string> = {
-  again: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-  hard: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
-  good: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  easy: 'bg-sky-500/15 text-sky-800 dark:text-sky-300',
+const OUTCOME_VARIANT: Record<RevisionOutcome, BadgeVariant> = {
+  again: 'danger',
+  hard: 'warning',
+  good: 'success',
+  easy: 'info',
 };
 
 function formatDate(iso: string): string {
@@ -24,54 +25,52 @@ function formatDate(iso: string): string {
 export function RevisionHistoryList({ history, isLoading }: RevisionHistoryListProps) {
   if (isLoading) {
     return (
-      <div className="space-y-3 animate-pulse">
-        <div className="h-16 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
-        <div className="h-16 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+      <div className="space-y-2.5">
+        <SkeletonRow />
+        <SkeletonRow />
       </div>
     );
   }
 
   if (history.length === 0) {
     return (
-      <div className="p-8 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center space-y-1.5">
-        <p className="text-sm font-medium text-[var(--text-main)]">No completed reviews yet</p>
-        <p className="text-xs text-[var(--text-muted)]">
-          Complete a revision session with flashcards or a quiz to record your progress here.
-        </p>
-      </div>
+      <EmptyState
+        title="No completed reviews yet"
+        description="Complete a revision session with flashcards or a short quiz to record your recall history."
+      />
     );
   }
 
   return (
-    <div className="space-y-2.5">
+    <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
       {history.map((record) => (
-        <div
+        <ListRow
           key={record.id}
-          className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-        >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span
-              className={`text-xs font-semibold px-2.5 py-0.5 rounded-full capitalize ${
-                OUTCOME_BADGE[record.outcome] || 'bg-[var(--bg-subtle)] text-[var(--text-main)]'
-              }`}
-            >
-              {record.outcome}
-            </span>
-            <span className="text-xs text-[var(--text-muted)] capitalize">
-              {record.previous_state} → {record.new_state}
-            </span>
-            {record.score_percentage !== null && (
-              <span className="text-xs font-medium text-[var(--text-main)]">
-                Score {record.score_percentage.toFixed(0)}%
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant={OUTCOME_VARIANT[record.outcome] ?? 'neutral'}
+                className="capitalize"
+              >
+                {record.outcome}
+              </Badge>
+              <span className="text-xs text-[var(--text-muted)] font-normal capitalize">
+                {record.previous_state} → {record.new_state}
               </span>
-            )}
-          </div>
-
-          <span className="text-xs text-[var(--text-muted)]">
-            Reviewed {formatDate(record.reviewed_at)}
-          </span>
-        </div>
+              {record.score_percentage !== null && (
+                <span className="text-xs font-semibold tabular-nums text-[var(--text-main)]">
+                  {Math.round(record.score_percentage)}%
+                </span>
+              )}
+            </span>
+          }
+          trailing={
+            <span className="text-xs text-[var(--text-muted)] tabular-nums shrink-0">
+              Reviewed {formatDate(record.reviewed_at)}
+            </span>
+          }
+        />
       ))}
-    </div>
+    </Card>
   );
 }
