@@ -662,9 +662,10 @@ function ProfileContent() {
 
       {/* Local Horizontal Profile Navigation (replaces permanent secondary sidebar) */}
       {isLoading ? (
-        <div className="space-y-4" aria-busy="true" aria-label="Loading Knowledge Profile">
-          <SkeletonCard />
-          <SkeletonCard />
+        <div className="space-y-6" aria-busy="true" aria-label="Loading Knowledge Profile">
+          <div className="h-10 w-full rounded-[var(--radius-md)] bg-[var(--bg-subtle)] animate-pulse" />
+          <SkeletonCard className="min-h-[220px]" />
+          <SkeletonCard className="min-h-[160px]" />
         </div>
       ) : (
         <div className="space-y-6">

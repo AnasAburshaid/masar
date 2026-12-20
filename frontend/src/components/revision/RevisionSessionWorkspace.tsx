@@ -1,7 +1,15 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { RefreshCw } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  InlineAlert,
+  LinkButton,
+  Tabs,
+} from '@/components/ui';
 import { ApiError } from '@/services/api/errors';
 import { revisionService } from '@/services/api/revision';
 import type {
@@ -28,12 +36,15 @@ export interface ActiveRevisionTarget {
   journeyId?: number;
   journeyTitle?: string;
   sectionTitle?: string | null;
+  hasFlashcards?: boolean;
+  hasQuiz?: boolean;
 }
 
 interface RevisionSessionWorkspaceProps {
   target: ActiveRevisionTarget;
   onSessionCompleted?: (completion: RevisionSessionCompletion) => void;
   onBack?: () => void;
+  onActiveWorkChange?: (hasUncompletedWork: boolean) => void;
 }
 
 type WorkspaceTab = 'flashcards' | 'quiz' | 'history';
@@ -42,6 +53,7 @@ export function RevisionSessionWorkspace({
   target,
   onSessionCompleted,
   onBack,
+  onActiveWorkChange,
 }: RevisionSessionWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('flashcards');
   const [cards, setCards] = useState<Flashcard[]>([]);
@@ -62,6 +74,26 @@ export function RevisionSessionWorkspace({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [insufficientContextMsg, setInsufficientContextMsg] = useState<string | null>(null);
 
+  const fetchTargetMaterial = useCallback(
+    async (forceCheckAll: boolean) => {
+      const shouldFetchCards = forceCheckAll || target.hasFlashcards !== false;
+      const shouldFetchQuiz = forceCheckAll || target.hasQuiz !== false;
+
+      const [cardsRes, quizRes, histRes] = await Promise.allSettled([
+        shouldFetchCards
+          ? revisionService.getFlashcards(target.targetType, target.targetId)
+          : Promise.resolve([] as Flashcard[]),
+        shouldFetchQuiz
+          ? revisionService.getQuiz(target.targetType, target.targetId)
+          : Promise.resolve(null),
+        revisionService.getHistory(target.targetType, target.targetId),
+      ]);
+
+      return { cardsRes, quizRes, histRes };
+    },
+    [target.hasFlashcards, target.hasQuiz, target.targetId, target.targetType]
+  );
+
   const loadTargetWorkspace = useCallback(async () => {
     setIsLoading(true);
     setErrorMsg(null);
@@ -71,11 +103,7 @@ export function RevisionSessionWorkspace({
     setSession(null);
     setSelectedSelfOutcome('');
 
-    const [cardsRes, quizRes, histRes] = await Promise.allSettled([
-      revisionService.getFlashcards(target.targetType, target.targetId),
-      revisionService.getQuiz(target.targetType, target.targetId),
-      revisionService.getHistory(target.targetType, target.targetId),
-    ]);
+    const { cardsRes, quizRes, histRes } = await fetchTargetMaterial(true);
 
     if (cardsRes.status === 'fulfilled') {
       setCards(cardsRes.value);
@@ -95,23 +123,14 @@ export function RevisionSessionWorkspace({
       }
     }
 
-    if (histRes.status === 'fulfilled') {
-      setHistory(histRes.value);
-    } else {
-      setHistory([]);
-    }
-
+    setHistory(histRes.status === 'fulfilled' ? histRes.value : []);
     setIsLoading(false);
-  }, [target.targetId, target.targetType]);
+  }, [fetchTargetMaterial]);
 
   useEffect(() => {
     let active = true;
     async function init() {
-      const [cardsRes, quizRes, histRes] = await Promise.allSettled([
-        revisionService.getFlashcards(target.targetType, target.targetId),
-        revisionService.getQuiz(target.targetType, target.targetId),
-        revisionService.getHistory(target.targetType, target.targetId),
-      ]);
+      const { cardsRes, quizRes, histRes } = await fetchTargetMaterial(false);
       if (!active) return;
 
       setCards(cardsRes.status === 'fulfilled' ? cardsRes.value : []);
@@ -120,6 +139,7 @@ export function RevisionSessionWorkspace({
       setSession(null);
       setQuizResult(null);
       setCompletion(null);
+      setSelectedSelfOutcome('');
       setErrorMsg(null);
       setInsufficientContextMsg(null);
       setIsLoading(false);
@@ -128,7 +148,19 @@ export function RevisionSessionWorkspace({
     return () => {
       active = false;
     };
-  }, [target.targetId, target.targetType]);
+  }, [fetchTargetMaterial]);
+
+  const hasFlashcardRatings = session ? Object.keys(session.flashcard_ratings).length > 0 : false;
+  const hasQuizSubmission = Boolean(quizResult || session?.assessment_attempt_id);
+  const canComplete = hasFlashcardRatings || hasQuizSubmission || selectedSelfOutcome !== '';
+
+  useEffect(() => {
+    const hasUncompleted =
+      !completion &&
+      session?.status === 'in_progress' &&
+      (hasFlashcardRatings || hasQuizSubmission);
+    onActiveWorkChange?.(Boolean(hasUncompleted));
+  }, [completion, session?.status, hasFlashcardRatings, hasQuizSubmission, onActiveWorkChange]);
 
   const ensureActiveSession = async (): Promise<RevisionSession> => {
     if (session && session.status === 'in_progress') {
@@ -140,6 +172,7 @@ export function RevisionSessionWorkspace({
   };
 
   const handleGenerateFlashcards = async (count: number, regenerate: boolean) => {
+    if (isGeneratingCards) return;
     setIsGeneratingCards(true);
     setErrorMsg(null);
     setInsufficientContextMsg(null);
@@ -166,6 +199,7 @@ export function RevisionSessionWorkspace({
     difficulty: AssessmentDifficulty,
     regenerate: boolean
   ) => {
+    if (isGeneratingQuiz) return;
     setIsGeneratingQuiz(true);
     setErrorMsg(null);
     setInsufficientContextMsg(null);
@@ -181,7 +215,9 @@ export function RevisionSessionWorkspace({
       if (err instanceof ApiError && err.isInsufficientTopicContext) {
         setInsufficientContextMsg(err.userMessage);
       } else {
-        setErrorMsg(err instanceof ApiError ? err.userMessage : 'Could not generate revision quiz.');
+        setErrorMsg(
+          err instanceof ApiError ? err.userMessage : 'Could not generate revision quiz.'
+        );
       }
     } finally {
       setIsGeneratingQuiz(false);
@@ -189,6 +225,7 @@ export function RevisionSessionWorkspace({
   };
 
   const handleRateFlashcard = async (flashcardId: number, outcome: RevisionOutcome) => {
+    if (isSavingRating || completion) return;
     setIsSavingRating(true);
     setErrorMsg(null);
     try {
@@ -207,6 +244,7 @@ export function RevisionSessionWorkspace({
   const handleSubmitQuizAnswers = async (
     answers: Array<{ question_id: number; selected_option_index: number }>
   ) => {
+    if (isSubmittingQuiz || completion) return;
     setIsSubmittingQuiz(true);
     setErrorMsg(null);
     try {
@@ -221,12 +259,8 @@ export function RevisionSessionWorkspace({
     }
   };
 
-  const hasFlashcardRatings = session ? Object.keys(session.flashcard_ratings).length > 0 : false;
-  const hasQuizSubmission = Boolean(quizResult || session?.assessment_attempt_id);
-  const canComplete = hasFlashcardRatings || hasQuizSubmission || selectedSelfOutcome !== '';
-
   const handleCompleteSession = async () => {
-    if (!canComplete) return;
+    if (!canComplete || isCompleting || completion) return;
     setIsCompleting(true);
     setErrorMsg(null);
     try {
@@ -237,8 +271,14 @@ export function RevisionSessionWorkspace({
       setSession(result.session);
       setHistory((prev) => [result.review, ...prev]);
       onSessionCompleted?.(result);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('masar:revision-updated'));
+        window.dispatchEvent(new CustomEvent('masar:notifications-updated'));
+      }
     } catch (err: unknown) {
-      setErrorMsg(err instanceof ApiError ? err.userMessage : 'Failed to complete revision session.');
+      setErrorMsg(
+        err instanceof ApiError ? err.userMessage : 'Failed to complete revision session.'
+      );
     } finally {
       setIsCompleting(false);
     }
@@ -262,8 +302,7 @@ export function RevisionSessionWorkspace({
 
   return (
     <div className="space-y-5">
-      {/* Workspace Header */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
+      <Card padding="md" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
@@ -276,9 +315,9 @@ export function RevisionSessionWorkspace({
                   ← Queue
                 </button>
               )}
-              <span className="px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-main)] font-medium capitalize">
+              <Badge variant="neutral" className="capitalize">
                 {target.targetType}
-              </span>
+              </Badge>
               {target.journeyTitle && <span>{target.journeyTitle}</span>}
               {target.sectionTitle && (
                 <>
@@ -287,117 +326,98 @@ export function RevisionSessionWorkspace({
                 </>
               )}
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-main)] break-words">
+            <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--text-main)] break-words">
               {target.title}
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {target.journeyId && (
-              <Link
-                href={`/journeys/${target.journeyId}`}
-                className="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors"
-              >
+              <LinkButton href={`/journeys/${target.journeyId}`} variant="secondary" size="sm">
                 Open Journey
-              </Link>
+              </LinkButton>
             )}
-            <button
-              type="button"
-              onClick={() => void loadTargetWorkspace()}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
-            >
-              Refresh
-            </button>
+            <Button variant="ghost" size="sm" onClick={() => void loadTargetWorkspace()}>
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Refresh</span>
+            </Button>
           </div>
         </div>
 
-        {/* Mode Tabs */}
-        <div
-          role="tablist"
-          aria-label="Revision workspace modes"
-          className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border-subtle)]"
-        >
-          {(
-            [
-              { id: 'flashcards', label: `Flashcards${cards.length > 0 ? ` (${cards.length})` : ''}` },
-              { id: 'quiz', label: 'Revision Quiz' },
-              { id: 'history', label: `History${history.length > 0 ? ` (${history.length})` : ''}` },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                activeTab === tab.id
-                  ? 'bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
+        <Tabs
+          variant="underline"
+          ariaLabel="Revision workspace modes"
+          value={activeTab}
+          onChange={(id) => setActiveTab(id)}
+          items={[
+            {
+              id: 'flashcards',
+              label: 'Flashcards',
+              count: cards.length > 0 ? cards.length : undefined,
+            },
+            { id: 'quiz', label: 'Revision Quiz' },
+            {
+              id: 'history',
+              label: 'History',
+              count: history.length > 0 ? history.length : undefined,
+            },
+          ]}
+        />
+      </Card>
 
-      {/* Insufficient Context Banner */}
       {insufficientContextMsg && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
-          <p className="text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200">
-            More topic context needed before generating revision material
-          </p>
-          <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-            {insufficientContextMsg}
-          </p>
-          {target.journeyId && (
-            <Link
-              href={`/journeys/${target.journeyId}`}
-              className="inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors"
-            >
-              Add Study Notes in Journey
-            </Link>
-          )}
-        </div>
+        <InlineAlert
+          variant="warning"
+          title="More topic context needed before generating revision material"
+          message={insufficientContextMsg}
+          action={
+            target.journeyId ? (
+              <LinkButton href={`/journeys/${target.journeyId}`} variant="secondary" size="sm">
+                Add Study Notes in Journey
+              </LinkButton>
+            ) : undefined
+          }
+        />
       )}
 
-      {/* Error Banner */}
       {errorMsg && (
-        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
-          {errorMsg}
-        </div>
+        <InlineAlert
+          variant="error"
+          message={errorMsg}
+          onDismiss={() => setErrorMsg(null)}
+        />
       )}
 
-      {/* Completion State Banner */}
       {completion && (
-        <div className="p-5 sm:p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
-                Revision session completed
-              </h3>
-              <p className="text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
-                Outcome recorded as{' '}
-                <span className="font-semibold capitalize">{completion.review.outcome}</span>
-                {completion.review.score_percentage !== null
-                  ? ` (${completion.review.score_percentage.toFixed(0)}% performance)`
-                  : ''}
-                . Your personal schedule has been adapted automatically.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleStartFreshSession()}
-              className="px-3.5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Practice Again
-            </button>
+        <Card
+          padding="md"
+          className="border-[var(--status-success-border)] bg-[var(--status-success-bg)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="space-y-0.5">
+            <h3 className="text-sm font-semibold text-[var(--status-success-text)]">
+              Revision session completed
+            </h3>
+            <p className="text-xs text-[var(--text-main)]">
+              Outcome recorded as{' '}
+              <span className="font-semibold capitalize">{completion.review.outcome}</span>
+              {completion.review.score_percentage !== null
+                ? ` (${Math.round(completion.review.score_percentage)}% performance)`
+                : ''}
+              . Your spaced-repetition schedule has been updated.
+            </p>
           </div>
-        </div>
+
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => void handleStartFreshSession()}
+            className="shrink-0"
+          >
+            Practice Again
+          </Button>
+        </Card>
       )}
 
-      {/* Active Mode Content */}
       {activeTab === 'flashcards' && (
         <FlashcardDeck
           cards={cards}
@@ -428,33 +448,37 @@ export function RevisionSessionWorkspace({
         <RevisionHistoryList history={history} isLoading={isLoading} />
       )}
 
-      {/* Session Completion Footer */}
       {!isCompletedState && !isLoading && activeTab !== 'history' && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1">
+        <Card padding="md" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-0.5">
             <p className="text-xs font-semibold text-[var(--text-main)]">
-              Finish this revision session
+              Complete revision session
             </p>
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="text-xs text-[var(--text-muted)]">
               {hasFlashcardRatings || hasQuizSubmission
                 ? `Signals captured: ${Object.keys(ratingsMap).length} flashcard rating(s)${
                     hasQuizSubmission ? ' + quiz score' : ''
                   }.`
-                : 'Rate flashcards, submit the quiz, or choose an overall recall rating to record this review.'}
+                : 'Rate flashcards, submit the quiz, or select an overall recall rating to record this session.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             {!hasFlashcardRatings && !hasQuizSubmission && (
-              <div className="flex items-center gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)]">
+              <div
+                role="group"
+                aria-label="Overall recall outcome"
+                className="flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)]"
+              >
                 {(['again', 'hard', 'good', 'easy'] as const).map((outcome) => (
                   <button
                     key={outcome}
                     type="button"
+                    aria-pressed={selectedSelfOutcome === outcome}
                     onClick={() => setSelectedSelfOutcome(outcome)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium capitalize transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium capitalize transition-colors cursor-pointer ${
                       selectedSelfOutcome === outcome
-                        ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs'
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-main)] shadow-xs font-semibold'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
@@ -464,16 +488,17 @@ export function RevisionSessionWorkspace({
               </div>
             )}
 
-            <button
-              type="button"
-              disabled={!canComplete || isCompleting}
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={isCompleting}
+              disabled={!canComplete}
               onClick={() => void handleCompleteSession()}
-              className="px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors disabled:opacity-40 cursor-pointer"
             >
-              {isCompleting ? 'Completing Session…' : 'Complete Revision'}
-            </button>
+              {isCompleting ? 'Completing...' : 'Complete Revision'}
+            </Button>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );

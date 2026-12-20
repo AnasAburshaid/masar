@@ -34,6 +34,7 @@ import {
   getWorkspacePageTitle,
   type WorkspaceNavHref,
 } from '@/lib/workspaceRoutes';
+import { notificationService } from '@/services/api/notifications';
 import { revisionService } from '@/services/api/revision';
 
 const SIDEBAR_COLLAPSE_KEY = 'masar_sidebar_collapsed';
@@ -51,25 +52,28 @@ interface NavGroupItem {
 }
 
 export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const activeDestination = getActiveNavDestination(pathname);
+  const isChatRoute = pathname?.startsWith('/chat') ?? false;
+
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(() => isChatRoute);
   const [isQuickAskOpen, setIsQuickAskOpen] = useState(false);
   const [dueRevisionCount, setDueRevisionCount] = useState<number>(0);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
 
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const { user, logout } = useAuth();
-  const pathname = usePathname();
-  const router = useRouter();
-
-  const activeDestination = getActiveNavDestination(pathname);
-  const isChatRoute = pathname?.startsWith('/chat') ?? false;
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(SIDEBAR_COLLAPSE_KEY);
       if (saved === 'true') {
         queueMicrotask(() => setIsCollapsed(true));
-      } else if (saved === null && isChatRoute) {
+      } else if (saved === 'false') {
+        queueMicrotask(() => setIsCollapsed(false));
+      } else if (isChatRoute) {
         queueMicrotask(() => setIsCollapsed(true));
       }
     } catch {
@@ -115,17 +119,41 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
 
   useEffect(() => {
     let active = true;
-    async function loadDueCount() {
-      try {
-        const items = await revisionService.listDue();
-        if (active) setDueRevisionCount(items.length);
-      } catch {
-        // Ignore silent sidebar count failures
+    async function loadShellCounts() {
+      const [dueRes, unreadRes] = await Promise.allSettled([
+        revisionService.listDue(),
+        notificationService.getUnreadCount(),
+      ]);
+      if (!active) return;
+      if (dueRes.status === 'fulfilled') setDueRevisionCount(dueRes.value.length);
+      if (unreadRes.status === 'fulfilled') {
+        setUnreadNotificationsCount(unreadRes.value.unread_count);
       }
     }
-    void loadDueCount();
+    void loadShellCounts();
+
+    const handleRefresh = () => {
+      if (active) void loadShellCounts();
+    };
+    window.addEventListener('masar:revision-updated', handleRefresh);
+    window.addEventListener('masar:notifications-updated', handleRefresh);
+
+    const timer = window.setInterval(() => {
+      if (active) {
+        void notificationService
+          .getUnreadCount()
+          .then((res) => {
+            if (active) setUnreadNotificationsCount(res.unread_count);
+          })
+          .catch(() => undefined);
+      }
+    }, 60000);
+
     return () => {
       active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('masar:revision-updated', handleRefresh);
+      window.removeEventListener('masar:notifications-updated', handleRefresh);
     };
   }, [pathname]);
 
@@ -400,7 +428,12 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
 
         {/* Bottom Account and Utilities */}
         <div className="shrink-0 px-3 py-3 border-t border-[var(--border-subtle)] space-y-1.5">
-          <NotificationBell variant="sidebar-row" collapsed={isCollapsed} />
+          <NotificationBell
+            variant="sidebar-row"
+            collapsed={isCollapsed}
+            unreadCount={unreadNotificationsCount}
+            onUnreadCountChange={setUnreadNotificationsCount}
+          />
           <AppearanceMenu collapsed={isCollapsed} />
 
           <div className="pt-1.5 mt-1 border-t border-[var(--border-subtle)]">
@@ -474,7 +507,12 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
               <Sparkles className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />
             </button>
           )}
-          <NotificationBell align="right" variant="icon" />
+          <NotificationBell
+            align="right"
+            variant="icon"
+            unreadCount={unreadNotificationsCount}
+            onUnreadCountChange={setUnreadNotificationsCount}
+          />
         </div>
       </div>
 

@@ -1,5 +1,8 @@
 """Journey application service."""
 
+from masar.application.interfaces.repositories.assessment_repository import (
+    AssessmentRepository,
+)
 from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
@@ -33,6 +36,7 @@ class JourneyService:
         revision_repository: RevisionRepository | None = None,
         learning_objective_repository: LearningObjectiveRepository | None = None,
         project_requirement_repository: ProjectRequirementRepository | None = None,
+        assessment_repository: AssessmentRepository | None = None,
     ) -> None:
         self._repository = repository
         self._section_repository = section_repository
@@ -41,6 +45,7 @@ class JourneyService:
         self._revision_repository = revision_repository
         self._objective_repository = learning_objective_repository
         self._requirement_repository = project_requirement_repository
+        self._assessment_repository = assessment_repository
 
     def create_journey(
         self,
@@ -133,6 +138,8 @@ class JourneyService:
                                 self._objective_repository.delete_by_topic_id(topic.id)
                             if self._requirement_repository:
                                 self._requirement_repository.delete_by_topic_id(topic.id)
+                            if self._assessment_repository:
+                                self._assessment_repository.delete_assessments_by_topic(topic.id)
                     self._topic_repository.delete_by_section_id(section.id)
                 if section.id is not None:
                     self._section_repository.delete(section.id)

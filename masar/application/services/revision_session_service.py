@@ -19,12 +19,15 @@ from masar.domain.exceptions.revision import (
     RevisionSessionNotFoundError,
 )
 from masar.domain.models.assessment import Assessment, AssessmentAttempt
+from masar.domain.models.journey import Journey
 from masar.domain.models.revision import (
     TARGET_TYPE_TOPIC,
     ReviewRecord,
     RevisionSchedule,
 )
 from masar.domain.models.revision_session import RevisionSession
+from masar.domain.models.section import Section
+from masar.domain.models.topic import Topic
 from masar.domain.services.spaced_repetition import combine_review_signals
 
 
@@ -79,21 +82,40 @@ class RevisionSessionService:
         due_schedules = self._revision_service.list_due_revisions(
             user_id, as_of=as_of, journey_id=journey_id
         )
+        journey_cache: dict[int, Journey | None] = {}
+        section_cache: dict[int, Section | None] = {}
+        topic_cache: dict[int, Topic | None] = {}
         summaries: list[DueRevisionSummary] = []
         for schedule in due_schedules:
-            journey = self._journey_repo.get_by_id(schedule.journey_id)
+            if schedule.journey_id not in journey_cache:
+                journey_cache[schedule.journey_id] = self._journey_repo.get_by_id(
+                    schedule.journey_id
+                )
+            journey = journey_cache[schedule.journey_id]
             journey_title = journey.title if journey else ""
             section_title: str | None = None
             target_title = ""
 
             if schedule.target_type == TARGET_TYPE_TOPIC:
-                topic = self._topic_repo.get_by_id(schedule.target_id)
+                if schedule.target_id not in topic_cache:
+                    topic_cache[schedule.target_id] = self._topic_repo.get_by_id(
+                        schedule.target_id
+                    )
+                topic = topic_cache[schedule.target_id]
                 target_title = topic.title if topic else f"Topic #{schedule.target_id}"
                 if topic is not None:
-                    sec = self._section_repo.get_by_id(topic.section_id)
+                    if topic.section_id not in section_cache:
+                        section_cache[topic.section_id] = self._section_repo.get_by_id(
+                            topic.section_id
+                        )
+                    sec = section_cache[topic.section_id]
                     section_title = sec.title if sec else None
             else:
-                sec = self._section_repo.get_by_id(schedule.target_id)
+                if schedule.target_id not in section_cache:
+                    section_cache[schedule.target_id] = self._section_repo.get_by_id(
+                        schedule.target_id
+                    )
+                sec = section_cache[schedule.target_id]
                 target_title = sec.title if sec else f"Section #{schedule.target_id}"
 
             cards = (

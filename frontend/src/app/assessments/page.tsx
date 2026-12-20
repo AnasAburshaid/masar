@@ -1,74 +1,126 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ArrowUpRight, MoreHorizontal, Play, Search, Trash2 } from 'lucide-react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuItem,
+  EmptyState,
+  FormField,
+  IconButton,
+  InlineAlert,
+  Input,
+  LinkButton,
+  ListRow,
+  PageHeader,
+  Select,
+  SkeletonCard,
+  SkeletonRow,
+  Tabs,
+} from '@/components/ui';
 import { ApiError } from '@/services/api/errors';
 import { assessmentService } from '@/services/api/assessments';
 import { journeyService } from '@/services/api/journeys';
-import { sectionService } from '@/services/api/sections';
-import { topicService } from '@/services/api/topics';
-import type { Assessment, AssessmentAttemptSummary } from '@/types/assessment';
-import type { Journey, Section, Topic } from '@/types/journey';
+import type {
+  AssessmentLibraryItem,
+  AssessmentRecentAttemptItem,
+} from '@/types/assessment';
+import type { FullJourney, FullSection, FullTopicItem, Journey } from '@/types/journey';
 
-interface RecentAttemptEntry {
-  attempt: AssessmentAttemptSummary;
-  assessment: Assessment;
-}
+type LibraryTab = 'saved' | 'attempts';
 
 function AssessmentsHubContent() {
   const router = useRouter();
   const [journeys, setJourneys] = useState<Journey[]>([]);
-  const [sections, setSections] = useState<Section[]>([]);
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [savedAssessments, setSavedAssessments] = useState<Assessment[]>([]);
-  const [recentAttempts, setRecentAttempts] = useState<RecentAttemptEntry[]>([]);
+  const [fullJourneyCache, setFullJourneyCache] = useState<Record<number, FullJourney>>({});
+  const [savedAssessments, setSavedAssessments] = useState<AssessmentLibraryItem[]>([]);
+  const [recentAttempts, setRecentAttempts] = useState<AssessmentRecentAttemptItem[]>([]);
 
   const [selectedJourneyId, setSelectedJourneyId] = useState<number | ''>('');
   const [selectedSectionId, setSelectedSectionId] = useState<number | ''>('');
   const [selectedTopicId, setSelectedTopicId] = useState<number | ''>('');
 
+  const [activeTab, setActiveTab] = useState<LibraryTab>('saved');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [journeyFilter, setJourneyFilter] = useState<string>('all');
+
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingSections, setIsLoadingSections] = useState(false);
-  const [isLoadingTopics, setIsLoadingTopics] = useState(false);
+  const [isLoadingTopicsTree, setIsLoadingTopicsTree] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<AssessmentLibraryItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const loadFullJourneyTree = useCallback(
+    async (journeyId: number, existingCache?: Record<number, FullJourney>) => {
+      const cached = existingCache?.[journeyId] ?? fullJourneyCache[journeyId];
+      if (cached) {
+        const firstSection = cached.sections[0];
+        const firstTopic = firstSection?.items[0];
+        setSelectedSectionId(firstSection ? firstSection.id : '');
+        setSelectedTopicId(firstTopic ? firstTopic.id : '');
+        return;
+      }
+
+      setIsLoadingTopicsTree(true);
+      try {
+        const full = await journeyService.getFullJourney(journeyId);
+        setFullJourneyCache((prev) => ({ ...prev, [journeyId]: full }));
+        const firstSection = full.sections[0];
+        const firstTopic = firstSection?.items[0];
+        setSelectedSectionId(firstSection ? firstSection.id : '');
+        setSelectedTopicId(firstTopic ? firstTopic.id : '');
+      } catch (err: unknown) {
+        setErrorBanner(
+          err instanceof ApiError
+            ? err.userMessage
+            : 'Unable to load sections and topics for this journey.'
+        );
+      } finally {
+        setIsLoadingTopicsTree(false);
+      }
+    },
+    [fullJourneyCache]
+  );
 
   useEffect(() => {
     let active = true;
-    async function loadInitial() {
+    async function init() {
       try {
-        const [journeyList, assessmentList] = await Promise.all([
+        const [journeyList, library] = await Promise.all([
           journeyService.listJourneys(),
-          assessmentService.listUserAssessments(),
+          assessmentService.getLibraryOverview(),
         ]);
         if (!active) return;
         setJourneys(journeyList);
-        setSavedAssessments(assessmentList);
-        if (journeyList.length > 0) {
-          setSelectedJourneyId(journeyList[0].id);
-        }
+        setSavedAssessments(library.assessments);
+        setRecentAttempts(library.recent_attempts);
 
-        if (assessmentList.length > 0) {
-          const attemptsLists = await Promise.all(
-            assessmentList.map(async (assessment) => {
-              const attempts = await assessmentService.listAttempts(assessment.id).catch(() => []);
-              return attempts.map((attempt) => ({ attempt, assessment }));
-            })
-          );
-          if (!active) return;
-          const flattened = attemptsLists
-            .flat()
-            .filter((entry) => entry.attempt.status === 'completed')
-            .sort((a, b) => {
-              const timeA = a.attempt.submitted_at ? new Date(a.attempt.submitted_at).getTime() : 0;
-              const timeB = b.attempt.submitted_at ? new Date(b.attempt.submitted_at).getTime() : 0;
-              return timeB - timeA;
-            });
-          setRecentAttempts(flattened);
-        } else {
-          setRecentAttempts([]);
+        if (journeyList.length > 0) {
+          const defaultId = journeyList[0].id;
+          setSelectedJourneyId(defaultId);
+          setIsLoadingTopicsTree(true);
+          try {
+            const full = await journeyService.getFullJourney(defaultId);
+            if (!active) return;
+            setFullJourneyCache({ [defaultId]: full });
+            const firstSection = full.sections[0];
+            const firstTopic = firstSection?.items[0];
+            setSelectedSectionId(firstSection ? firstSection.id : '');
+            setSelectedTopicId(firstTopic ? firstTopic.id : '');
+          } catch {
+            // Keep journey selectable even if tree fetch fails
+          } finally {
+            if (active) setIsLoadingTopicsTree(false);
+          }
         }
       } catch (err: unknown) {
         if (!active) return;
@@ -81,71 +133,44 @@ function AssessmentsHubContent() {
         if (active) setIsLoading(false);
       }
     }
-    void loadInitial();
+    void init();
     return () => {
       active = false;
     };
   }, []);
 
-  useEffect(() => {
-    if (!selectedJourneyId) return;
-    let active = true;
-    async function loadSections() {
-      setIsLoadingSections(true);
-      setSections([]);
-      setTopics([]);
-      setSelectedSectionId('');
-      setSelectedTopicId('');
-      try {
-        const list = await sectionService.listSections(Number(selectedJourneyId));
-        if (!active) return;
-        setSections(list);
-        if (list.length > 0) {
-          setSelectedSectionId(list[0].id);
-        }
-      } catch (err: unknown) {
-        if (!active) return;
-        setErrorBanner(
-          err instanceof ApiError ? err.userMessage : 'Unable to load sections for this journey.'
-        );
-      } finally {
-        if (active) setIsLoadingSections(false);
-      }
-    }
-    void loadSections();
-    return () => {
-      active = false;
-    };
-  }, [selectedJourneyId]);
+  const activeSections: FullSection[] = useMemo(() => {
+    if (!selectedJourneyId) return [];
+    return fullJourneyCache[Number(selectedJourneyId)]?.sections ?? [];
+  }, [fullJourneyCache, selectedJourneyId]);
 
-  useEffect(() => {
-    if (!selectedSectionId) return;
-    let active = true;
-    async function loadTopics() {
-      setIsLoadingTopics(true);
-      setTopics([]);
-      setSelectedTopicId('');
-      try {
-        const list = await topicService.listTopics(Number(selectedSectionId));
-        if (!active) return;
-        setTopics(list);
-        if (list.length > 0) {
-          setSelectedTopicId(list[0].id);
-        }
-      } catch (err: unknown) {
-        if (!active) return;
-        setErrorBanner(
-          err instanceof ApiError ? err.userMessage : 'Unable to load topics for this section.'
-        );
-      } finally {
-        if (active) setIsLoadingTopics(false);
-      }
+  const activeTopics: FullTopicItem[] = useMemo(() => {
+    if (!selectedSectionId) return [];
+    const found = activeSections.find((sec) => sec.id === Number(selectedSectionId));
+    return found?.items ?? [];
+  }, [activeSections, selectedSectionId]);
+
+  const handleJourneyChange = (nextIdRaw: string) => {
+    const nextId = nextIdRaw ? Number(nextIdRaw) : '';
+    setSelectedJourneyId(nextId);
+    setSelectedSectionId('');
+    setSelectedTopicId('');
+    if (nextId !== '') {
+      void loadFullJourneyTree(Number(nextId));
     }
-    void loadTopics();
-    return () => {
-      active = false;
-    };
-  }, [selectedSectionId]);
+  };
+
+  const handleSectionChange = (nextIdRaw: string) => {
+    const nextId = nextIdRaw ? Number(nextIdRaw) : '';
+    setSelectedSectionId(nextId);
+    if (nextId === '') {
+      setSelectedTopicId('');
+      return;
+    }
+    const sec = activeSections.find((s) => s.id === Number(nextId));
+    const firstTopic = sec?.items[0];
+    setSelectedTopicId(firstTopic ? firstTopic.id : '');
+  };
 
   const handleLaunchTopicAssessment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,269 +179,427 @@ function AssessmentsHubContent() {
     router.push(`/topics/${selectedTopicId}/assessment${query}`);
   };
 
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await assessmentService.deleteAssessment(deleteTarget.id);
+      setSavedAssessments((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setRecentAttempts((prev) =>
+        prev.filter((entry) => entry.assessment_id !== deleteTarget.id)
+      );
+      setDeleteTarget(null);
+    } catch (err: unknown) {
+      setErrorBanner(
+        err instanceof ApiError ? err.userMessage : 'Could not delete this assessment.'
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filteredSaved = useMemo(() => {
+    return savedAssessments.filter((item) => {
+      if (journeyFilter !== 'all' && String(item.journey_id) !== journeyFilter) {
+        return false;
+      }
+      if (!normalizedQuery) return true;
+      return (
+        item.title.toLowerCase().includes(normalizedQuery) ||
+        item.topic_title.toLowerCase().includes(normalizedQuery) ||
+        item.section_title.toLowerCase().includes(normalizedQuery) ||
+        item.journey_title.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [savedAssessments, journeyFilter, normalizedQuery]);
+
+  const filteredAttempts = useMemo(() => {
+    return recentAttempts.filter((entry) => {
+      if (journeyFilter !== 'all' && String(entry.journey_id) !== journeyFilter) {
+        return false;
+      }
+      if (!normalizedQuery) return true;
+      return (
+        entry.assessment_title.toLowerCase().includes(normalizedQuery) ||
+        entry.topic_title.toLowerCase().includes(normalizedQuery) ||
+        entry.section_title.toLowerCase().includes(normalizedQuery) ||
+        entry.journey_title.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [recentAttempts, journeyFilter, normalizedQuery]);
+
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
-      <div className="space-y-1.5">
-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-main)]">
-          Topic Assessments
-        </h1>
-        <p className="text-sm text-[var(--text-muted)] max-w-2xl leading-relaxed">
-          Test your understanding of any roadmap topic with AI-generated multiple-choice quizzes grounded in your study notes.
-        </p>
-      </div>
+      <PageHeader
+        title="Assessments"
+        description="Configure topic-grounded multiple-choice checkpoints and track scores across your learning roadmaps."
+      />
 
       {errorBanner && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
-        >
-          <span>{errorBanner}</span>
-          <button
-            type="button"
-            onClick={() => setErrorBanner(null)}
-            className="font-semibold hover:underline cursor-pointer shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert
+          variant="error"
+          message={errorBanner}
+          onDismiss={() => setErrorBanner(null)}
+        />
       )}
 
       {isLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
-          <div className="lg:col-span-6 h-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
-          <div className="lg:col-span-6 h-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+        <div className="space-y-4">
+          <SkeletonCard />
+          <div className="space-y-2.5">
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Topic Picker Launcher */}
-          <form
-            onSubmit={handleLaunchTopicAssessment}
-            className="lg:col-span-6 p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-5"
-          >
-            <div className="space-y-1">
-              <h2 className="text-base font-semibold text-[var(--text-main)]">
-                Choose a topic to assess
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Select a journey, section, and topic to generate or open an assessment.
-              </p>
+        <>
+          <Card padding="md" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--text-main)]">
+                  Start or generate a topic assessment
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Select a roadmap topic to configure question count and difficulty.
+                </p>
+              </div>
+              {selectedTopicId && (
+                <Badge variant="neutral">
+                  {activeTopics.find((t) => t.id === Number(selectedTopicId))?.title ?? 'Ready'}
+                </Badge>
+              )}
             </div>
 
             {journeys.length === 0 ? (
-              <div className="py-8 px-4 rounded-xl border border-dashed border-[var(--border-subtle)] text-center space-y-3">
-                <p className="text-sm font-medium text-[var(--text-main)]">
-                  No learning journeys found yet
-                </p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Create a journey with at least one topic before generating an assessment.
-                </p>
-                <Link
-                  href="/journeys"
-                  className="inline-flex px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] text-xs font-semibold transition-colors"
-                >
-                  Go to Journeys
-                </Link>
-              </div>
+              <EmptyState
+                title="No learning journeys yet"
+                description="Create a learning journey with at least one topic before generating an assessment."
+                actions={
+                  <LinkButton href="/journeys" variant="primary" size="sm">
+                    Go to Journeys
+                  </LinkButton>
+                }
+              />
             ) : (
-              <>
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="assess-journey"
-                      className="block text-xs font-semibold text-[var(--text-main)]"
-                    >
-                      Journey
-                    </label>
-                    <select
+              <form
+                onSubmit={handleLaunchTopicAssessment}
+                className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+              >
+                <div className="md:col-span-3">
+                  <FormField label="Journey" htmlFor="assess-journey">
+                    <Select
                       id="assess-journey"
                       value={selectedJourneyId}
-                      onChange={(e) =>
-                        setSelectedJourneyId(e.target.value ? Number(e.target.value) : '')
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)] focus:border-[var(--brand-accent)]"
+                      onChange={(e) => handleJourneyChange(e.target.value)}
                     >
                       {journeys.map((j) => (
                         <option key={j.id} value={j.id}>
                           {j.title}
                         </option>
                       ))}
-                    </select>
-                  </div>
+                    </Select>
+                  </FormField>
+                </div>
 
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="assess-section"
-                      className="block text-xs font-semibold text-[var(--text-main)]"
-                    >
-                      Section
-                    </label>
-                    <select
+                <div className="md:col-span-3">
+                  <FormField label="Phase" htmlFor="assess-section">
+                    <Select
                       id="assess-section"
-                      disabled={isLoadingSections || sections.length === 0}
+                      disabled={isLoadingTopicsTree || activeSections.length === 0}
                       value={selectedSectionId}
-                      onChange={(e) =>
-                        setSelectedSectionId(e.target.value ? Number(e.target.value) : '')
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)] focus:border-[var(--brand-accent)]"
+                      onChange={(e) => handleSectionChange(e.target.value)}
                     >
-                      {sections.length === 0 ? (
+                      {activeSections.length === 0 ? (
                         <option value="">
-                          {isLoadingSections ? 'Loading sections...' : 'No sections in this journey'}
+                          {isLoadingTopicsTree ? 'Loading phases...' : 'No phases'}
                         </option>
                       ) : (
-                        sections.map((sec) => (
+                        activeSections.map((sec) => (
                           <option key={sec.id} value={sec.id}>
                             {sec.title}
                           </option>
                         ))
                       )}
-                    </select>
-                  </div>
+                    </Select>
+                  </FormField>
+                </div>
 
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="assess-topic"
-                      className="block text-xs font-semibold text-[var(--text-main)]"
-                    >
-                      Topic
-                    </label>
-                    <select
+                <div className="md:col-span-4">
+                  <FormField label="Topic" htmlFor="assess-topic">
+                    <Select
                       id="assess-topic"
-                      disabled={isLoadingTopics || topics.length === 0}
+                      disabled={isLoadingTopicsTree || activeTopics.length === 0}
                       value={selectedTopicId}
                       onChange={(e) =>
                         setSelectedTopicId(e.target.value ? Number(e.target.value) : '')
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] text-sm text-[var(--text-main)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)] focus:border-[var(--brand-accent)]"
                     >
-                      {topics.length === 0 ? (
+                      {activeTopics.length === 0 ? (
                         <option value="">
-                          {isLoadingTopics ? 'Loading topics...' : 'No topics in this section'}
+                          {isLoadingTopicsTree ? 'Loading topics...' : 'No topics in phase'}
                         </option>
                       ) : (
-                        topics.map((topic) => (
+                        activeTopics.map((topic) => (
                           <option key={topic.id} value={topic.id}>
                             {topic.title}
                           </option>
                         ))
                       )}
-                    </select>
-                  </div>
+                    </Select>
+                  </FormField>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={!selectedTopicId}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white dark:text-white text-sm font-semibold transition-colors cursor-pointer"
-                >
-                  Open Topic Assessment
-                </button>
-              </>
+                <div className="md:col-span-2">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={!selectedTopicId || isLoadingTopicsTree}
+                    className="w-full"
+                  >
+                    <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Open Quiz</span>
+                  </Button>
+                </div>
+              </form>
             )}
-          </form>
+          </Card>
 
-          {/* Saved Assessments Library */}
-          <div className="lg:col-span-6 p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-[var(--text-main)]">
-                Your generated assessments
-              </h2>
-              <span className="text-xs font-medium tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                {savedAssessments.length}
-              </span>
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <Tabs
+                variant="underline"
+                ariaLabel="Assessments library views"
+                value={activeTab}
+                onChange={(id) => setActiveTab(id)}
+                items={[
+                  { id: 'saved', label: 'Saved Assessments', count: savedAssessments.length },
+                  { id: 'attempts', label: 'Attempt History', count: recentAttempts.length },
+                ]}
+              />
+
+              <div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-2 shrink-0">
+                <div className="relative w-full sm:w-52">
+                  <Search
+                    className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter by topic or title..."
+                    aria-label="Filter assessments by topic or title"
+                    className="pl-8 h-9 text-xs"
+                  />
+                </div>
+
+                {journeys.length > 1 && (
+                  <Select
+                    aria-label="Filter assessments by journey"
+                    value={journeyFilter}
+                    onChange={(e) => setJourneyFilter(e.target.value)}
+                    className="w-full sm:w-44 h-9 text-xs shrink-0"
+                  >
+                    <option value="all">All journeys</option>
+                    {journeys.map((j) => (
+                      <option key={j.id} value={String(j.id)}>
+                        {j.title}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
             </div>
 
-            {savedAssessments.length === 0 ? (
-              <div className="py-10 px-4 rounded-xl border border-dashed border-[var(--border-subtle)] text-center space-y-1.5">
-                <p className="text-sm font-medium text-[var(--text-main)]">
-                  No assessments saved yet
-                </p>
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                  Pick a topic on the left or click &ldquo;Assess&rdquo; beside any topic inside a Journey to create one.
-                </p>
-              </div>
+            {activeTab === 'saved' ? (
+              filteredSaved.length === 0 ? (
+                <EmptyState
+                  title={
+                    savedAssessments.length === 0
+                      ? 'No saved assessments yet'
+                      : 'No matching assessments'
+                  }
+                  description={
+                    savedAssessments.length === 0
+                      ? 'Choose a topic above to generate your first multiple-choice checkpoint.'
+                      : 'Try clearing the search query or switching the journey filter.'
+                  }
+                />
+              ) : (
+                <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
+                  {filteredSaved.map((item) => {
+                    const topicHref = `/topics/${item.topic_id}/assessment${
+                      item.journey_id ? `?journeyId=${item.journey_id}` : ''
+                    }`;
+                    return (
+                      <ListRow
+                        key={item.id}
+                        title={
+                          <span className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={topicHref}
+                              className="font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] transition-colors"
+                            >
+                              {item.title}
+                            </Link>
+                            <Badge variant="neutral">
+                              {item.total_questions}{' '}
+                              {item.total_questions === 1 ? 'Q' : 'Qs'}
+                            </Badge>
+                          </span>
+                        }
+                        meta={
+                          <span>
+                            <span className="font-medium text-[var(--text-main)]">
+                              {item.topic_title}
+                            </span>
+                            {item.section_title ? ` · ${item.section_title}` : ''}
+                            {item.journey_title ? ` · ${item.journey_title}` : ''}
+                          </span>
+                        }
+                        trailing={
+                          <div className="flex items-center gap-2">
+                            {item.latest_attempt ? (
+                              <Link
+                                href={`/assessments/attempts/${item.latest_attempt.id}?topicId=${item.topic_id}${
+                                  item.journey_id ? `&journeyId=${item.journey_id}` : ''
+                                }`}
+                                className="hidden sm:inline-flex"
+                                title="Review latest completed attempt"
+                              >
+                                <Badge variant={item.latest_attempt.passed ? 'success' : 'warning'}>
+                                  {item.latest_attempt.score}/{item.latest_attempt.total_questions} (
+                                  {Math.round(item.latest_attempt.percentage)}%)
+                                </Badge>
+                              </Link>
+                            ) : (
+                              <span className="hidden sm:inline-block text-xs text-[var(--text-subtle)]">
+                                Not taken
+                              </span>
+                            )}
+
+                            <LinkButton href={topicHref} variant="secondary" size="sm">
+                              {item.completed_attempts_count > 0 ? 'Retake / Open' : 'Start'}
+                            </LinkButton>
+
+                            <DropdownMenu
+                              label={`Options for ${item.title}`}
+                              trigger={
+                                <IconButton label={`Options for ${item.title}`} variant="ghost">
+                                  <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                                </IconButton>
+                              }
+                            >
+                              <DropdownMenuItem
+                                danger
+                                icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                                onClick={() => setDeleteTarget(item)}
+                              >
+                                Delete assessment
+                              </DropdownMenuItem>
+                            </DropdownMenu>
+                          </div>
+                        }
+                      />
+                    );
+                  })}
+                </Card>
+              )
+            ) : filteredAttempts.length === 0 ? (
+              <EmptyState
+                title={
+                  recentAttempts.length === 0
+                    ? 'No completed attempts yet'
+                    : 'No matching attempts'
+                }
+                description={
+                  recentAttempts.length === 0
+                    ? 'Complete an assessment to view scores, explanations, and tested concept mastery.'
+                    : 'Try clearing the search query or switching the journey filter.'
+                }
+              />
             ) : (
-              <ul className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
-                {savedAssessments.map((assessment) => (
-                  <li
-                    key={assessment.id}
-                    className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] hover:border-[var(--brand-border)] flex items-center justify-between gap-3 transition-colors"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-sm font-medium text-[var(--text-main)] break-words">
-                        {assessment.title}
-                      </p>
-                      <p className="text-xs text-[var(--text-muted)] tabular-nums">
-                        {assessment.total_questions}{' '}
-                        {assessment.total_questions === 1 ? 'question' : 'questions'}
-                      </p>
-                    </div>
-                    <Link
-                      href={`/topics/${assessment.topic_id}/assessment`}
-                      className="px-3.5 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-main)] shrink-0 transition-colors"
-                    >
-                      Open
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <Card padding="none" className="divide-y divide-[var(--border-subtle)] overflow-hidden">
+                {filteredAttempts.map(
+                  ({
+                    attempt,
+                    assessment_title,
+                    topic_id,
+                    topic_title,
+                    section_title,
+                    journey_id,
+                    journey_title,
+                  }) => {
+                    const attemptHref = `/assessments/attempts/${attempt.id}?topicId=${topic_id}${
+                      journey_id ? `&journeyId=${journey_id}` : ''
+                    }`;
+                    return (
+                      <ListRow
+                        key={attempt.id}
+                        title={
+                          <Link
+                            href={attemptHref}
+                            className="font-semibold text-[var(--text-main)] hover:text-[var(--brand-text)] transition-colors"
+                          >
+                            {assessment_title}
+                          </Link>
+                        }
+                        meta={
+                          <span>
+                            <span className="font-medium text-[var(--text-main)]">
+                              {topic_title}
+                            </span>
+                            {section_title ? ` · ${section_title}` : ''}
+                            {journey_title ? ` · ${journey_title}` : ''}
+                          </span>
+                        }
+                        trailing={
+                          <div className="flex items-center gap-2.5">
+                            <Badge variant={attempt.passed ? 'success' : 'warning'}>
+                              {attempt.score}/{attempt.total_questions} (
+                              {Math.round(attempt.percentage)}%)
+                            </Badge>
+
+                            {attempt.submitted_at && (
+                              <span className="hidden sm:inline-block text-xs text-[var(--text-muted)] tabular-nums">
+                                {new Date(attempt.submitted_at).toLocaleDateString(undefined, {
+                                  dateStyle: 'medium',
+                                })}
+                              </span>
+                            )}
+
+                            <LinkButton href={attemptHref} variant="secondary" size="sm">
+                              <span>Review</span>
+                              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            </LinkButton>
+                          </div>
+                        }
+                      />
+                    );
+                  }
+                )}
+              </Card>
             )}
           </div>
-        </div>
+        </>
       )}
 
-      {/* Completed Assessment Attempts History */}
-      {!isLoading && recentAttempts.length > 0 && (
-        <section className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[var(--text-main)]">
-              Recent completed attempts
-            </h2>
-            <span className="text-xs font-medium tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-              {recentAttempts.length}
-            </span>
-          </div>
-
-          <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {recentAttempts.map(({ attempt, assessment }) => (
-              <li
-                key={attempt.id}
-                className="p-4 rounded-xl bg-[var(--bg-page)] border border-[var(--border-subtle)] flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <p className="text-sm font-medium text-[var(--text-main)] break-words">
-                    {assessment.title}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
-                    <span
-                      className={`font-semibold ${
-                        attempt.passed
-                          ? 'text-emerald-700 dark:text-emerald-300'
-                          : 'text-amber-700 dark:text-amber-300'
-                      }`}
-                    >
-                      {attempt.score}/{attempt.total_questions} ({Math.round(attempt.percentage)}%)
-                    </span>
-                    {attempt.submitted_at && (
-                      <span className="text-[var(--text-muted)]">
-                        {new Date(attempt.submitted_at).toLocaleDateString(undefined, {
-                          dateStyle: 'medium',
-                        })}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <Link
-                  href={`/assessments/attempts/${attempt.id}?topicId=${assessment.topic_id}`}
-                  className="px-3.5 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-main)] shrink-0 transition-colors"
-                >
-                  Review
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => !isDeleting && setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
+        title="Delete assessment?"
+        description={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.title}" and all recorded attempt history?`
+            : ''
+        }
+        confirmLabel="Delete Assessment"
+        variant="danger"
+        isLoading={isDeleting}
+      />
     </div>
   );
 }

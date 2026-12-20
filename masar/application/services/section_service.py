@@ -1,5 +1,8 @@
 """Section application service."""
 
+from masar.application.interfaces.repositories.assessment_repository import (
+    AssessmentRepository,
+)
 from masar.application.interfaces.repositories.journey_repository import (
     JourneyRepository,
 )
@@ -37,6 +40,7 @@ class SectionService:
         revision_repository: RevisionRepository | None = None,
         learning_objective_repository: LearningObjectiveRepository | None = None,
         project_requirement_repository: ProjectRequirementRepository | None = None,
+        assessment_repository: AssessmentRepository | None = None,
     ) -> None:
         self._section_repository = section_repository
         self._journey_repository = journey_repository
@@ -45,6 +49,7 @@ class SectionService:
         self._revision_repository = revision_repository
         self._objective_repository = learning_objective_repository
         self._requirement_repository = project_requirement_repository
+        self._assessment_repository = assessment_repository
 
     def _verify_journey_ownership(self, journey_id: int, user_id: int | None) -> None:
         if self._journey_repository:
@@ -158,6 +163,8 @@ class SectionService:
                     self._objective_repository.delete_by_topic_id(tid)
                 if self._requirement_repository:
                     self._requirement_repository.delete_by_topic_id(tid)
+                if self._assessment_repository:
+                    self._assessment_repository.delete_assessments_by_topic(tid)
             self._topic_repository.delete_by_section_id(section_id)
 
         if self._revision_repository and owner_id is not None:

@@ -4,7 +4,7 @@ from collections.abc import Generator
 from functools import lru_cache
 from typing import Any
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -34,7 +34,16 @@ def get_engine(database_url: str) -> Engine:
         connect_args["check_same_thread"] = False
         if url in ("sqlite://", "sqlite:///:memory:"):
             engine_kwargs["poolclass"] = StaticPool
-    return create_engine(url, connect_args=connect_args, **engine_kwargs)
+    engine = create_engine(url, connect_args=connect_args, **engine_kwargs)
+    if url.startswith("sqlite"):
+
+        @event.listens_for(engine, "connect")
+        def _set_sqlite_pragma(dbapi_connection: Any, _connection_record: Any) -> None:
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+
+    return engine
 
 
 def get_session_factory(database_url: str) -> sessionmaker[Session]:

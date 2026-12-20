@@ -19,7 +19,7 @@ masar/presentation/
 │   │   ├── learning_objectives.py # /objectives & /topics/{topic_id}/objectives (CRUD, toggle, complete)
 │   │   ├── project_requirements.py # /requirements & /topics/{topic_id}/requirements (CRUD, toggle, complete)
 │   │   ├── notes.py            # /notes & /topics/{topic_id}/notes
-│   │   ├── assessments.py      # /topics/{topic_id}/assessments/generate, /assessments, & /assessments/{id}/attempts lifecycle
+│   │   ├── assessments.py      # /topics/{topic_id}/assessments/generate, /assessments, /assessments/library, & /assessments/{id}/attempts lifecycle
 │   │   ├── revision.py         # /revision/due, flashcards, quiz, sessions (/start, /flashcards/rate, /quiz/submit, /complete), and history
 │   │   ├── notifications.py    # /notifications, /unread-count, /{id}/read, /read-all
 │   │   ├── conversations.py    # /conversations (CRUD, multi-turn /messages, and action proposals /approve & /reject)

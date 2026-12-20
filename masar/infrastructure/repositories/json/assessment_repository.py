@@ -252,8 +252,48 @@ class JsonAssessmentRepository(AssessmentRepository):
             for ans in data.get("attempt_answers", [])
             if ans.get("attempt_id") not in deleted_attempt_ids
         ]
+        for sched in data.get("revision_schedules", []):
+            if sched.get("revision_assessment_id") == assessment_id:
+                sched["revision_assessment_id"] = None
         self._storage.save(data)
         return True
+
+    def delete_assessments_by_topic(self, topic_id: int) -> int:
+        data = self._storage.load()
+        assessments = data.get("assessments", [])
+        deleted_ids = {
+            a.get("id") for a in assessments if a.get("topic_id") == topic_id
+        }
+        if not deleted_ids:
+            return 0
+
+        remaining = [a for a in assessments if a.get("topic_id") != topic_id]
+        deleted_attempt_ids = {
+            att.get("id")
+            for att in data.get("assessment_attempts", [])
+            if att.get("assessment_id") in deleted_ids
+        }
+        data["assessments"] = remaining
+        data["assessment_questions"] = [
+            q
+            for q in data.get("assessment_questions", [])
+            if q.get("assessment_id") not in deleted_ids
+        ]
+        data["assessment_attempts"] = [
+            att
+            for att in data.get("assessment_attempts", [])
+            if att.get("assessment_id") not in deleted_ids
+        ]
+        data["attempt_answers"] = [
+            ans
+            for ans in data.get("attempt_answers", [])
+            if ans.get("attempt_id") not in deleted_attempt_ids
+        ]
+        for sched in data.get("revision_schedules", []):
+            if sched.get("revision_assessment_id") in deleted_ids:
+                sched["revision_assessment_id"] = None
+        self._storage.save(data)
+        return len(deleted_ids)
 
     def add_attempt(self, attempt: AssessmentAttempt) -> AssessmentAttempt:
         data = self._storage.load()

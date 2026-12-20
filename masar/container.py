@@ -93,8 +93,13 @@ def build_container(
     rev_repo: RevisionRepository
     objective_repo: LearningObjectiveRepository
     requirement_repo: ProjectRequirementRepository
+    assess_repo: AssessmentRepository
 
     if resolved_storage == "json":
+        from masar.infrastructure.repositories.json.assessment_repository import (
+            JsonAssessmentRepository,
+        )
+
         storage = JsonStorage(resolved_data_file)
         journey_repo = JsonJourneyRepository(storage)
         section_repo = JsonSectionRepository(storage)
@@ -103,7 +108,12 @@ def build_container(
         rev_repo = revision_repository or JsonRevisionRepository(storage)
         objective_repo = learning_objective_repository or JsonLearningObjectiveRepository(storage)
         requirement_repo = project_requirement_repository or JsonProjectRequirementRepository(storage)
+        assess_repo = assessment_repository or JsonAssessmentRepository(storage)
     elif resolved_storage == "in_memory":
+        from masar.infrastructure.repositories.in_memory.assessment_repository import (
+            InMemoryAssessmentRepository,
+        )
+
         journey_repo = InMemoryJourneyRepository()
         section_repo = InMemorySectionRepository()
         topic_repo = InMemoryTopicRepository()
@@ -111,6 +121,7 @@ def build_container(
         rev_repo = revision_repository or InMemoryRevisionRepository()
         objective_repo = learning_objective_repository or InMemoryLearningObjectiveRepository()
         requirement_repo = project_requirement_repository or InMemoryProjectRequirementRepository()
+        assess_repo = assessment_repository or InMemoryAssessmentRepository()
     elif resolved_storage in ("database", "postgres"):
         from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database import (
@@ -121,6 +132,9 @@ def build_container(
             SqlRevisionRepository,
             SqlSectionRepository,
             SqlTopicRepository,
+        )
+        from masar.infrastructure.repositories.database.assessment_repository import (
+            SqlAssessmentRepository,
         )
 
         resolved_db_url = database_url if database_url is not None else active_settings.database_url
@@ -135,6 +149,7 @@ def build_container(
         rev_repo = revision_repository or SqlRevisionRepository(db_session)
         objective_repo = learning_objective_repository or SqlLearningObjectiveRepository(db_session)
         requirement_repo = project_requirement_repository or SqlProjectRequirementRepository(db_session)
+        assess_repo = assessment_repository or SqlAssessmentRepository(db_session)
     else:
         raise ValueError(f"Unknown storage type: {resolved_storage}")
 
@@ -143,7 +158,7 @@ def build_container(
         topic_repository=topic_repo,
         section_repository=section_repo,
         journey_repository=journey_repo,
-        assessment_repository=assessment_repository,
+        assessment_repository=assess_repo,
     )
 
     journey_service = JourneyService(
@@ -154,6 +169,7 @@ def build_container(
         revision_repository=rev_repo,
         learning_objective_repository=objective_repo,
         project_requirement_repository=requirement_repo,
+        assessment_repository=assess_repo,
     )
     section_service = SectionService(
         section_repository=section_repo,
@@ -163,6 +179,7 @@ def build_container(
         revision_repository=rev_repo,
         learning_objective_repository=objective_repo,
         project_requirement_repository=requirement_repo,
+        assessment_repository=assess_repo,
     )
     topic_service = TopicService(
         topic_repository=topic_repo,
@@ -172,6 +189,7 @@ def build_container(
         revision_service=revision_service,
         learning_objective_repository=objective_repo,
         project_requirement_repository=requirement_repo,
+        assessment_repository=assess_repo,
     )
     note_service = NoteService(
         note_repository=note_repo,
@@ -1214,6 +1232,8 @@ def build_assessment_service(
     )
     if services_bundle is not None:
         topic_service = services_bundle.topic_service
+        section_service = services_bundle.section_service
+        journey_service = services_bundle.journey_service
     else:
         services_tuple = build_container(
             storage_type=storage_type,
@@ -1221,11 +1241,15 @@ def build_assessment_service(
             database_url=database_url,
             settings=active_settings,
         )
+        journey_service = services_tuple[0]
+        section_service = services_tuple[1]
         topic_service = services_tuple[2]
 
     return AssessmentService(
         assessment_repository=repo,
         topic_service=topic_service,
+        section_service=section_service,
+        journey_service=journey_service,
     )
 
 
