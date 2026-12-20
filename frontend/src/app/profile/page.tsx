@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileText, Plus } from 'lucide-react';
+import { Download, FileText, Plus } from 'lucide-react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import {
@@ -111,6 +111,7 @@ function ProfileContent() {
   } | null>(null);
 
   const [actionInProgressId, setActionInProgressId] = useState<number | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   const refreshDocuments = useCallback(async () => {
     try {
@@ -554,6 +555,32 @@ function ProfileContent() {
     }, 50);
   };
 
+  const handleExportPdf = async () => {
+    setIsExportingPdf(true);
+    setErrorMsg(null);
+    let objectUrl: string | null = null;
+    try {
+      const { blob, filename } = await profileService.exportPdf();
+      objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      setSuccessMsg('Knowledge Profile exported as PDF.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError ? err.detail || err.message : 'Failed to export Knowledge Profile PDF.'
+      );
+    } finally {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+      setIsExportingPdf(false);
+    }
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-24 sm:pb-12 min-w-0">
       {/* Page Header */}
@@ -562,6 +589,15 @@ function ProfileContent() {
         description="Skills, experience, projects, documents, and career direction in one place."
         actions={
           <>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={handleExportPdf}
+              disabled={isLoading || isExportingPdf}
+            >
+              <Download className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{isExportingPdf ? 'Exporting PDF...' : 'Export as PDF'}</span>
+            </Button>
             <Button variant="secondary" size="md" onClick={openExtractModal}>
               <FileText className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               <span>Extract from Document</span>

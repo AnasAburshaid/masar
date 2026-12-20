@@ -18,9 +18,14 @@ from masar.application.schemas.profile import (
     ProfileMaintenanceSuggestionSchema,
     ProfileTimelineSummarySchema,
 )
+from masar.application.services.profile_export_service import ProfileExportService
 from masar.application.services.profile_service import ProfileService
 from masar.domain.models import User
-from masar.presentation.api.dependencies import get_current_user, get_profile_service
+from masar.presentation.api.dependencies import (
+    get_current_user,
+    get_profile_export_service,
+    get_profile_service,
+)
 
 router = APIRouter(prefix="/profile", tags=["Learning Profile"])
 
@@ -241,4 +246,31 @@ def get_profile_intelligence(
             pending_count=report.timeline.pending_count,
         ),
         activities=[ProfileActivitySchema.model_validate(a) for a in report.activities],
+    )
+
+
+@router.get(
+    "/export/pdf",
+    status_code=status.HTTP_200_OK,
+    summary="Export the current user's Knowledge Profile as a formatted PDF",
+    responses={
+        200: {
+            "content": {"application/pdf": {}},
+            "description": "Downloadable multi-page Knowledge Profile PDF document.",
+        }
+    },
+)
+def export_profile_pdf(
+    export_service: Annotated[ProfileExportService, Depends(get_profile_export_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> Response:
+    """Generate and return the authenticated user's verified Knowledge Profile as a PDF."""
+    pdf_bytes, filename = export_service.export_pdf(user=current_user)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )

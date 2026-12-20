@@ -17,6 +17,7 @@ from masar.application.services import (
     LearningObjectiveService,
     NoteService,
     NotificationService,
+    ProfileExportService,
     ProfileService,
     ProgressService,
     ProjectRequirementService,
@@ -217,6 +218,27 @@ def get_profile_service(request: Request) -> ProfileService:
         document_repository=doc_service._repo,
     )
     request.app.state.profile_service = service
+    return service
+
+
+def get_profile_export_service(request: Request) -> ProfileExportService:
+    """Dependency provider for ProfileExportService."""
+    if (
+        hasattr(request.app.state, "profile_export_service")
+        and request.app.state.profile_export_service is not None
+    ):
+        return request.app.state.profile_export_service  # type: ignore[no-any-return]
+    from masar.container import build_profile_export_service
+
+    settings = get_app_settings(request)
+    profile_service = get_profile_service(request)
+    doc_service = get_document_service(request)
+    service = build_profile_export_service(
+        settings=settings,
+        profile_service=profile_service,
+        document_repository=doc_service._repo,
+    )
+    request.app.state.profile_export_service = service
     return service
 
 
