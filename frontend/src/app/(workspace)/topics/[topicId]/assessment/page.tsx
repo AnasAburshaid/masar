@@ -3,6 +3,7 @@
 import React, { Suspense, use } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { TopicAssessmentWorkspace } from '@/components/assessments/TopicAssessmentWorkspace';
 
 interface TopicAssessmentPageProps {
@@ -51,14 +52,16 @@ function TopicAssessmentPageInner({ params }: TopicAssessmentPageProps) {
 
 export default function TopicAssessmentPage({ params }: TopicAssessmentPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-[var(--brand-highlight)] border-t-transparent animate-spin" />
-        </div>
-      }
-    >
-      <TopicAssessmentPageInner params={params} />
-    </Suspense>
+    <ProtectedRoute>
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full border-2 border-[var(--brand-highlight)] border-t-transparent animate-spin" />
+          </div>
+        }
+      >
+        <TopicAssessmentPageInner params={params} />
+      </Suspense>
+    </ProtectedRoute>
   );
 }

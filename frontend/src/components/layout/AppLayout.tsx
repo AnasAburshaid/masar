@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -56,8 +56,16 @@ interface NavGroupItem {
   badge?: string;
 }
 
-export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
+function PathnameObserver({ onChange }: { onChange: (pathname: string | null) => void }) {
   const pathname = usePathname();
+  useEffect(() => {
+    onChange(pathname);
+  }, [onChange, pathname]);
+  return null;
+}
+
+export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
+  const [pathname, setPathname] = useState<string | null>(null);
   const router = useRouter();
   const activeDestination = getActiveNavDestination(pathname);
   const isChatRoute = pathname?.startsWith('/chat') ?? false;
@@ -71,7 +79,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
 
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
-  const { user, logout } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
 
   useEffect(() => {
     try {
@@ -131,6 +139,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   }, [isChatRoute]);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     let active = true;
     async function loadShellCounts() {
       const [dueRes, unreadRes] = await Promise.allSettled([
@@ -168,7 +177,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       window.removeEventListener('masar:revision-updated', handleRefresh);
       window.removeEventListener('masar:notifications-updated', handleRefresh);
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const handleLogout = () => {
     logout();
@@ -332,6 +341,9 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
 
   return (
     <div className="flex-1 flex min-h-screen bg-[var(--bg-page)] transition-colors duration-[150ms] overflow-x-hidden">
+      <Suspense fallback={null}>
+        <PathnameObserver onChange={setPathname} />
+      </Suspense>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-3.5 focus:py-2 focus:rounded-[var(--radius-md)] focus:bg-[var(--brand-accent)] focus:text-[var(--brand-on-accent)] focus:text-[13px] focus:font-medium"

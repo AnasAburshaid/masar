@@ -28,6 +28,7 @@ import {
   Tabs,
   type TabItem,
 } from '@/components/ui';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import {
   JourneyOverviewTab,
   JourneyProjectsTab,
@@ -740,14 +741,16 @@ function JourneyDetailPageInner({ params }: JourneyDetailPageProps) {
 
 export default function JourneyDetailPage({ params }: JourneyDetailPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-[var(--brand-highlight)] border-t-transparent animate-spin" />
-        </div>
-      }
-    >
-      <JourneyDetailPageInner params={params} />
-    </Suspense>
+    <ProtectedRoute>
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full border-2 border-[var(--brand-highlight)] border-t-transparent animate-spin" />
+          </div>
+        }
+      >
+        <JourneyDetailPageInner params={params} />
+      </Suspense>
+    </ProtectedRoute>
   );
 }

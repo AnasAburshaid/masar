@@ -19,6 +19,7 @@ import {
   SkeletonCard,
   SkeletonRow,
 } from '@/components/ui';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/context/AuthContext';
 import { journeyService } from '@/services/api/journeys';
 import { notificationService } from '@/services/api/notifications';
@@ -315,5 +316,9 @@ function DashboardContent() {
 }
 
 export default function DashboardPage() {
-  return <DashboardContent />;
+  return (
+    <ProtectedRoute>
+      <DashboardContent />
+    </ProtectedRoute>
+  );
 }

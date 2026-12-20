@@ -22,6 +22,7 @@ import {
   Tabs,
   type TabItem,
 } from '@/components/ui';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { JourneyCatalogCard } from '@/components/journeys/JourneyCatalogCard';
 
 const JourneyFormModal = dynamic(
@@ -305,5 +306,9 @@ function JourneysContent() {
 }
 
 export default function JourneysPage() {
-  return <JourneysContent />;
+  return (
+    <ProtectedRoute>
+      <JourneysContent />
+    </ProtectedRoute>
+  );
 }

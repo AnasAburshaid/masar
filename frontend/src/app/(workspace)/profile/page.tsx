@@ -42,6 +42,7 @@ const ProfileItemModal = dynamic(
   () => import('@/components/profile/ProfileItemModal').then((m) => m.ProfileItemModal),
   { ssr: false }
 );
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/context/AuthContext';
 import { parseLinesToList } from '@/lib/journeyEditHelpers';
 import {
@@ -872,5 +873,9 @@ function ProfileContent() {
 }
 
 export default function ProfilePage() {
-  return <ProfileContent />;
+  return (
+    <ProtectedRoute>
+      <ProfileContent />
+    </ProtectedRoute>
+  );
 }

@@ -3,6 +3,7 @@
 import React, { Suspense, use } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AssessmentResultView } from '@/components/assessments/AssessmentResultView';
 
 interface AttemptResultPageProps {
@@ -52,14 +53,16 @@ function AttemptResultPageInner({ params }: AttemptResultPageProps) {
 
 export default function AttemptResultPage({ params }: AttemptResultPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-[var(--brand-highlight)] border-t-transparent animate-spin" />
-        </div>
-      }
-    >
-      <AttemptResultPageInner params={params} />
-    </Suspense>
+    <ProtectedRoute>
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full border-2 border-[var(--brand-highlight)] border-t-transparent animate-spin" />
+          </div>
+        }
+      >
+        <AttemptResultPageInner params={params} />
+      </Suspense>
+    </ProtectedRoute>
   );
 }

@@ -18,6 +18,7 @@ import {
   Pencil,
   Plus,
 } from 'lucide-react';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { LearningModuleWorkspace } from '@/components/journeys/LearningModuleWorkspace';
 import { ProjectWorkspace } from '@/components/journeys/ProjectWorkspace';
 import { journeyService } from '@/services/api/journeys';
@@ -705,14 +706,16 @@ function PhaseDetailPageInner({ params }: PhaseDetailPageProps) {
 
 export default function PhaseDetailPage({ params }: PhaseDetailPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-[var(--brand-highlight)] border-t-transparent animate-spin" />
-        </div>
-      }
-    >
-      <PhaseDetailPageInner params={params} />
-    </Suspense>
+    <ProtectedRoute>
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full border-2 border-[var(--brand-highlight)] border-t-transparent animate-spin" />
+          </div>
+        }
+      >
+        <PhaseDetailPageInner params={params} />
+      </Suspense>
+    </ProtectedRoute>
   );
 }

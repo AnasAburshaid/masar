@@ -17,6 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { conversationService } from '@/services/api/conversations';
 import { actionService } from '@/services/api/actions';
 import {
@@ -1233,5 +1234,9 @@ function ChatWorkspace() {
 }
 
 export default function ChatPage() {
-  return <ChatWorkspace />;
+  return (
+    <ProtectedRoute>
+      <ChatWorkspace />
+    </ProtectedRoute>
+  );
 }

@@ -24,6 +24,7 @@ import {
   SkeletonRow,
   Tabs,
 } from '@/components/ui';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { ApiError } from '@/services/api/errors';
 import { assessmentService } from '@/services/api/assessments';
 import { journeyService } from '@/services/api/journeys';
@@ -603,5 +604,9 @@ function AssessmentsHubContent() {
 }
 
 export default function AssessmentsPage() {
-  return <AssessmentsHubContent />;
+  return (
+    <ProtectedRoute>
+      <AssessmentsHubContent />
+    </ProtectedRoute>
+  );
 }
