@@ -44,6 +44,9 @@ masar/infrastructure/
 │   ├── openrouter_provider.py  # OpenRouter / OpenAI-compatible HTTP provider with httpx
 │   ├── mock_provider.py        # In-memory MockAIProvider for offline testing and verification
 │   └── __init__.py
+├── pdf/                        # Concrete PDF rendering implementations
+│   ├── fpdf_profile_renderer.py # Multi-page Knowledge Profile PDF renderer via fpdf2
+│   └── __init__.py
 ├── storage/                    # File-system storage engines
 │   ├── json_storage.py         # Thread-safe JSON persistence with file locks
 │   └── __init__.py
@@ -96,6 +99,7 @@ masar/infrastructure/
 - **PyJWT:** JSON Web Token encoding, decoding, and signature verification.
 - **`hashlib` & `secrets`:** Salted PBKDF2 cryptography.
 - **`httpx`:** Synchronous streaming HTTP client for REST API communication with OpenRouter enforcing monotonic wall-clock request deadlines (`timeout_seconds`), `Retry-After`-aware retries, automatic fallback model failover (`fallback_models`), and configurable reasoning control (`reasoning_enabled`, default `False`), with mock transport support for unit testing.
+- **`fpdf2`:** Pure-Python PDF document generation library (`FpdfProfilePdfRenderer`) supporting multi-page layout, page-number footers, keep-together blocks, and clickable URI annotations.
 
 ---
 

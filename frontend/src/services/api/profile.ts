@@ -71,4 +71,14 @@ export const profileService = {
   async getIntelligence(): Promise<ProfileIntelligenceResponse> {
     return apiClient.get<ProfileIntelligenceResponse>('/profile/intelligence');
   },
+
+  /**
+   * Export the verified Knowledge Profile as a downloadable PDF (GET /profile/export/pdf).
+   */
+  async exportPdf(): Promise<{ blob: Blob; filename: string }> {
+    const { blob, contentDisposition } = await apiClient.getBlob('/profile/export/pdf');
+    const filenameMatch = contentDisposition?.match(/filename="?([^";\n]+)"?/i);
+    const filename = filenameMatch?.[1]?.trim() || 'masar-knowledge-profile.pdf';
+    return { blob, filename };
+  },
 };

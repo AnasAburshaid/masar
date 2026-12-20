@@ -28,6 +28,7 @@ from masar.application.services.learning_objective_service import (
 )
 from masar.application.services.note_service import NoteService
 from masar.application.services.notification_service import NotificationService
+from masar.application.services.profile_export_service import ProfileExportService
 from masar.application.services.profile_service import ProfileService
 from masar.application.services.progress_service import ProgressService
 from masar.application.services.project_requirement_service import (
@@ -69,6 +70,7 @@ __all__ = [
     "LearningObjectiveService",
     "NoteService",
     "NotificationService",
+    "ProfileExportService",
     "ProfileService",
     "ProgressService",
     "ProjectRequirementService",

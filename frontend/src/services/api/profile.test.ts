@@ -220,3 +220,32 @@ test('profileService retrieves profile, updates bio, adds, updates, confirms, an
   assert.equal(intel.completeness.score, 50);
   assert.equal(intel.timeline.confirmed_count, 1);
 });
+
+test('profileService.exportPdf downloads PDF blob and parses Content-Disposition filename', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  let capturedUrl = '';
+  let capturedMethod = '';
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    capturedUrl = String(input);
+    capturedMethod = init?.method || 'GET';
+
+    return new Response('%PDF-1.4 mock', {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'attachment; filename="alice-knowledge-profile.pdf"',
+      },
+    });
+  }) as unknown as typeof fetch;
+
+  const exported = await profileService.exportPdf();
+  assert.equal(capturedMethod, 'GET');
+  assert.match(capturedUrl, /\/profile\/export\/pdf$/);
+  assert.equal(exported.filename, 'alice-knowledge-profile.pdf');
+  assert.equal(await exported.blob.text(), '%PDF-1.4 mock');
+});

@@ -32,6 +32,7 @@ from masar.application.services import (
     LearningObjectiveService,
     NoteService,
     NotificationService,
+    ProfileExportService,
     ProfileService,
     ProgressService,
     ProjectRequirementService,
@@ -1426,6 +1427,43 @@ def build_project_requirement_service(
         section_repository=topic_service._section_repository,
         journey_repository=topic_service._journey_repository,
         revision_service=topic_service._revision_service,
+    )
+
+
+def build_profile_export_service(
+    storage_type: str | None = None,
+    data_file: str | Path | None = None,
+    database_url: str | None = None,
+    settings: Settings | None = None,
+    profile_service: ProfileService | None = None,
+    document_repository: DocumentRepository | None = None,
+) -> ProfileExportService:
+    """Instantiate ProfileExportService wired with the configured FpdfProfilePdfRenderer."""
+    from masar.infrastructure.pdf import FpdfProfilePdfRenderer
+
+    active_settings = settings or get_settings()
+    resolved_doc_repo = document_repository
+    if resolved_doc_repo is None:
+        doc_service = build_document_service(
+            storage_type=storage_type,
+            data_file=data_file,
+            database_url=database_url,
+            settings=active_settings,
+        )
+        resolved_doc_repo = doc_service._repo
+
+    resolved_profile_service = profile_service or build_profile_service(
+        storage_type=storage_type,
+        data_file=data_file,
+        database_url=database_url,
+        settings=active_settings,
+        document_repository=resolved_doc_repo,
+    )
+
+    return ProfileExportService(
+        profile_service=resolved_profile_service,
+        document_repository=resolved_doc_repo,
+        pdf_renderer=FpdfProfilePdfRenderer(),
     )
 
 

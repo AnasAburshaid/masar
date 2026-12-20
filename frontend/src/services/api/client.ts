@@ -39,20 +39,28 @@ export class ApiClient {
   }
 
   /**
-   * Execute an HTTP request with centralized error handling and authentication headers.
+   * Execute an HTTP request with centralized authentication headers, timeout, and error mapping.
    */
-  public async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  private async executeFetch(
+    path: string,
+    options: RequestOptions = {},
+    defaultAccept = 'application/json'
+  ): Promise<Response> {
     const { params, token, headers, timeoutMs = 120_000, signal, ...restOptions } = options;
     const url = this.buildUrl(path, params);
 
     const requestHeaders = new Headers(headers);
 
-    if (!requestHeaders.has('Content-Type') && !(restOptions.body instanceof FormData)) {
+    if (
+      restOptions.body !== undefined &&
+      !requestHeaders.has('Content-Type') &&
+      !(restOptions.body instanceof FormData)
+    ) {
       requestHeaders.set('Content-Type', 'application/json');
     }
 
     if (!requestHeaders.has('Accept')) {
-      requestHeaders.set('Accept', 'application/json');
+      requestHeaders.set('Accept', defaultAccept);
     }
 
     // Attach Bearer token if provided or retrieved from token provider
@@ -94,6 +102,15 @@ export class ApiClient {
       throw await ApiError.fromResponse(response);
     }
 
+    return response;
+  }
+
+  /**
+   * Execute a JSON HTTP request with centralized error handling and authentication headers.
+   */
+  public async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const response = await this.executeFetch(path, options, 'application/json');
+
     // Handle 204 No Content
     if (response.status === 204) {
       return undefined as unknown as T;
@@ -104,6 +121,24 @@ export class ApiClient {
     } catch {
       return undefined as unknown as T;
     }
+  }
+
+  /**
+   * Fetch a binary file response (such as PDF) while preserving error mapping and headers.
+   */
+  public async getBlob(
+    path: string,
+    options: RequestOptions = {}
+  ): Promise<{ blob: Blob; contentDisposition: string | null }> {
+    const response = await this.executeFetch(
+      path,
+      { ...options, method: 'GET' },
+      'application/pdf, */*'
+    );
+    return {
+      blob: await response.blob(),
+      contentDisposition: response.headers.get('Content-Disposition'),
+    };
   }
 
   public get<T>(path: string, options?: RequestOptions): Promise<T> {
