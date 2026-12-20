@@ -30,7 +30,7 @@ frontend/
 │   │   │   └── page.tsx        # Revision Center (due queue, flashcards recall deck, short MCQ quiz runner, history; no future dates)
 │   │   ├── topics/[topicId]/assessment/
 │   │   │   └── page.tsx        # Dedicated topic MCQ generation, interactive quiz workspace, retake & attempt links
-│   │   └── chat/page.tsx       # AI Mentor Hub inside fullBleed AppLayout with pinned header/composer & independent scroll
+│   │   └── chat/page.tsx       # AI Mentor Workspace inside fullBleed AppLayout: collapsible rail, 760px prose column, smart scroll, per-thread isolation, ConfirmDialog
 │   ├── components/             # Reusable UI components
 │   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle & AppearanceMenu
 │   │   ├── layout/             # AppLayout (collapsible 232px/64px sidebar, mobile drawer, bottom utilities, QuickAiWidget drawer trigger)
@@ -42,7 +42,7 @@ frontend/
 │   │   ├── profile/            # ProfileHubNav (horizontal underline tabs + More categories dropdown), ProfileOverviewPanel (display name header + compact readiness rows), ProfileActivityPanel, ProfileDocumentsPanel (table + upload dropzone), ProfileDocumentDetailModal, ProfileDocumentDeleteModal, ProfileReviewBanner, ProfileSectionList (Skills Table, chronological Experience/Education, project cards, Filter DropdownMenu), ProfileSourceBadge, ProfileItemModal, ProfileItemDetailModal (right-side Drawer), ProfileDeleteConfirmModal, ProfileExtractModal
 │   │   ├── notifications/      # NotificationBell popover for unread due-revision alerts & mark-read actions
 │   │   ├── revision/           # RevisionCenterView, RevisionSessionWorkspace, FlashcardDeck, RevisionQuizRunner, RevisionHistoryList
-│   │   └── chat/               # MarkdownRenderer, ActionProposalCard, PlanningQuizCard, DocumentManagerModal, QuickAiWidget
+│   │   └── chat/               # MarkdownRenderer, ActionProposalCard (collapsed phases & outcome summary), PlanningQuizCard, DocumentManagerModal (Drawer), QuickAiWidget
 │   ├── lib/                    # Shared pure frontend helpers & validators (workspaceRoutes.ts, journeyEditHelpers.ts, profileHubHelpers.ts, etc.)
 │   ├── context/                # Global React context providers
 │   │   ├── AuthContext.tsx     # Session state, JWT token storage, login/logout actions

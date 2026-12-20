@@ -1,7 +1,15 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Sparkles,
+} from 'lucide-react';
 import type { PlanningQuestionnaire } from '@/types/conversation';
+import { Badge, Button, Card, ProgressBar } from '@/components/ui';
 
 interface PlanningQuizCardProps {
   questionnaire: PlanningQuestionnaire;
@@ -11,7 +19,11 @@ interface PlanningQuizCardProps {
 
 function isOtherOption(option: string): boolean {
   const normalized = option.trim().toLowerCase();
-  return normalized === 'other' || normalized.startsWith('other (') || normalized.startsWith('other:');
+  return (
+    normalized === 'other' ||
+    normalized.startsWith('other (') ||
+    normalized.startsWith('other:')
+  );
 }
 
 export function PlanningQuizCard({
@@ -91,55 +103,54 @@ export function PlanningQuizCard({
   };
 
   return (
-    <div
-      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-sm overflow-hidden max-w-[92%]"
+    <Card
+      variant="default"
+      padding="none"
+      className="overflow-hidden max-w-full"
       data-testid="planning-quiz-card"
     >
       {/* Header & Progress */}
-      <div className="px-5 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand-text)]">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-              </svg>
+      <div className="px-5 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/35 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2.5">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--brand-soft)] border border-[var(--brand-border)] text-[var(--brand-text)]">
+              <ClipboardList className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h4 className="text-sm font-semibold text-[var(--text-main)] truncate">
-                {questionnaire.title || 'Quick Planning Questions'}
+              <h4 className="text-[14px] font-semibold text-[var(--text-main)]">
+                {questionnaire.title || 'Planning Questions'}
               </h4>
               {questionnaire.description && (
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                <p className="text-[12px] text-[var(--text-muted)] mt-0.5 leading-snug">
                   {questionnaire.description}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-main)]">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <Badge variant="neutral">
               Question {currentIndex + 1} of {total}
-            </span>
-            <span className="inline-flex items-center rounded-full bg-[var(--brand-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--brand-text)]">
+            </Badge>
+            <Badge variant="brand">
               {remainingAfterCurrent === 0
-                ? 'Final question'
-                : `${remainingAfterCurrent} ${remainingAfterCurrent === 1 ? 'question' : 'questions'} left`}
-            </span>
+                ? 'Final step'
+                : `${remainingAfterCurrent} remaining`}
+            </Badge>
           </div>
         </div>
 
-        {/* Step Progress Bar */}
-        <div className="mt-3 h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-[var(--brand-accent)] transition-all duration-300"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
+        <ProgressBar
+          value={progressPercent}
+          tone="brand"
+          size="sm"
+          label={`Question ${currentIndex + 1} of ${total}`}
+        />
       </div>
 
       {/* Active Question Body */}
       <div className="p-5 space-y-3.5">
-        <p className="text-sm font-medium leading-relaxed text-[var(--text-main)]">
+        <p className="text-[14px] font-medium leading-relaxed text-[var(--text-main)]">
           {currentQuestion.question}
         </p>
 
@@ -157,23 +168,21 @@ export function PlanningQuizCard({
                   aria-checked={isSelected}
                   disabled={disabled}
                   onClick={() => handleSelectOption(option)}
-                  className={`w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors cursor-pointer ${
+                  className={`w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-[var(--radius-md)] border text-[13px] transition-colors cursor-pointer ${
                     isSelected
                       ? 'border-[var(--brand-accent)] bg-[var(--brand-soft)] text-[var(--text-main)] font-medium'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-page)]/50 text-[var(--text-main)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]/50'
                   } disabled:opacity-60 disabled:cursor-not-allowed`}
                 >
                   <span
-                    className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold border transition-colors ${
+                    className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[11px] font-mono font-semibold border transition-colors ${
                       isSelected
                         ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-[var(--brand-on-accent)]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
                     }`}
                   >
                     {isSelected ? (
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                      </svg>
+                      <Check className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden="true" />
                     ) : (
                       optionLetter
                     )}
@@ -197,7 +206,7 @@ export function PlanningQuizCard({
                       placeholder="Write your custom answer..."
                       disabled={disabled}
                       autoFocus
-                      className="w-full rounded-xl border border-[var(--brand-border)] bg-[var(--bg-page)] px-3.5 py-2 text-xs sm:text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-soft)]"
+                      className="w-full rounded-[var(--radius-md)] border border-[var(--brand-border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)]/25"
                     />
                   </div>
                 )}
@@ -208,8 +217,7 @@ export function PlanningQuizCard({
       </div>
 
       {/* Footer Navigation */}
-      <div className="px-5 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-page)] flex flex-wrap items-center justify-between gap-3">
-        {/* Step Pills */}
+      <div className="px-5 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/30 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5" aria-label="Question steps">
           {questions.map((q, idx) => {
             const answered = getEffectiveAnswer(q.id).length > 0;
@@ -226,7 +234,7 @@ export function PlanningQuizCard({
                   isCurrent
                     ? 'w-6 bg-[var(--brand-accent)]'
                     : answered
-                      ? 'w-2 bg-[var(--brand-accent)]/50 dark:bg-[var(--brand-soft)]0 hover:bg-[var(--brand-accent)]/80'
+                      ? 'w-2 bg-[var(--brand-highlight)]'
                       : 'w-2 bg-[var(--border-strong)] hover:bg-[var(--text-muted)]'
                 }`}
               />
@@ -236,46 +244,35 @@ export function PlanningQuizCard({
 
         <div className="flex items-center gap-2 ml-auto">
           {currentIndex > 0 && (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={handleBack}
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-              Back
-            </button>
+            <Button variant="secondary" size="sm" disabled={disabled} onClick={handleBack}>
+              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Back</span>
+            </Button>
           )}
 
           {currentIndex < total - 1 ? (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               disabled={!canProceed || disabled}
               onClick={handleNext}
-              className="inline-flex items-center gap-1 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              Next Question
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </button>
+              <span>Next Question</span>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Button>
           ) : (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               disabled={!allAnswered || disabled}
               onClick={handleSubmitAll}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-hover)] text-[var(--brand-on-accent)] px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-              </svg>
-              Submit &amp; Create Plan
-            </button>
+              <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Submit &amp; Create Plan</span>
+            </Button>
           )}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

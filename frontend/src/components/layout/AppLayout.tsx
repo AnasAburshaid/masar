@@ -69,11 +69,13 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       const saved = localStorage.getItem(SIDEBAR_COLLAPSE_KEY);
       if (saved === 'true') {
         queueMicrotask(() => setIsCollapsed(true));
+      } else if (saved === null && isChatRoute) {
+        queueMicrotask(() => setIsCollapsed(true));
       }
     } catch {
       // Storage unavailable
     }
-  }, []);
+  }, [isChatRoute]);
 
   const toggleCollapsed = () => {
     setIsCollapsed((prev) => {
