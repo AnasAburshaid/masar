@@ -1,5 +1,6 @@
 """FastAPI route handlers for Document management and AI analysis."""
 
+import asyncio
 from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, Path, Response, UploadFile, status
 
@@ -35,7 +36,8 @@ async def upload_document(
             detail="Uploaded file is empty.",
         )
     filename = file.filename or "uploaded_document"
-    doc = document_service.upload_document(
+    doc = await asyncio.to_thread(
+        document_service.upload_document,
         user_id=current_user.id or 1,
         filename=filename,
         content_bytes=content_bytes,
@@ -114,11 +116,7 @@ def summarize_document(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> DocumentSummarizeResponseSchema:
     """Analyze the document with AI to produce an executive technical summary."""
-    doc = document_service.get_document(
-        document_id=document_id,
-        user_id=current_user.id or 1,
-    )
-    summary = document_service.summarize_document(
+    doc, summary = document_service.summarize_document_with_metadata(
         document_id=document_id,
         user_id=current_user.id or 1,
     )

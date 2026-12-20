@@ -79,20 +79,31 @@ class JsonJourneyRepository(JourneyRepository):
 
     def get_by_id(self, journey_id: int) -> Journey | None:
         """Get journey by ID."""
-        data = self._storage.load()
-        for item in data["journeys"]:
-            if item.get("id") == journey_id:
-                return self._to_entity(item)
-        return None
+        matches = self._storage.filter_collection(
+            "journeys", lambda item: item.get("id") == journey_id
+        )
+        return self._to_entity(matches[0]) if matches else None
+
+    def get_by_ids(self, journey_ids: list[int]) -> list[Journey]:
+        """Batch-retrieve journeys by IDs."""
+        target = set(journey_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            "journeys", lambda item: item.get("id") in target
+        )
+        return [self._to_entity(item) for item in matches]
 
     def get_all(self) -> list[Journey]:
         """Get all journeys ordered by ID."""
-        data = self._storage.load()
-        return [self._to_entity(item) for item in data["journeys"]]
+        return [self._to_entity(item) for item in self._storage.read_collection("journeys")]
 
     def get_by_user_id(self, user_id: int) -> list[Journey]:
         """Get all journeys belonging to a specific user ordered by ID."""
-        return [j for j in self.get_all() if j.user_id == user_id]
+        matches = self._storage.filter_collection(
+            "journeys", lambda item: item.get("user_id") == user_id
+        )
+        return [self._to_entity(item) for item in matches]
 
     def update(self, journey: Journey) -> Journey:
         """Update an existing journey."""

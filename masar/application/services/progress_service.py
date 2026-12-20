@@ -1,5 +1,7 @@
 """Progress application service."""
 
+from collections import defaultdict
+
 from masar.application.interfaces.repositories import (
     JourneyRepository,
     LearningObjectiveRepository,
@@ -13,7 +15,15 @@ from masar.domain.exceptions import (
     JourneyNotFoundError,
     SectionNotFoundError,
 )
-from masar.domain.models import ItemProgress, Journey, Progress, Section, Topic
+from masar.domain.models import (
+    ItemProgress,
+    Journey,
+    LearningObjective,
+    Progress,
+    ProjectRequirement,
+    Section,
+    Topic,
+)
 
 
 class ProgressService:
@@ -143,6 +153,70 @@ class ProgressService:
         )
         return self._build_item_progress(topic)
 
+    @staticmethod
+    def _build_item_progress_from_maps(
+        topic: Topic,
+        objectives_by_topic: dict[int, list[LearningObjective]],
+        requirements_by_topic: dict[int, list[ProjectRequirement]],
+    ) -> ItemProgress:
+        topic_id = topic.id or 0
+        if topic.is_project:
+            requirements = requirements_by_topic.get(topic_id)
+            if requirements:
+                completed = sum(1 for item in requirements if item.is_completed)
+                total = len(requirements)
+                return ItemProgress(
+                    topic_id=topic_id,
+                    title=topic.title,
+                    item_type=topic.item_type,
+                    completed_items=completed,
+                    total_items=total,
+                    is_complete=(completed == total),
+                    uses_child_items=True,
+                )
+        else:
+            objectives = objectives_by_topic.get(topic_id)
+            if objectives:
+                completed = sum(1 for item in objectives if item.is_completed)
+                total = len(objectives)
+                return ItemProgress(
+                    topic_id=topic_id,
+                    title=topic.title,
+                    item_type=topic.item_type,
+                    completed_items=completed,
+                    total_items=total,
+                    is_complete=(completed == total),
+                    uses_child_items=True,
+                )
+
+        return ItemProgress(
+            topic_id=topic_id,
+            title=topic.title,
+            item_type=topic.item_type,
+            completed_items=1 if topic.is_completed else 0,
+            total_items=1,
+            is_complete=topic.is_completed,
+            uses_child_items=False,
+        )
+
+    def _load_child_maps_for_topics(
+        self, topics: list[Topic]
+    ) -> tuple[dict[int, list[LearningObjective]], dict[int, list[ProjectRequirement]]]:
+        module_topic_ids = [t.id for t in topics if t.id is not None and not t.is_project]
+        project_topic_ids = [t.id for t in topics if t.id is not None and t.is_project]
+
+        objectives_by_topic: dict[int, list[LearningObjective]] = defaultdict(list)
+        if self._objective_repo is not None and module_topic_ids:
+            for obj in self._objective_repo.get_by_topic_ids(module_topic_ids):
+                objectives_by_topic[obj.topic_id].append(obj)
+
+        requirements_by_topic: dict[int, list[ProjectRequirement]] = defaultdict(list)
+        if self._requirement_repo is not None and project_topic_ids:
+            for req in self._requirement_repo.get_by_topic_ids(project_topic_ids):
+                requirements_by_topic[req.topic_id].append(req)
+
+        return objectives_by_topic, requirements_by_topic
+
     def calculate_section_detailed_progress(
         self,
         section_id: int,
@@ -151,7 +225,11 @@ class ProgressService:
         """Calculate section progress together with per-item progress breakdown."""
         section = self._verify_section(section_id, user_id)
         topics = self._topic_repo.get_by_section_id(section_id)
-        items = [self._build_item_progress(topic) for topic in topics]
+        objectives_by_topic, requirements_by_topic = self._load_child_maps_for_topics(topics)
+        items = [
+            self._build_item_progress_from_maps(topic, objectives_by_topic, requirements_by_topic)
+            for topic in topics
+        ]
         return section, self._aggregate_progress(items), items
 
     def calculate_section_progress(
@@ -171,20 +249,79 @@ class ProgressService:
         """Calculate overall journey progress along with section and item breakdowns."""
         journey = self._verify_journey(journey_id, user_id)
         sections = self._section_repo.get_by_journey_id(journey_id)
+        section_ids = [s.id for s in sections if s.id is not None]
+        all_topics = self._topic_repo.get_by_section_ids(section_ids) if section_ids else []
+        topics_by_section: dict[int, list[Topic]] = defaultdict(list)
+        for topic in all_topics:
+            topics_by_section[topic.section_id].append(topic)
+
+        objectives_by_topic, requirements_by_topic = self._load_child_maps_for_topics(all_topics)
+
         section_entries: list[tuple[Section, Progress, list[ItemProgress]]] = []
         all_items: list[ItemProgress] = []
-
         for section in sections:
             if section.id is None:
                 continue
-            topics = self._topic_repo.get_by_section_id(section.id)
-            items = [self._build_item_progress(topic) for topic in topics]
+            sec_topics = topics_by_section.get(section.id, [])
+            items = [
+                self._build_item_progress_from_maps(
+                    topic, objectives_by_topic, requirements_by_topic
+                )
+                for topic in sec_topics
+            ]
             section_progress = self._aggregate_progress(items)
             section_entries.append((section, section_progress, items))
             all_items.extend(items)
 
         overall = self._aggregate_progress(all_items)
         return journey, overall, section_entries
+
+    def calculate_all_journeys_progress(
+        self,
+        user_id: int,
+    ) -> list[tuple[Journey, Progress, list[tuple[Section, Progress, list[ItemProgress]]]]]:
+        """Batch-calculate overall, section, and item progress for all journeys of a user."""
+        journeys = self._journey_repo.get_by_user_id(user_id)
+        journey_ids = [j.id for j in journeys if j.id is not None]
+        if not journey_ids:
+            return []
+
+        all_sections = self._section_repo.get_by_journey_ids(journey_ids)
+        sections_by_journey: dict[int, list[Section]] = defaultdict(list)
+        section_ids: list[int] = []
+        for section in all_sections:
+            sections_by_journey[section.journey_id].append(section)
+            if section.id is not None:
+                section_ids.append(section.id)
+
+        all_topics = self._topic_repo.get_by_section_ids(section_ids) if section_ids else []
+        topics_by_section: dict[int, list[Topic]] = defaultdict(list)
+        for topic in all_topics:
+            topics_by_section[topic.section_id].append(topic)
+
+        objectives_by_topic, requirements_by_topic = self._load_child_maps_for_topics(all_topics)
+
+        results: list[tuple[Journey, Progress, list[tuple[Section, Progress, list[ItemProgress]]]]] = []
+        for journey in journeys:
+            if journey.id is None:
+                continue
+            section_entries: list[tuple[Section, Progress, list[ItemProgress]]] = []
+            all_items: list[ItemProgress] = []
+            for section in sections_by_journey.get(journey.id, []):
+                if section.id is None:
+                    continue
+                sec_topics = topics_by_section.get(section.id, [])
+                items = [
+                    self._build_item_progress_from_maps(
+                        topic, objectives_by_topic, requirements_by_topic
+                    )
+                    for topic in sec_topics
+                ]
+                sec_prog = self._aggregate_progress(items)
+                section_entries.append((section, sec_prog, items))
+                all_items.extend(items)
+            results.append((journey, self._aggregate_progress(all_items), section_entries))
+        return results
 
     def calculate_journey_detailed_progress(
         self,

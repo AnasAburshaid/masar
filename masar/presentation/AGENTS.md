@@ -13,7 +13,7 @@ masar/presentation/
 ├── api/                        # FastAPI REST API implementation
 │   ├── routes/                 # Endpoint routers organized by business domain
 │   │   ├── auth.py             # /auth/register, /auth/login, /auth/me
-│   │   ├── journeys.py         # /journeys (CRUD, /{id}/full, /from-document/{doc_id}, /from-plan)
+│   │   ├── journeys.py         # /journeys (CRUD, /progress bulk, /{id}/full, /from-document/{doc_id}, /from-plan)
 │   │   ├── sections.py         # /sections, /sections/{id}/full & /journeys/{journey_id}/sections
 │   │   ├── topics.py           # /topics & status toggles (/complete, /pending)
 │   │   ├── learning_objectives.py # /objectives & /topics/{topic_id}/objectives (CRUD, toggle, complete)
@@ -70,8 +70,9 @@ masar/presentation/
 
 - **FastAPI Dependency Injection (Inversion of Control):**
   - `dependencies.py` dynamically wires repositories and services for each incoming HTTP request, ensuring thread-safe database sessions and proper resource cleanup.
-- **Background Due-Revision Worker:**
-  - `app.py` configures FastAPI `lifespan` to run an automated due-revision scanner on startup and periodically every `revision_check_interval_seconds` (creating deduplicated in-app notifications without leaking future dates).
+- **Background Due-Revision Worker & Request Session Middleware:**
+  - `app.py` configures FastAPI `lifespan` to run an off-event-loop (`asyncio.to_thread`) due-revision scanner on startup and periodically every `revision_check_interval_seconds`, reusing `app.state.notification_service` inside `db_request_scope()`, and attaches an HTTP middleware wrapping DB requests with `async_db_request_scope()` (re-exported via `masar.container`).
+  - `documents.py` offloads synchronous PDF extraction in `upload_document` via `asyncio.to_thread`.
 - **RESTful Resource Modeling:**
   - Resource URLs follow clear REST conventions with hierarchical sub-resources (e.g., `GET /journeys/{journey_id}/sections`, `POST /topics/{id}/complete`).
 - **Standardized Response Envelopes:**

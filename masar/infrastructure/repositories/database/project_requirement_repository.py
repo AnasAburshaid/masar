@@ -56,6 +56,21 @@ class SqlProjectRequirementRepository(ProjectRequirementRepository):
         models = self._session.scalars(stmt).all()
         return [self._to_entity(m) for m in models]
 
+    def get_by_topic_ids(self, topic_ids: list[int]) -> list[ProjectRequirement]:
+        unique_ids = list(dict.fromkeys(topic_ids))
+        if not unique_ids:
+            return []
+        stmt = (
+            select(ProjectRequirementModel)
+            .where(ProjectRequirementModel.topic_id.in_(unique_ids))
+            .order_by(
+                ProjectRequirementModel.topic_id,
+                ProjectRequirementModel.order,
+                ProjectRequirementModel.id,
+            )
+        )
+        return [self._to_entity(m) for m in self._session.scalars(stmt).all()]
+
     def update(self, requirement: ProjectRequirement) -> ProjectRequirement:
         if requirement.id is None:
             raise ValueError("Cannot update project requirement without an ID")

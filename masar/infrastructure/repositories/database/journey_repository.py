@@ -66,6 +66,13 @@ class SqlJourneyRepository(JourneyRepository):
         model = self._session.get(JourneyModel, entity_id)
         return self._to_entity(model) if model else None
 
+    def get_by_ids(self, journey_ids: list[int]) -> list[Journey]:
+        unique_ids = list(dict.fromkeys(journey_ids))
+        if not unique_ids:
+            return []
+        stmt = select(JourneyModel).where(JourneyModel.id.in_(unique_ids)).order_by(JourneyModel.id)
+        return [self._to_entity(m) for m in self._session.scalars(stmt).all()]
+
     def get_all(self) -> list[Journey]:
         stmt = select(JourneyModel).order_by(JourneyModel.id)
         models = self._session.scalars(stmt).all()

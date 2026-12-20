@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -21,7 +22,11 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { AppearanceMenu } from '@/components/common/ThemeToggle';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
-import { QuickAiWidget } from '@/components/chat/QuickAiWidget';
+
+const QuickAiWidget = dynamic(
+  () => import('@/components/chat/QuickAiWidget').then((m) => m.QuickAiWidget),
+  { ssr: false }
+);
 import {
   BrandMark,
   DropdownMenu,
@@ -51,20 +56,30 @@ interface NavGroupItem {
   badge?: string;
 }
 
-export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
+function PathnameObserver({ onChange }: { onChange: (pathname: string | null) => void }) {
   const pathname = usePathname();
+  useEffect(() => {
+    onChange(pathname);
+  }, [onChange, pathname]);
+  return null;
+}
+
+export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
+  const [pathname, setPathname] = useState<string | null>(null);
   const router = useRouter();
   const activeDestination = getActiveNavDestination(pathname);
   const isChatRoute = pathname?.startsWith('/chat') ?? false;
+  const effectiveFullBleed = fullBleed || isChatRoute;
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(() => isChatRoute);
   const [isQuickAskOpen, setIsQuickAskOpen] = useState(false);
+  const [hasOpenedQuickAsk, setHasOpenedQuickAsk] = useState(false);
   const [dueRevisionCount, setDueRevisionCount] = useState<number>(0);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
 
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
-  const { user, logout } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
 
   useEffect(() => {
     try {
@@ -106,6 +121,12 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   }, [isMobileSidebarOpen]);
 
   useEffect(() => {
+    if (isQuickAskOpen) {
+      queueMicrotask(() => setHasOpenedQuickAsk(true));
+    }
+  }, [isQuickAskOpen]);
+
+  useEffect(() => {
     if (isChatRoute) return;
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -118,6 +139,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   }, [isChatRoute]);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     let active = true;
     async function loadShellCounts() {
       const [dueRes, unreadRes] = await Promise.allSettled([
@@ -155,7 +177,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       window.removeEventListener('masar:revision-updated', handleRefresh);
       window.removeEventListener('masar:notifications-updated', handleRefresh);
     };
-  }, [pathname]);
+  }, [isAuthenticated]);
 
   const handleLogout = () => {
     logout();
@@ -319,6 +341,9 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
 
   return (
     <div className="flex-1 flex min-h-screen bg-[var(--bg-page)] transition-colors duration-[150ms] overflow-x-hidden">
+      <Suspense fallback={null}>
+        <PathnameObserver onChange={setPathname} />
+      </Suspense>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-3.5 focus:py-2 focus:rounded-[var(--radius-md)] focus:bg-[var(--brand-accent)] focus:text-[var(--brand-on-accent)] focus:text-[13px] focus:font-medium"
@@ -517,7 +542,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       </div>
 
       {/* Main Content Area */}
-      {fullBleed ? (
+      {effectiveFullBleed ? (
         <main
           id="main-content"
           tabIndex={-1}
@@ -540,7 +565,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       )}
 
       {/* Non-overlapping Quick Ask Slide-over Drawer */}
-      {!isChatRoute && (
+      {!isChatRoute && (isQuickAskOpen || hasOpenedQuickAsk) && (
         <QuickAiWidget open={isQuickAskOpen} onClose={() => setIsQuickAskOpen(false)} />
       )}
     </div>

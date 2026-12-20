@@ -45,6 +45,10 @@ class SqlNotificationRepository(NotificationRepository):
         )
 
     def _refresh_snapshot(self) -> None:
+        from masar.infrastructure.database.session import is_in_request_session_scope
+
+        if is_in_request_session_scope():
+            return
         if not (self._session.dirty or self._session.new or self._session.deleted):
             self._session.rollback()
             self._session.expire_all()
@@ -60,6 +64,58 @@ class SqlNotificationRepository(NotificationRepository):
             NotificationModel.due_cycle_at.is_not(None),
         )
         return any(_utc(dt) == target_cycle for dt in self._session.scalars(stmt).all() if dt)
+
+    def list_existing_due_keys(
+        self, schedule_ids: list[int]
+    ) -> set[tuple[int, int, datetime]]:
+        unique_ids = list(dict.fromkeys(schedule_ids))
+        if not unique_ids:
+            return set()
+        self._refresh_snapshot()
+        stmt = select(
+            NotificationModel.user_id,
+            NotificationModel.schedule_id,
+            NotificationModel.due_cycle_at,
+        ).where(
+            NotificationModel.schedule_id.in_(unique_ids),
+            NotificationModel.due_cycle_at.is_not(None),
+        )
+        keys: set[tuple[int, int, datetime]] = set()
+        for uid, sid, dt in self._session.execute(stmt).all():
+            if sid is not None and dt is not None:
+                keys.add((int(uid), int(sid), _utc(dt)))
+        return keys
+
+    def add_many(self, notifications: list[Notification]) -> list[Notification]:
+        if not notifications:
+            return []
+        models = [
+            NotificationModel(
+                user_id=n.user_id,
+                notification_type=n.notification_type,
+                title=n.title,
+                message=n.message,
+                schedule_id=n.schedule_id,
+                target_type=n.target_type,
+                target_id=n.target_id,
+                due_cycle_at=_utc(n.due_cycle_at) if n.due_cycle_at is not None else None,
+                is_read=n.is_read,
+                read_at=n.read_at,
+                created_at=n.created_at,
+            )
+            for n in notifications
+        ]
+        self._session.add_all(models)
+        try:
+            self._session.flush()
+            entities = [self._to_entity(m) for m in models]
+            self._session.commit()
+        except IntegrityError as err:
+            self._session.rollback()
+            raise DuplicateNotificationError(
+                "A notification for this due revision cycle already exists."
+            ) from err
+        return entities
 
     def add(self, notification: Notification) -> Notification:
         if (

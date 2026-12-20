@@ -1,6 +1,14 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AuthState, LoginCredentials, RegisterCredentials, User } from '@/types/auth';
 import { authService } from '@/services/api/auth';
 import { apiClient } from '@/services/api/client';
@@ -35,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.removeItem(STORAGE_KEY);
     }
     tokenRef.current = null;
+    apiClient.clearCache();
     setToken(null);
     setUser(null);
   }, []);
@@ -92,7 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = async (credentials: LoginCredentials): Promise<void> => {
+  const login = useCallback(async (credentials: LoginCredentials): Promise<void> => {
     const authResult = await authService.login(credentials);
     const accessToken = authResult.access_token;
 
@@ -100,31 +109,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.setItem(STORAGE_KEY, accessToken);
     }
 
+    apiClient.clearCache();
     tokenRef.current = accessToken;
     setToken(accessToken);
     await fetchProfile(accessToken);
-  };
+  }, [fetchProfile]);
 
-  const register = async (credentials: RegisterCredentials): Promise<User> => {
+  const register = useCallback(async (credentials: RegisterCredentials): Promise<User> => {
     return authService.register(credentials);
-  };
+  }, []);
 
-  const refreshUser = async (): Promise<void> => {
+  const refreshUser = useCallback(async (): Promise<void> => {
     if (token) {
       await fetchProfile(token);
     }
-  };
+  }, [fetchProfile, token]);
 
-  const value: AuthContextValue = {
-    user,
-    token,
-    isAuthenticated: Boolean(token && user),
-    isLoading,
-    login,
-    register,
-    logout,
-    refreshUser,
-  };
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      token,
+      isAuthenticated: Boolean(token && user),
+      isLoading,
+      login,
+      register,
+      logout,
+      refreshUser,
+    }),
+    [user, token, isLoading, login, register, logout, refreshUser]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

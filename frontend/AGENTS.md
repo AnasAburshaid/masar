@@ -17,20 +17,22 @@ frontend/
 │   │   ├── globals.css         # Tailwind v4 import, @variant dark override, Indigo + Slate CSS tokens
 │   │   ├── login/page.tsx      # Compact accessible Sign-in page using FormField/Input/Button primitives
 │   │   ├── register/page.tsx   # Compact accessible Sign-up page with password checks and inline validation
-│   │   ├── dashboard/page.tsx  # Action-oriented learning dashboard (Continue Learning spotlight, Today's Next Step, Revision Overview, mastery strip, Other Journeys, Recent Activity)
-│   │   ├── profile/page.tsx    # Knowledge profile hub (overview, PDF export, document library, completeness, populated section nav, review banner, modals)
-│   │   ├── journeys/
-│   │   │   ├── page.tsx        # Learning Journeys workspace (action hierarchy, search, status tabs, JourneyCatalogCard grid, modals)
-│   │   │   ├── [id]/page.tsx   # Learning Journey Detail workspace (compact summary card, underline Tabs for Learning Path / Overview / Projects, contextual DropdownMenus, ConfirmDialog confirmations)
-│   │   │   └── [id]/phases/[sectionId]/page.tsx # Topic Study & Phase Workspace (?item / ?itemId selection, curriculum rail, Previous/Next Topic stepper, Module & Project workspaces)
-│   │   ├── assessments/
-│   │   │   ├── page.tsx        # Assessments hub (single-request /assessments/library overview, compact Journey/Phase/Topic launcher, Saved Assessments vs Attempt History Tabs, ListRows)
-│   │   │   └── attempts/[attemptId]/page.tsx # Persistent post-submission score, StatTiles, ProgressBar, tested-concept Badges, explanations & attempt history
-│   │   ├── revision/
-│   │   │   └── page.tsx        # Revision Center (compact Due Queue ListRows, unread-alert vs due-count distinction, focused Flashcards/Quiz/History workspace, ConfirmDialog leave guard)
-│   │   ├── topics/[topicId]/assessment/
-│   │   │   └── page.tsx        # Dedicated topic MCQ configuration, focused single-question quiz runner with ConfirmDialog abandonment guard, retake & attempt links
-│   │   └── chat/page.tsx       # AI Mentor Workspace inside fullBleed AppLayout: collapsible rail, 760px prose column, smart scroll, per-thread isolation, ConfirmDialog
+│   │   └── (workspace)/        # Persistent authenticated workspace shell route group (URLs unchanged)
+│   │       ├── layout.tsx      # Shared AppLayout persisted across workspace navigations
+│   │       ├── dashboard/page.tsx  # Action-oriented learning dashboard using bulk /journeys/progress & parallel fetch
+│   │       ├── profile/page.tsx    # Knowledge profile hub (overview, PDF export, document library, completeness, dynamic modals)
+│   │       ├── journeys/
+│   │       │   ├── page.tsx        # Learning Journeys workspace (bulk progress, search, status tabs, dynamic modals)
+│   │       │   ├── [id]/page.tsx   # Learning Journey Detail workspace (tabs, parallel reorders, dynamic modals)
+│   │       │   └── [id]/phases/[sectionId]/page.tsx # Topic Study & Phase Workspace (derived from getFullJourney)
+│   │       ├── assessments/
+│   │       │   ├── page.tsx        # Assessments hub (single-request /assessments/library overview, ListRows)
+│   │       │   └── attempts/[attemptId]/page.tsx # Persistent post-submission score, StatTiles, tested-concept Badges
+│   │       ├── revision/
+│   │       │   └── page.tsx        # Revision Center (compact Due Queue ListRows, focused Flashcards/Quiz/History)
+│   │       ├── topics/[topicId]/assessment/
+│   │       │   └── page.tsx        # Dedicated topic MCQ configuration, focused quiz runner, retake & attempt links
+│   │       └── chat/page.tsx       # AI Mentor Workspace inside automatic fullBleed AppLayout, memoized MarkdownRenderer, isolated elapsed timer, dynamic DocumentManagerModal
 │   ├── components/             # Reusable UI components
 │   │   ├── common/             # Header, Footer (public routes only), HealthWidget, ThemeToggle & AppearanceMenu
 │   │   ├── layout/             # AppLayout (collapsible 232px/64px sidebar, mobile drawer, bottom utilities, QuickAiWidget drawer trigger)
@@ -112,7 +114,9 @@ frontend/
 ## 4. Implementation Approach & Design Patterns
 
 - **Typed HTTP Client Pattern (`ApiClient`):**
-  - Centralizes request URL construction, Bearer token attachment from `sessionStorage`, HTTP method execution, and error transformation into structured `ApiError` objects.
+  - Centralizes request URL construction, Bearer token attachment from `sessionStorage`, HTTP method execution, structured `ApiError` transformation, in-flight GET request deduplication, per-token-isolated short-lived TTL caching with automatic mutation invalidation (`clearCache()` on login/logout), and configurable `forceRefresh` / `cacheTtlMs` options.
+- **Persistent Workspace Shell & Code Splitting:**
+  - `(workspace)/layout.tsx` keeps `ProtectedRoute` and `AppLayout` mounted across workspace transitions; closed-by-default drawers/modals (`QuickAiWidget`, `DocumentManagerModal`, Journey & Profile modals) load lazily via `next/dynamic(..., { ssr: false })`, and `next.config.ts` enables `optimizePackageImports: ['lucide-react']`.
 - **Client-Side Auth Guard (`ProtectedRoute`):**
   - Wraps authenticated routes (`/dashboard`, `/journeys`, etc.) to prevent unauthenticated access and cascading renders during session verification.
 - **Micro-Interactions & Optimistic Feedback:**

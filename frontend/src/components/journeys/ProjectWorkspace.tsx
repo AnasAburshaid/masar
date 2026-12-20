@@ -152,9 +152,9 @@ export function ProjectWorkspace({
     if (updates.length === 0) return;
     setBusyKey('reorder-req');
     try {
-      for (const u of updates) {
-        await requirementService.update(u.id, { order: u.order });
-      }
+      await Promise.all(
+        updates.map((u) => requirementService.update(u.id, { order: u.order }))
+      );
       await onRefresh();
     } catch (err: unknown) {
       onError(err instanceof ApiError ? err.userMessage : 'Failed to reorder requirements.');

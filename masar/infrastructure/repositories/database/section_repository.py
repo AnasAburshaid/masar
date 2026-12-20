@@ -64,6 +64,17 @@ class SqlSectionRepository(SectionRepository):
         model = self._session.get(SectionModel, section_id)
         return self._to_entity(model) if model else None
 
+    def get_by_ids(self, section_ids: list[int]) -> list[Section]:
+        unique_ids = list(dict.fromkeys(section_ids))
+        if not unique_ids:
+            return []
+        stmt = (
+            select(SectionModel)
+            .where(SectionModel.id.in_(unique_ids))
+            .order_by(SectionModel.order, SectionModel.id)
+        )
+        return [self._to_entity(m) for m in self._session.scalars(stmt).all()]
+
     def get_by_journey_id(self, journey_id: int) -> list[Section]:
         stmt = (
             select(SectionModel)
@@ -72,6 +83,17 @@ class SqlSectionRepository(SectionRepository):
         )
         models = self._session.scalars(stmt).all()
         return [self._to_entity(m) for m in models]
+
+    def get_by_journey_ids(self, journey_ids: list[int]) -> list[Section]:
+        unique_ids = list(dict.fromkeys(journey_ids))
+        if not unique_ids:
+            return []
+        stmt = (
+            select(SectionModel)
+            .where(SectionModel.journey_id.in_(unique_ids))
+            .order_by(SectionModel.journey_id, SectionModel.order, SectionModel.id)
+        )
+        return [self._to_entity(m) for m in self._session.scalars(stmt).all()]
 
     def update(self, section: Section) -> Section:
         if section.id is None:

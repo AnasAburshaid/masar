@@ -91,21 +91,16 @@ class JsonDocumentRepository(DocumentRepository):
         return document
 
     def get_by_id(self, document_id: int) -> Optional[Document]:
-        data = self._storage.load()
-        documents = data.get("documents", [])
-        for item in documents:
-            if item.get("id") == document_id:
-                return self._to_entity(item)
-        return None
+        matches = self._storage.filter_collection(
+            "documents", lambda item: item.get("id") == document_id
+        )
+        return self._to_entity(matches[0]) if matches else None
 
     def list_by_user_id(self, user_id: int) -> list[Document]:
-        data = self._storage.load()
-        documents = data.get("documents", [])
-        user_docs = [
-            self._to_entity(item)
-            for item in documents
-            if item.get("user_id") == user_id
-        ]
+        matches = self._storage.filter_collection(
+            "documents", lambda item: item.get("user_id") == user_id
+        )
+        user_docs = [self._to_entity(item) for item in matches]
         return sorted(user_docs, key=lambda d: (d.created_at, d.id or 0), reverse=True)
 
     def update(self, document: Document) -> Document:

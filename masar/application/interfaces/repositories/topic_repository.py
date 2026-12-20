@@ -20,6 +20,22 @@ class TopicRepository(ABC):
     def get_by_section_id(self, section_id: int) -> list[Topic]:
         """Retrieve all topics belonging to a section."""
 
+    def get_by_ids(self, topic_ids: list[int]) -> list[Topic]:
+        """Batch-retrieve topics by IDs (overridden by adapters)."""
+        out: list[Topic] = []
+        for tid in dict.fromkeys(topic_ids):
+            item = self.get_by_id(tid)
+            if item is not None:
+                out.append(item)
+        return out
+
+    def get_by_section_ids(self, section_ids: list[int]) -> list[Topic]:
+        """Batch-retrieve topics for multiple sections (overridden by adapters)."""
+        out: list[Topic] = []
+        for sid in dict.fromkeys(section_ids):
+            out.extend(self.get_by_section_id(sid))
+        return out
+
     @abstractmethod
     def update(self, topic: Topic) -> Topic:
         """Update an existing topic."""

@@ -83,21 +83,42 @@ class JsonTopicRepository(TopicRepository):
 
     def get_by_id(self, topic_id: int) -> Topic | None:
         """Get topic by ID."""
-        data = self._storage.load()
-        for item in data["topics"]:
-            if item.get("id") == topic_id:
-                return self._to_entity(item)
-        return None
+        matches = self._storage.filter_collection(
+            "topics", lambda item: item.get("id") == topic_id
+        )
+        return self._to_entity(matches[0]) if matches else None
+
+    def get_by_ids(self, topic_ids: list[int]) -> list[Topic]:
+        """Batch-retrieve topics by IDs."""
+        target = set(topic_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            "topics", lambda item: item.get("id") in target
+        )
+        topics = [self._to_entity(item) for item in matches]
+        topics.sort(key=lambda t: (t.order, t.id or 0))
+        return topics
 
     def get_by_section_id(self, section_id: int) -> list[Topic]:
         """Get all topics belonging to a section ordered by learning sequence."""
-        data = self._storage.load()
-        topics = [
-            self._to_entity(item)
-            for item in data["topics"]
-            if item.get("section_id") == section_id
-        ]
+        matches = self._storage.filter_collection(
+            "topics", lambda item: item.get("section_id") == section_id
+        )
+        topics = [self._to_entity(item) for item in matches]
         topics.sort(key=lambda t: (t.order, t.id or 0))
+        return topics
+
+    def get_by_section_ids(self, section_ids: list[int]) -> list[Topic]:
+        """Batch-retrieve topics for multiple sections."""
+        target = set(section_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            "topics", lambda item: item.get("section_id") in target
+        )
+        topics = [self._to_entity(item) for item in matches]
+        topics.sort(key=lambda t: (t.section_id, t.order, t.id or 0))
         return topics
 
     def update(self, topic: Topic) -> Topic:

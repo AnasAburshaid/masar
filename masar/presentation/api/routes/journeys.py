@@ -13,14 +13,19 @@ from masar.application.schemas.journey_structure import (
     FullJourneyResponseSchema,
     GenerateJourneyFromDocumentRequestSchema,
 )
-from masar.application.services import JourneyService, JourneyStructureService
+from masar.application.schemas.progress import JourneyProgressSchema
+from masar.application.services import JourneyService, JourneyStructureService, ProgressService
 from masar.domain.models import User
 from masar.presentation.api.dependencies import (
     get_current_user,
     get_journey_service,
     get_journey_structure_service,
+    get_progress_service,
 )
-from masar.presentation.api.routes._journey_mappers import to_full_journey_response
+from masar.presentation.api.routes._journey_mappers import (
+    to_full_journey_response,
+    to_section_progress_schema,
+)
 
 router = APIRouter(prefix="/journeys", tags=["Journeys"])
 
@@ -63,6 +68,46 @@ def list_journeys(
     """Retrieve learning journeys owned by the authenticated user."""
     journeys = journey_service.list_journeys(user_id=current_user.id)
     return [JourneyResponseSchema.model_validate(j) for j in journeys]
+
+
+@router.get(
+    "/progress",
+    response_model=list[JourneyProgressSchema],
+    status_code=status.HTTP_200_OK,
+    summary="Batch-retrieve progress for all learning journeys of current user",
+)
+def list_journeys_progress(
+    progress_service: Annotated[ProgressService, Depends(get_progress_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> list[JourneyProgressSchema]:
+    """Retrieve granular progress breakdowns across all journeys owned by the current user."""
+    assert current_user.id is not None
+    entries = progress_service.calculate_all_journeys_progress(current_user.id)
+    results: list[JourneyProgressSchema] = []
+    for journey, overall, section_breakdown in entries:
+        assert journey.id is not None
+        results.append(
+            JourneyProgressSchema(
+                journey_id=journey.id,
+                title=journey.title,
+                completed_topics=overall.completed_topics,
+                total_topics=overall.total_topics,
+                percentage=overall.percentage,
+                detailed_percentage=overall.detailed_percentage,
+                completed_subitems=overall.completed_subitems,
+                total_subitems=overall.total_subitems,
+                completed_modules=overall.completed_modules,
+                total_modules=overall.total_modules,
+                completed_projects=overall.completed_projects,
+                total_projects=overall.total_projects,
+                is_complete=overall.is_complete,
+                sections=[
+                    to_section_progress_schema(section, prog, items)
+                    for section, prog, items in section_breakdown
+                ],
+            )
+        )
+    return results
 
 
 @router.get(

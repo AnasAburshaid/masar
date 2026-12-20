@@ -80,6 +80,15 @@ class RevisionRepository(ABC):
     def list_flashcards(self, schedule_id: int, user_id: int) -> list[Flashcard]:
         """List a user's flashcards for a schedule, oldest first."""
 
+    def list_flashcard_counts_by_schedule_ids(
+        self, schedule_ids: list[int], user_id: int
+    ) -> dict[int, int]:
+        """Return a mapping of schedule_id -> flashcard count for a user."""
+        return {
+            sid: len(self.list_flashcards(sid, user_id))
+            for sid in dict.fromkeys(schedule_ids)
+        }
+
     @abstractmethod
     def delete_flashcard(self, flashcard_id: int, user_id: int) -> bool:
         """Delete one of the user's flashcards."""

@@ -84,7 +84,7 @@ masar/infrastructure/
   - `PBKDF2PasswordHasher` implements `PasswordHasher` using the Python standard library `hashlib.pbkdf2_hmac` with 100,000 iterations and cryptographic salts generated via `secrets.token_hex`.
   - `PyJWTTokenService` implements `TokenService` using `PyJWT` to encode/decode tokens with claims (`sub`, `exp`, `iat`).
 - **Thread-Safe Cached JSON Adapter (`JsonStorage`):**
-  - Uses per-file `threading.RLock()` synchronization, transient Windows `PermissionError` retries on atomic `os.replace`, and a stat-keyed (`mtime_ns`, `size`, `ino`) clone cache to prevent Windows concurrent write failures and eliminate repeated full-file reloads on aggregated reads.
+  - Uses per-file `threading.RLock()` synchronization, transient Windows `PermissionError` retries on atomic `os.replace`, a stat-keyed (`mtime_ns`, `size`, `ino`) snapshot cache, and targeted `read_collection()` / `filter_collection()` accessors that clone only matching records instead of all 21 collections on every read.
 - **Composite Repository Support:**
   - Multiple persistence adapters coexist in separate subpackages (`database/`, `in_memory/`, `json/`), allowing automated tests to run isolated unit tests in-memory while production uses the database engine.
 
@@ -93,12 +93,12 @@ masar/infrastructure/
 ## 5. Tools & Technologies
 
 - **Python 3.12+:** Core language runtime.
-- **SQLAlchemy 2.0:** High-performance ORM and Core SQL query builder (`Mapped`, `mapped_column`, `relationship`, `select`, `Session`).
-- **Alembic:** Database schema migrations (`alembic.ini`, `alembic/versions/` through `013_add_profile_activities.py`; revision schedules are unique per user and target with optional revision_assessment_id, revision_sessions track active review work, notifications enforce unique (user_id, schedule_id, due_cycle_at), profile_items carry structured organization/role/dates/is_current/highlights/status metadata, documents persist extraction_status/extraction_error/last_extracted_at/extracted_item_count, and profile_activities persist user-facing profile history).
+- **SQLAlchemy 2.0:** High-performance ORM and Core SQL query builder (`Mapped`, `mapped_column`, `relationship`, `select`, `Session`, `scoped_session` with `ContextVar` request-scoped isolation via `get_scoped_session` / `request_session_scope`, and SQLite `WAL` + `busy_timeout` concurrency pragmas).
+- **Alembic:** Database schema migrations (`alembic.ini`, `alembic/versions/` through `014_add_performance_indexes.py`; adding composite performance indexes alongside constraints for revision schedules, sessions, notifications, profile items, documents, and profile activities).
 - **SQLite / PostgreSQL:** Relational database backends supported via standard connection strings.
 - **PyJWT:** JSON Web Token encoding, decoding, and signature verification.
 - **`hashlib` & `secrets`:** Salted PBKDF2 cryptography.
-- **`httpx`:** Synchronous streaming HTTP client for REST API communication with OpenRouter enforcing monotonic wall-clock request deadlines (`timeout_seconds`), `Retry-After`-aware retries, automatic fallback model failover (`fallback_models`), and configurable reasoning control (`reasoning_enabled`, default `False`), with mock transport support for unit testing.
+- **`httpx`:** Synchronous streaming HTTP client for REST API communication with OpenRouter reusing a persistent pooled `httpx.Client` for TCP/TLS session reuse, enforcing monotonic wall-clock request deadlines (`timeout_seconds`), `Retry-After`-aware retries, automatic fallback model failover (`fallback_models`), and configurable reasoning control (`reasoning_enabled`, default `False`), with mock transport support for unit testing.
 - **`fpdf2`:** Pure-Python PDF document generation library (`FpdfProfilePdfRenderer`) supporting multi-page layout, page-number footers, keep-together blocks, and clickable URI annotations.
 
 ---

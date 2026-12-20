@@ -20,6 +20,15 @@ class AssessmentRepository(ABC):
     def list_assessments_by_topic(self, topic_id: int, user_id: int) -> list[Assessment]:
         """List all assessments belonging to a user for a specific topic."""
 
+    def list_assessments_by_topics(
+        self, topic_ids: list[int], user_id: int
+    ) -> list[Assessment]:
+        """Batch-list assessments belonging to a user across multiple topics."""
+        out: list[Assessment] = []
+        for tid in dict.fromkeys(topic_ids):
+            out.extend(self.list_assessments_by_topic(tid, user_id))
+        return out
+
     @abstractmethod
     def list_assessments_by_user(self, user_id: int) -> list[Assessment]:
         """List all assessments created for a specific user."""
@@ -49,3 +58,12 @@ class AssessmentRepository(ABC):
         self, assessment_id: int, user_id: int
     ) -> list[AssessmentAttempt]:
         """List all attempts by a user for a specific assessment."""
+
+    def list_attempts_by_assessments(
+        self, assessment_ids: list[int], user_id: int
+    ) -> list[AssessmentAttempt]:
+        """Batch-list attempts by a user across multiple assessments."""
+        out: list[AssessmentAttempt] = []
+        for aid in dict.fromkeys(assessment_ids):
+            out.extend(self.list_attempts_by_assessment(aid, user_id))
+        return out

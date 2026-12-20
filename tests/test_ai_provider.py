@@ -524,6 +524,82 @@ class TestOpenRouterProvider(unittest.TestCase):
         self.assertEqual(resp.content, "Fast fallback response.")
         self.assertEqual(models_tried, ["slow-primary:free", "fast-fallback:free"])
 
+    def test_provider_400_degraded_function_fails_over_to_fallback_models(self) -> None:
+        models_tried: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content.decode("utf-8"))
+            models_tried.append(body["model"])
+            if body["model"] == "nvidia/nemotron-3-ultra-550b-a55b:free":
+                return httpx.Response(
+                    status_code=400,
+                    json={
+                        "error": {
+                            "message": "Provider returned error",
+                            "code": 400,
+                            "metadata": {
+                                "raw": '{"status":400,"title":"Bad Request","detail":"Function id \'948fe171\': DEGRADED function cannot be invoked"}',
+                                "provider_name": "Nvidia",
+                                "is_byok": False,
+                            },
+                        }
+                    },
+                )
+            return httpx.Response(
+                status_code=200,
+                json={
+                    "model": body["model"],
+                    "choices": [
+                        {
+                            "message": {"role": "assistant", "content": "Recovered from degraded Nvidia node."},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                },
+            )
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            default_model="nvidia/nemotron-3-ultra-550b-a55b:free",
+            fallback_models=("nvidia/nemotron-3.5-lightning:free", "openrouter/free"),
+            http_client=client,
+            max_retries=1,
+            retry_delay_seconds=0.0,
+        )
+        resp = provider.complete("Degraded upstream test")
+        self.assertEqual(resp.content, "Recovered from degraded Nvidia node.")
+        self.assertEqual(
+            models_tried,
+            [
+                "nvidia/nemotron-3-ultra-550b-a55b:free",
+                "nvidia/nemotron-3.5-lightning:free",
+            ],
+        )
+
+    def test_non_provider_400_bad_request_does_not_try_fallback_models(self) -> None:
+        models_tried: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content.decode("utf-8"))
+            models_tried.append(body["model"])
+            return httpx.Response(
+                status_code=400,
+                json={"error": {"message": "Invalid temperature parameter"}},
+            )
+
+        client = self._create_mock_client(handler)
+        provider = OpenRouterProvider(
+            api_key="test-key",
+            default_model="primary:free",
+            fallback_models=("fallback:free",),
+            http_client=client,
+            retry_delay_seconds=0.0,
+        )
+        with self.assertRaises(AIProviderError):
+            provider.complete("Invalid payload test")
+        self.assertEqual(models_tried, ["primary:free"])
+
 
 if __name__ == "__main__":
     unittest.main()

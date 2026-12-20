@@ -152,7 +152,7 @@ function renderInlineText(text: string): React.ReactNode[] {
   return tokens.length > 0 ? tokens : [text];
 }
 
-export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) => {
+export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(({ content }) => {
   const safeContent = typeof content === 'string' ? content : String(content ?? '');
   const blocks: React.ReactNode[] = [];
   const lines = safeContent.split('\n');
@@ -366,4 +366,5 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
   }
 
   return <div className="space-y-1 min-w-0 max-w-full">{blocks}</div>;
-};
+});
+MarkdownRenderer.displayName = 'MarkdownRenderer';

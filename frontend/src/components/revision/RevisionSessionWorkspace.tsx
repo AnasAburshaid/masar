@@ -103,7 +103,7 @@ export function RevisionSessionWorkspace({
     setSession(null);
     setSelectedSelfOutcome('');
 
-    const { cardsRes, quizRes, histRes } = await fetchTargetMaterial(true);
+    const { cardsRes, quizRes, histRes } = await fetchTargetMaterial(false);
 
     if (cardsRes.status === 'fulfilled') {
       setCards(cardsRes.value);

@@ -195,32 +195,62 @@ class JsonAssessmentRepository(AssessmentRepository):
         return assessment
 
     def get_assessment_by_id(self, assessment_id: int) -> Assessment | None:
-        data = self._storage.load()
-        questions = data.get("assessment_questions", [])
-        for item in data.get("assessments", []):
-            if item.get("id") == assessment_id:
-                return self._to_assessment_entity(item, questions)
-        return None
+        matches = self._storage.filter_collection(
+            "assessments", lambda item: item.get("id") == assessment_id
+        )
+        if not matches:
+            return None
+        questions = self._storage.filter_collection(
+            "assessment_questions", lambda q: q.get("assessment_id") == assessment_id
+        )
+        return self._to_assessment_entity(matches[0], questions)
 
     def list_assessments_by_topic(self, topic_id: int, user_id: int) -> list[Assessment]:
-        data = self._storage.load()
-        questions = data.get("assessment_questions", [])
-        items = [
-            self._to_assessment_entity(item, questions)
-            for item in data.get("assessments", [])
-            if item.get("topic_id") == topic_id and item.get("user_id") == user_id
-        ]
+        matches = self._storage.filter_collection(
+            "assessments",
+            lambda item: item.get("topic_id") == topic_id and item.get("user_id") == user_id,
+        )
+        if not matches:
+            return []
+        aid_set = {m.get("id") for m in matches}
+        questions = self._storage.filter_collection(
+            "assessment_questions", lambda q: q.get("assessment_id") in aid_set
+        )
+        items = [self._to_assessment_entity(item, questions) for item in matches]
+        items.sort(key=lambda a: (a.created_at, a.id or 0), reverse=True)
+        return items
+
+    def list_assessments_by_topics(
+        self, topic_ids: list[int], user_id: int
+    ) -> list[Assessment]:
+        target = set(topic_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            "assessments",
+            lambda item: item.get("topic_id") in target and item.get("user_id") == user_id,
+        )
+        if not matches:
+            return []
+        aid_set = {m.get("id") for m in matches}
+        questions = self._storage.filter_collection(
+            "assessment_questions", lambda q: q.get("assessment_id") in aid_set
+        )
+        items = [self._to_assessment_entity(item, questions) for item in matches]
         items.sort(key=lambda a: (a.created_at, a.id or 0), reverse=True)
         return items
 
     def list_assessments_by_user(self, user_id: int) -> list[Assessment]:
-        data = self._storage.load()
-        questions = data.get("assessment_questions", [])
-        items = [
-            self._to_assessment_entity(item, questions)
-            for item in data.get("assessments", [])
-            if item.get("user_id") == user_id
-        ]
+        matches = self._storage.filter_collection(
+            "assessments", lambda item: item.get("user_id") == user_id
+        )
+        if not matches:
+            return []
+        aid_set = {m.get("id") for m in matches}
+        questions = self._storage.filter_collection(
+            "assessment_questions", lambda q: q.get("assessment_id") in aid_set
+        )
+        items = [self._to_assessment_entity(item, questions) for item in matches]
         items.sort(key=lambda a: (a.created_at, a.id or 0), reverse=True)
         return items
 
@@ -319,12 +349,15 @@ class JsonAssessmentRepository(AssessmentRepository):
         return attempt
 
     def get_attempt_by_id(self, attempt_id: int) -> AssessmentAttempt | None:
-        data = self._storage.load()
-        answers = data.get("attempt_answers", [])
-        for item in data.get("assessment_attempts", []):
-            if item.get("id") == attempt_id:
-                return self._to_attempt_entity(item, answers)
-        return None
+        matches = self._storage.filter_collection(
+            "assessment_attempts", lambda item: item.get("id") == attempt_id
+        )
+        if not matches:
+            return None
+        answers = self._storage.filter_collection(
+            "attempt_answers", lambda a: a.get("attempt_id") == attempt_id
+        )
+        return self._to_attempt_entity(matches[0], answers)
 
     def update_attempt(self, attempt: AssessmentAttempt) -> AssessmentAttempt:
         if attempt.id is None:
@@ -361,12 +394,38 @@ class JsonAssessmentRepository(AssessmentRepository):
     def list_attempts_by_assessment(
         self, assessment_id: int, user_id: int
     ) -> list[AssessmentAttempt]:
-        data = self._storage.load()
-        answers = data.get("attempt_answers", [])
-        items = [
-            self._to_attempt_entity(item, answers)
-            for item in data.get("assessment_attempts", [])
-            if item.get("assessment_id") == assessment_id and item.get("user_id") == user_id
-        ]
+        matches = self._storage.filter_collection(
+            "assessment_attempts",
+            lambda item: item.get("assessment_id") == assessment_id
+            and item.get("user_id") == user_id,
+        )
+        if not matches:
+            return []
+        att_ids = {m.get("id") for m in matches}
+        answers = self._storage.filter_collection(
+            "attempt_answers", lambda a: a.get("attempt_id") in att_ids
+        )
+        items = [self._to_attempt_entity(item, answers) for item in matches]
+        items.sort(key=lambda att: (att.created_at, att.id or 0), reverse=True)
+        return items
+
+    def list_attempts_by_assessments(
+        self, assessment_ids: list[int], user_id: int
+    ) -> list[AssessmentAttempt]:
+        target = set(assessment_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            "assessment_attempts",
+            lambda item: item.get("assessment_id") in target
+            and item.get("user_id") == user_id,
+        )
+        if not matches:
+            return []
+        att_ids = {m.get("id") for m in matches}
+        answers = self._storage.filter_collection(
+            "attempt_answers", lambda a: a.get("attempt_id") in att_ids
+        )
+        items = [self._to_attempt_entity(item, answers) for item in matches]
         items.sort(key=lambda att: (att.created_at, att.id or 0), reverse=True)
         return items

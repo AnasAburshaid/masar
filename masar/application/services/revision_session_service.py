@@ -82,54 +82,65 @@ class RevisionSessionService:
         due_schedules = self._revision_service.list_due_revisions(
             user_id, as_of=as_of, journey_id=journey_id
         )
-        journey_cache: dict[int, Journey | None] = {}
-        section_cache: dict[int, Section | None] = {}
-        topic_cache: dict[int, Topic | None] = {}
+        if not due_schedules:
+            return []
+
+        journey_ids = list(dict.fromkeys(s.journey_id for s in due_schedules))
+        topic_ids = list(
+            dict.fromkeys(
+                s.target_id for s in due_schedules if s.target_type == TARGET_TYPE_TOPIC
+            )
+        )
+        section_ids = [
+            s.target_id for s in due_schedules if s.target_type != TARGET_TYPE_TOPIC
+        ]
+
+        journey_cache = {
+            j.id: j for j in self._journey_repo.get_by_ids(journey_ids) if j.id is not None
+        }
+        topic_cache = {
+            t.id: t for t in self._topic_repo.get_by_ids(topic_ids) if t.id is not None
+        }
+        all_section_ids = list(
+            dict.fromkeys(section_ids + [t.section_id for t in topic_cache.values()])
+        )
+        section_cache = {
+            sec.id: sec
+            for sec in self._section_repo.get_by_ids(all_section_ids)
+            if sec.id is not None
+        }
+        schedule_ids = [s.id for s in due_schedules if s.id is not None]
+        flashcard_counts = (
+            self._revision_repo.list_flashcard_counts_by_schedule_ids(schedule_ids, user_id)
+            if schedule_ids
+            else {}
+        )
+
         summaries: list[DueRevisionSummary] = []
         for schedule in due_schedules:
-            if schedule.journey_id not in journey_cache:
-                journey_cache[schedule.journey_id] = self._journey_repo.get_by_id(
-                    schedule.journey_id
-                )
-            journey = journey_cache[schedule.journey_id]
+            journey = journey_cache.get(schedule.journey_id)
             journey_title = journey.title if journey else ""
             section_title: str | None = None
             target_title = ""
 
             if schedule.target_type == TARGET_TYPE_TOPIC:
-                if schedule.target_id not in topic_cache:
-                    topic_cache[schedule.target_id] = self._topic_repo.get_by_id(
-                        schedule.target_id
-                    )
-                topic = topic_cache[schedule.target_id]
+                topic = topic_cache.get(schedule.target_id)
                 target_title = topic.title if topic else f"Topic #{schedule.target_id}"
                 if topic is not None:
-                    if topic.section_id not in section_cache:
-                        section_cache[topic.section_id] = self._section_repo.get_by_id(
-                            topic.section_id
-                        )
-                    sec = section_cache[topic.section_id]
+                    sec = section_cache.get(topic.section_id)
                     section_title = sec.title if sec else None
             else:
-                if schedule.target_id not in section_cache:
-                    section_cache[schedule.target_id] = self._section_repo.get_by_id(
-                        schedule.target_id
-                    )
-                sec = section_cache[schedule.target_id]
+                sec = section_cache.get(schedule.target_id)
                 target_title = sec.title if sec else f"Section #{schedule.target_id}"
 
-            cards = (
-                self._revision_repo.list_flashcards(schedule.id, user_id)
-                if schedule.id is not None
-                else []
-            )
+            card_count = flashcard_counts.get(schedule.id, 0) if schedule.id is not None else 0
             summaries.append(
                 DueRevisionSummary(
                     schedule=schedule,
                     target_title=target_title,
                     section_title=section_title,
                     journey_title=journey_title,
-                    has_flashcards=len(cards) > 0,
+                    has_flashcards=card_count > 0,
                     has_quiz=schedule.revision_assessment_id is not None,
                 )
             )

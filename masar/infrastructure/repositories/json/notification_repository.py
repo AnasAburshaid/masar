@@ -96,8 +96,57 @@ class JsonNotificationRepository(NotificationRepository):
     def exists_for_due_cycle(
         self, user_id: int, schedule_id: int, due_cycle_at: datetime
     ) -> bool:
-        items = self._storage.load().get(NOTIFICATIONS_KEY, [])
-        return any(self._matches_cycle(i, user_id, schedule_id, due_cycle_at) for i in items)
+        matches = self._storage.filter_collection(
+            NOTIFICATIONS_KEY,
+            lambda i: i.get("user_id") == user_id and i.get("schedule_id") == schedule_id,
+        )
+        return any(self._matches_cycle(i, user_id, schedule_id, due_cycle_at) for i in matches)
+
+    def list_existing_due_keys(
+        self, schedule_ids: list[int]
+    ) -> set[tuple[int, int, datetime]]:
+        target = set(schedule_ids)
+        if not target:
+            return set()
+        matches = self._storage.filter_collection(
+            NOTIFICATIONS_KEY,
+            lambda i: i.get("schedule_id") in target and bool(i.get("due_cycle_at")),
+        )
+        keys: set[tuple[int, int, datetime]] = set()
+        for item in matches:
+            sid = item.get("schedule_id")
+            raw_dt = item.get("due_cycle_at")
+            if sid is not None and raw_dt:
+                keys.add((int(item["user_id"]), int(sid), _dt(raw_dt)))
+        return keys
+
+    def add_many(self, notifications: list[Notification]) -> list[Notification]:
+        if not notifications:
+            return []
+        data = self._storage.load()
+        items = data.get(NOTIFICATIONS_KEY, [])
+        next_id = max((int(i["id"]) for i in items), default=0) + 1
+        created: list[Notification] = []
+        for n in notifications:
+            if (
+                n.schedule_id is not None
+                and n.due_cycle_at is not None
+                and any(
+                    self._matches_cycle(i, n.user_id, n.schedule_id, n.due_cycle_at)
+                    for i in items
+                )
+            ):
+                raise DuplicateNotificationError(
+                    "A notification for this due revision cycle already exists."
+                )
+            if n.id is None:
+                n.id = next_id
+                next_id += 1
+            items.append(self._to_dict(n))
+            created.append(n)
+        data[NOTIFICATIONS_KEY] = items
+        self._storage.save(data)
+        return created
 
     def add(self, notification: Notification) -> Notification:
         data = self._storage.load()
@@ -126,28 +175,29 @@ class JsonNotificationRepository(NotificationRepository):
         return notification
 
     def get_by_id(self, notification_id: int) -> Notification | None:
-        for item in self._storage.load().get(NOTIFICATIONS_KEY, []):
-            if item.get("id") == notification_id:
-                return self._from_dict(item)
-        return None
+        matches = self._storage.filter_collection(
+            NOTIFICATIONS_KEY, lambda item: item.get("id") == notification_id
+        )
+        return self._from_dict(matches[0]) if matches else None
 
     def list_by_user(
         self, user_id: int, *, unread_only: bool = False
     ) -> list[Notification]:
-        items = [
-            self._from_dict(i)
-            for i in self._storage.load().get(NOTIFICATIONS_KEY, [])
-            if i.get("user_id") == user_id and (not unread_only or not i.get("is_read", False))
-        ]
+        matches = self._storage.filter_collection(
+            NOTIFICATIONS_KEY,
+            lambda i: i.get("user_id") == user_id
+            and (not unread_only or not i.get("is_read", False)),
+        )
+        items = [self._from_dict(i) for i in matches]
         items.sort(key=lambda n: (n.created_at, n.id or 0), reverse=True)
         return items
 
     def count_unread(self, user_id: int) -> int:
-        return sum(
-            1
-            for i in self._storage.load().get(NOTIFICATIONS_KEY, [])
-            if i.get("user_id") == user_id and not i.get("is_read", False)
+        matches = self._storage.filter_collection(
+            NOTIFICATIONS_KEY,
+            lambda i: i.get("user_id") == user_id and not i.get("is_read", False),
         )
+        return len(matches)
 
     def update(self, notification: Notification) -> Notification:
         data = self._storage.load()

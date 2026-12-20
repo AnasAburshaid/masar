@@ -1,11 +1,11 @@
 """FastAPI application factory and configuration for Masar."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -67,20 +67,12 @@ _logger = logging.getLogger(__name__)
 
 
 def _execute_due_revision_scan(fastapi_app: FastAPI, active_settings: Settings) -> None:
-    """Run one due-revision detection cycle using an isolated session when on SQL DB."""
-    if (
-        active_settings.storage_type in ("database", "postgres")
-        and ":memory:" not in active_settings.database_url
-    ):
-        from masar.container import build_notification_service
+    """Run one due-revision detection cycle using an isolated request session scope."""
+    if active_settings.storage_type in ("database", "postgres"):
+        from masar.container import db_request_scope
 
-        scoped_service = build_notification_service(settings=active_settings)
-        try:
-            scoped_service.scan_due_revisions_and_notify()
-        finally:
-            session = getattr(scoped_service._notification_repo, "_session", None)
-            if session is not None:
-                session.close()
+        with db_request_scope():
+            fastapi_app.state.notification_service.scan_due_revisions_and_notify()
         return
 
     fastapi_app.state.notification_service.scan_due_revisions_and_notify()
@@ -105,20 +97,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             while True:
                 try:
                     await asyncio.sleep(active_settings.revision_check_interval_seconds)
-                    if active_settings.storage_type in ("database", "postgres"):
-                        await asyncio.to_thread(
-                            _execute_due_revision_scan, fastapi_app, active_settings
-                        )
-                    else:
-                        _execute_due_revision_scan(fastapi_app, active_settings)
+                    await asyncio.to_thread(
+                        _execute_due_revision_scan, fastapi_app, active_settings
+                    )
                 except asyncio.CancelledError:
                     raise
                 except Exception:
                     _logger.exception("Background due-revision scan failed.")
 
-        # Initial startup scan before periodic loop begins.
+        # Initial startup scan off the event loop before periodic loop begins.
         try:
-            _execute_due_revision_scan(fastapi_app, active_settings)
+            await asyncio.to_thread(
+                _execute_due_revision_scan, fastapi_app, active_settings
+            )
         except Exception:
             _logger.exception("Initial startup due-revision scan failed.")
 
@@ -147,6 +138,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
         expose_headers=["Content-Disposition"],
     )
+
+    if active_settings.storage_type in ("database", "postgres"):
+        from masar.container import async_db_request_scope
+
+        @app.middleware("http")
+        async def _db_request_session_middleware(
+            request: Request,
+            call_next: Callable[[Request], Awaitable[Response]],
+        ) -> Response:
+            async with async_db_request_scope():
+                return await call_next(request)
 
     # Register domain exception handlers
     @app.exception_handler(EntityNotFoundError)

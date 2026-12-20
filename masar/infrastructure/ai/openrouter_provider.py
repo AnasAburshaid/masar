@@ -41,6 +41,7 @@ class OpenRouterProvider(AIProvider):
         self._default_temperature = default_temperature
         self._default_max_tokens = default_max_tokens
         self._client = http_client
+        self._owned_client: Optional[httpx.Client] = None
         self._max_retries = max(0, max_retries)
         self._retry_delay_seconds = max(0.0, retry_delay_seconds)
         self._reasoning_enabled = reasoning_enabled
@@ -57,14 +58,22 @@ class OpenRouterProvider(AIProvider):
     def _get_client(self) -> httpx.Client:
         if self._client is not None:
             return self._client
-        return httpx.Client(
-            timeout=httpx.Timeout(
-                connect=min(10.0, self._timeout_seconds),
-                read=self._timeout_seconds,
-                write=min(15.0, self._timeout_seconds),
-                pool=10.0,
+        if self._owned_client is None or self._owned_client.is_closed:
+            self._owned_client = httpx.Client(
+                timeout=httpx.Timeout(
+                    connect=min(10.0, self._timeout_seconds),
+                    read=self._timeout_seconds,
+                    write=min(15.0, self._timeout_seconds),
+                    pool=10.0,
+                )
             )
-        )
+        return self._owned_client
+
+    def close(self) -> None:
+        """Close the internal pooled HTTP client if initialized."""
+        if self._owned_client is not None and not self._owned_client.is_closed:
+            self._owned_client.close()
+            self._owned_client = None
 
     @staticmethod
     def _extract_content_text(message: dict[str, Any]) -> str:
@@ -83,6 +92,7 @@ class OpenRouterProvider(AIProvider):
         return str(raw_content).strip()
 
     @staticmethod
+    @staticmethod
     def _extract_provider_error(data: Any) -> Optional[tuple[Optional[int], str]]:
         """Extract error code and message when OpenRouter embeds an error object in JSON."""
         if not isinstance(data, dict) or "error" not in data or not data["error"]:
@@ -94,6 +104,48 @@ class OpenRouterProvider(AIProvider):
             msg = str(err.get("message") or err)
             return parsed_code, msg
         return None, str(err)
+
+    @staticmethod
+    def _is_retryable_upstream_error(status_code: int, response_text: str) -> bool:
+        """Return True when a failing HTTP status reflects upstream provider unavailability."""
+        if status_code >= 500 or status_code in (408, 429):
+            return True
+        if status_code not in (400, 404) or not response_text:
+            return False
+
+        try:
+            parsed = json.loads(response_text)
+        except (ValueError, TypeError):
+            parsed = None
+
+        if isinstance(parsed, dict) and isinstance(parsed.get("error"), dict):
+            err = parsed["error"]
+            meta = err.get("metadata")
+            if isinstance(meta, dict) and meta.get("provider_name"):
+                return True
+            haystack = " ".join(
+                part
+                for part in (
+                    str(err.get("message") or ""),
+                    str(meta.get("raw") or "") if isinstance(meta, dict) else "",
+                )
+                if part
+            ).lower()
+        else:
+            haystack = response_text.lower()
+
+        return any(
+            marker in haystack
+            for marker in (
+                "provider returned error",
+                "degraded function",
+                "cannot be invoked",
+                "service unavailable",
+                "temporarily unavailable",
+                "no endpoints found",
+                "overloaded",
+            )
+        )
 
     def _compute_retry_delay(
         self,
@@ -224,8 +276,6 @@ class OpenRouterProvider(AIProvider):
 
         endpoint = f"{self._base_url}/chat/completions"
 
-        # Determine whether client is externally owned or locally instantiated
-        external_client = self._client is not None
         attempts = max_retries + 1
 
         for attempt in range(attempts):
@@ -267,9 +317,6 @@ class OpenRouterProvider(AIProvider):
                         time.sleep(delay)
                     continue
                 raise AIProviderError(f"Network error communicating with AI provider: {exc}") from exc
-            finally:
-                if not external_client:
-                    client.close()
 
             response_text = raw_body.decode("utf-8", errors="replace")
 
@@ -294,7 +341,7 @@ class OpenRouterProvider(AIProvider):
                 err = AIProviderError(
                     f"AI provider returned error (HTTP {status_code}): {response_text}"
                 )
-                if status_code < 500:
+                if not self._is_retryable_upstream_error(status_code, response_text):
                     setattr(err, "retryable_fallback", False)
                 raise err
 

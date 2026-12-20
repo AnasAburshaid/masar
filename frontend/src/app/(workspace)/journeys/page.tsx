@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { AppLayout } from '@/components/layout/AppLayout';
 import {
   Map,
   Plus,
@@ -23,12 +22,21 @@ import {
   Tabs,
   type TabItem,
 } from '@/components/ui';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { JourneyCatalogCard } from '@/components/journeys/JourneyCatalogCard';
-import {
-  JourneyDeleteModal,
-  JourneyFormModal,
-  JourneyImportModal,
-} from '@/components/journeys/JourneyCatalogModals';
+
+const JourneyFormModal = dynamic(
+  () => import('@/components/journeys/JourneyCatalogModals').then((m) => m.JourneyFormModal),
+  { ssr: false }
+);
+const JourneyDeleteModal = dynamic(
+  () => import('@/components/journeys/JourneyCatalogModals').then((m) => m.JourneyDeleteModal),
+  { ssr: false }
+);
+const JourneyImportModal = dynamic(
+  () => import('@/components/journeys/JourneyCatalogModals').then((m) => m.JourneyImportModal),
+  { ssr: false }
+);
 import { journeyService } from '@/services/api/journeys';
 import { progressService } from '@/services/api/progress';
 import { ApiError } from '@/services/api/errors';
@@ -57,21 +65,17 @@ function JourneysContent() {
   const [deletingJourney, setDeletingJourney] = useState<Journey | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
-  const loadJourneys = useCallback(async () => {
+  const loadJourneys = useCallback(async (forceRefresh = false) => {
     setErrorMessage(null);
     try {
-      const data = await journeyService.listJourneys();
+      const [data, progressList] = await Promise.all([
+        journeyService.listJourneys(),
+        progressService.listAllJourneyProgress(forceRefresh).catch(() => [] as JourneyProgress[]),
+      ]);
       setJourneys(data);
-
-      const entries = await Promise.all(
-        data.map(async (j) => {
-          const p = await progressService.getJourneyProgress(j.id).catch(() => null);
-          return [j.id, p] as const;
-        })
-      );
       const map: Record<number, JourneyProgress> = {};
-      for (const [id, p] of entries) {
-        if (p) map[id] = p;
+      for (const p of progressList) {
+        map[p.journey_id] = p;
       }
       setProgressByJourney(map);
     } catch (err: unknown) {
@@ -82,42 +86,10 @@ function JourneysContent() {
   }, []);
 
   useEffect(() => {
-    let isCancelled = false;
-
-    async function initLoad() {
-      try {
-        const data = await journeyService.listJourneys();
-        if (isCancelled) return;
-        setJourneys(data);
-
-        const entries = await Promise.all(
-          data.map(async (j) => {
-            const p = await progressService.getJourneyProgress(j.id).catch(() => null);
-            return [j.id, p] as const;
-          })
-        );
-        if (isCancelled) return;
-        const map: Record<number, JourneyProgress> = {};
-        for (const [id, p] of entries) {
-          if (p) map[id] = p;
-        }
-        setProgressByJourney(map);
-      } catch (err: unknown) {
-        if (!isCancelled) {
-          setErrorMessage(err instanceof ApiError ? err.userMessage : 'Failed to load journeys.');
-        }
-      } finally {
-        if (!isCancelled) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void initLoad();
-    return () => {
-      isCancelled = true;
-    };
-  }, []);
+    queueMicrotask(() => {
+      void loadJourneys(false);
+    });
+  }, [loadJourneys]);
 
   const summary = useMemo(
     () => computeJourneyListSummary(journeys, progressByJourney),
@@ -310,16 +282,18 @@ function JourneysContent() {
             setIsFormOpen(false);
             setEditingJourney(null);
           }}
-          onSaved={loadJourneys}
+          onSaved={() => loadJourneys(true)}
         />
       )}
 
-      <JourneyDeleteModal
-        journey={deletingJourney}
-        onClose={() => setDeletingJourney(null)}
-        onDeleted={loadJourneys}
-        onError={(msg) => setErrorMessage(msg)}
-      />
+      {deletingJourney !== null && (
+        <JourneyDeleteModal
+          journey={deletingJourney}
+          onClose={() => setDeletingJourney(null)}
+          onDeleted={() => loadJourneys(true)}
+          onError={(msg) => setErrorMessage(msg)}
+        />
+      )}
 
       {isImportOpen && (
         <JourneyImportModal
@@ -334,9 +308,7 @@ function JourneysContent() {
 export default function JourneysPage() {
   return (
     <ProtectedRoute>
-      <AppLayout>
-        <JourneysContent />
-      </AppLayout>
+      <JourneysContent />
     </ProtectedRoute>
   );
 }

@@ -71,20 +71,28 @@ class JsonProjectRequirementRepository(ProjectRequirementRepository):
         return requirement
 
     def get_by_id(self, requirement_id: int) -> ProjectRequirement | None:
-        data = self._storage.load()
-        for entry in data[self._COLLECTION]:
-            if entry.get("id") == requirement_id:
-                return self._to_entity(entry)
-        return None
+        matches = self._storage.filter_collection(
+            self._COLLECTION, lambda entry: entry.get("id") == requirement_id
+        )
+        return self._to_entity(matches[0]) if matches else None
 
     def get_by_topic_id(self, topic_id: int) -> list[ProjectRequirement]:
-        data = self._storage.load()
-        requirements = [
-            self._to_entity(entry)
-            for entry in data[self._COLLECTION]
-            if entry.get("topic_id") == topic_id
-        ]
+        matches = self._storage.filter_collection(
+            self._COLLECTION, lambda entry: entry.get("topic_id") == topic_id
+        )
+        requirements = [self._to_entity(entry) for entry in matches]
         requirements.sort(key=lambda item: (item.order, item.id or 0))
+        return requirements
+
+    def get_by_topic_ids(self, topic_ids: list[int]) -> list[ProjectRequirement]:
+        target = set(topic_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            self._COLLECTION, lambda entry: entry.get("topic_id") in target
+        )
+        requirements = [self._to_entity(entry) for entry in matches]
+        requirements.sort(key=lambda item: (item.topic_id, item.order, item.id or 0))
         return requirements
 
     def update(self, requirement: ProjectRequirement) -> ProjectRequirement:

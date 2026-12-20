@@ -1,5 +1,6 @@
 """JSON file storage implementation."""
 
+from collections.abc import Callable
 import json
 import os
 import threading
@@ -109,70 +110,94 @@ class JsonStorage:
         assert last_err is not None
         raise last_err
 
+    def _load_cached_locked(self) -> dict[str, list[dict[str, Any]]]:
+        """Return the cached JSON snapshot inside the active lock without full-tree cloning."""
+        if not self.file_path.exists():
+            _DATA_CACHE.pop(self.file_path, None)
+            return {key: [] for key in DEFAULT_SCHEMA}
+
+        try:
+            stat = self.file_path.stat()
+            cached = _DATA_CACHE.get(self.file_path)
+            if (
+                cached is not None
+                and cached[0] == stat.st_mtime_ns
+                and cached[1] == stat.st_size
+                and cached[2] == stat.st_ino
+            ):
+                return cached[3]
+        except OSError:
+            pass
+
+        try:
+            content = self._read_text_with_retry()
+        except OSError as err:
+            raise StorageAccessError(
+                f"Cannot read storage file at '{self.file_path}': {err}"
+            ) from err
+
+        try:
+            data = json.loads(content)
+        except json.JSONDecodeError as err:
+            raise CorruptedStorageError(
+                f"Corrupted or invalid JSON data in '{self.file_path}': {err}"
+            ) from err
+
+        if not isinstance(data, dict):
+            raise CorruptedStorageError(
+                f"Corrupted or invalid JSON data in '{self.file_path}': root element must be an object."
+            )
+
+        # Ensure all collections are present
+        for key in DEFAULT_SCHEMA:
+            if key not in data or not isinstance(data[key], list):
+                data[key] = []
+
+        try:
+            validate_storage_data(data)
+        except PydanticValidationError as err:
+            raise CorruptedStorageError(
+                f"Corrupted or invalid schema in storage file '{self.file_path}': {err}"
+            ) from err
+
+        try:
+            stat = self.file_path.stat()
+            _DATA_CACHE[self.file_path] = (
+                stat.st_mtime_ns,
+                stat.st_size,
+                stat.st_ino,
+                data,
+            )
+        except OSError:
+            pass
+
+        return data
+
     def load(self) -> dict[str, list[dict[str, Any]]]:
-        """Load data from the JSON file (using stat-validated snapshot cache) or return blank."""
+        """Load a mutable snapshot of all collections from JSON storage."""
         lock = _get_file_lock(self.file_path)
         with lock:
-            if not self.file_path.exists():
-                _DATA_CACHE.pop(self.file_path, None)
-                return {key: [] for key in DEFAULT_SCHEMA}
+            return _clone_json_value(self._load_cached_locked())  # type: ignore[no-any-return]
 
-            try:
-                stat = self.file_path.stat()
-                cached = _DATA_CACHE.get(self.file_path)
-                if (
-                    cached is not None
-                    and cached[0] == stat.st_mtime_ns
-                    and cached[1] == stat.st_size
-                    and cached[2] == stat.st_ino
-                ):
-                    return _clone_json_value(cached[3])  # type: ignore[no-any-return]
-            except OSError:
-                pass
+    def read_collection(self, collection_name: str) -> list[dict[str, Any]]:
+        """Read and clone only the requested collection instead of all 21 collections."""
+        lock = _get_file_lock(self.file_path)
+        with lock:
+            snapshot = self._load_cached_locked()
+            items = snapshot.get(collection_name, [])
+            return _clone_json_value(items)  # type: ignore[no-any-return]
 
-            try:
-                content = self._read_text_with_retry()
-            except OSError as err:
-                raise StorageAccessError(
-                    f"Cannot read storage file at '{self.file_path}': {err}"
-                ) from err
-
-            try:
-                data = json.loads(content)
-            except json.JSONDecodeError as err:
-                raise CorruptedStorageError(
-                    f"Corrupted or invalid JSON data in '{self.file_path}': {err}"
-                ) from err
-
-            if not isinstance(data, dict):
-                raise CorruptedStorageError(
-                    f"Corrupted or invalid JSON data in '{self.file_path}': root element must be an object."
-                )
-
-            # Ensure all collections are present
-            for key in DEFAULT_SCHEMA:
-                if key not in data or not isinstance(data[key], list):
-                    data[key] = []
-
-            try:
-                validate_storage_data(data)
-            except PydanticValidationError as err:
-                raise CorruptedStorageError(
-                    f"Corrupted or invalid schema in storage file '{self.file_path}': {err}"
-                ) from err
-
-            try:
-                stat = self.file_path.stat()
-                _DATA_CACHE[self.file_path] = (
-                    stat.st_mtime_ns,
-                    stat.st_size,
-                    stat.st_ino,
-                    _clone_json_value(data),
-                )
-            except OSError:
-                pass
-
-            return data
+    def filter_collection(
+        self,
+        collection_name: str,
+        predicate: Callable[[dict[str, Any]], bool],
+    ) -> list[dict[str, Any]]:
+        """Filter a collection under lock and clone only the matching records."""
+        lock = _get_file_lock(self.file_path)
+        with lock:
+            snapshot = self._load_cached_locked()
+            items = snapshot.get(collection_name, [])
+            return [_clone_json_value(item) for item in items if predicate(item)]
 
     def save(self, data: dict[str, list[dict[str, Any]]]) -> None:
         """Atomically persist data to the JSON file under a per-path thread lock."""

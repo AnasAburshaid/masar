@@ -1,5 +1,6 @@
 """Adaptive learning recommendations and knowledge gap analysis service."""
 
+from collections import defaultdict
 from typing import Any, Optional
 import json
 import re
@@ -13,11 +14,13 @@ from masar.application.services.section_service import SectionService
 from masar.application.services.topic_service import TopicService
 from masar.domain.exceptions.base import InvalidIdError
 from masar.domain.models.ai import ChatMessage
+from masar.domain.models.note import Note
 from masar.domain.models.recommendation import (
     AdaptiveLearningSummary,
     KnowledgeGap,
     Recommendation,
 )
+from masar.domain.models.topic import Topic
 
 
 class RecommendationService:
@@ -48,12 +51,40 @@ class RecommendationService:
         if user_id <= 0:
             raise InvalidIdError("User ID must be a positive integer.")
 
-        # 1. Fetch user's journeys
-        all_journeys = self._journey_service.list_journeys(user_id=user_id)
+        # 1. Batch-load user journeys, progress, sections, topics, and notes in O(1) queries
         if journey_id is not None:
-            journeys = [j for j in all_journeys if j.id == journey_id]
+            all_journeys = self._journey_service.list_journeys(user_id=user_id)
+            target_journeys = [j for j in all_journeys if j.id == journey_id]
+            journey_entries = [
+                self._progress_service.calculate_journey_granular_progress(j.id, user_id=user_id)
+                for j in target_journeys
+                if j.id is not None
+            ]
         else:
-            journeys = all_journeys
+            journey_entries = self._progress_service.calculate_all_journeys_progress(user_id)
+
+        all_section_ids: list[int] = [
+            sec.id
+            for _, _, sec_entries in journey_entries
+            for sec, _, _ in sec_entries
+            if sec.id is not None
+        ]
+        all_topics = (
+            self._topic_service._topic_repository.get_by_section_ids(all_section_ids)
+            if all_section_ids
+            else []
+        )
+        topics_by_section: dict[int, list[Topic]] = defaultdict(list)
+        all_topic_ids: list[int] = []
+        for topic in all_topics:
+            topics_by_section[topic.section_id].append(topic)
+            if topic.id is not None:
+                all_topic_ids.append(topic.id)
+
+        notes_by_topic: dict[int, list[Note]] = defaultdict(list)
+        if all_topic_ids:
+            for note in self._note_service._note_repository.get_by_topic_ids(all_topic_ids):
+                notes_by_topic[note.topic_id].append(note)
 
         total_completed = 0
         total_in_progress = 0
@@ -63,30 +94,27 @@ class RecommendationService:
 
         all_topic_names: set[str] = set()
 
-        for journey in journeys:
+        for journey, progress, section_entries in journey_entries:
             if journey.id is None:
                 continue
 
             active_titles.append(journey.title)
-            progress = self._progress_service.calculate_journey_progress(journey.id, user_id=user_id)
             total_completed += progress.completed_topics
             total_in_progress += (progress.total_topics - progress.completed_topics)
 
-            sections = self._section_service.list_sections(journey_id=journey.id, user_id=user_id)
             next_topic_found_for_journey = False
 
-            for section in sections:
+            for section, _, _ in section_entries:
                 if section.id is None:
                     continue
-                topics = self._topic_service.list_topics(section_id=section.id, user_id=user_id)
+                topics = topics_by_section.get(section.id, [])
 
                 for topic in topics:
                     all_topic_names.add(topic.title.lower().strip())
 
                     # Check notes on topic for difficulty flags
                     if topic.id is not None:
-                        notes = self._note_service.list_notes(topic_id=topic.id, user_id=user_id)
-                        for note in notes:
+                        for note in notes_by_topic.get(topic.id, []):
                             note_lower = note.content.lower()
                             if any(
                                 w in note_lower

@@ -4,8 +4,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowUpRight, MoreHorizontal, Play, Search, Trash2 } from 'lucide-react';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { AppLayout } from '@/components/layout/AppLayout';
 import {
   Badge,
   Button,
@@ -26,6 +24,7 @@ import {
   SkeletonRow,
   Tabs,
 } from '@/components/ui';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { ApiError } from '@/services/api/errors';
 import { assessmentService } from '@/services/api/assessments';
 import { journeyService } from '@/services/api/journeys';
@@ -607,9 +606,7 @@ function AssessmentsHubContent() {
 export default function AssessmentsPage() {
   return (
     <ProtectedRoute>
-      <AppLayout>
-        <AssessmentsHubContent />
-      </AppLayout>
+      <AssessmentsHubContent />
     </ProtectedRoute>
   );
 }
