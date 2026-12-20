@@ -18,9 +18,9 @@ frontend/
 │   │   ├── login/page.tsx      # Compact accessible Sign-in page using FormField/Input/Button primitives
 │   │   ├── register/page.tsx   # Compact accessible Sign-up page with password checks and inline validation
 │   │   └── (workspace)/        # Persistent authenticated workspace shell route group (URLs unchanged)
-│   │       ├── layout.tsx      # Shared ProtectedRoute + AppLayout persisted across workspace navigations
+│   │       ├── layout.tsx      # Shared AppLayout persisted across workspace navigations
 │   │       ├── dashboard/page.tsx  # Action-oriented learning dashboard using bulk /journeys/progress & parallel fetch
-│   │       ├── profile/page.tsx    # Knowledge profile hub (overview, document library, completeness, dynamic modals)
+│   │       ├── profile/page.tsx    # Knowledge profile hub (overview, PDF export, document library, completeness, dynamic modals)
 │   │       ├── journeys/
 │   │       │   ├── page.tsx        # Learning Journeys workspace (bulk progress, search, status tabs, dynamic modals)
 │   │       │   ├── [id]/page.tsx   # Learning Journey Detail workspace (tabs, parallel reorders, dynamic modals)
@@ -50,7 +50,7 @@ frontend/
 │   │   ├── AuthContext.tsx     # Session state, JWT token storage, login/logout actions
 │   │   └── ThemeContext.tsx    # Light/Dark/System theme management with persistence
 │   ├── services/api/           # Type-safe API client layer
-│   │   ├── client.ts           # ApiClient fetch wrapper (Bearer token injection, error mapping)
+│   │   ├── client.ts           # ApiClient fetch wrapper (Bearer token injection, error mapping, JSON and binary getBlob)
 │   │   ├── errors.ts           # ApiError class with HTTP status and insufficient_topic_context code helpers
 │   │   ├── auth.ts             # Auth endpoints (/auth/login, /auth/register, /auth/me)
 │   │   ├── journeys.ts         # /journeys CRUD
@@ -61,7 +61,7 @@ frontend/
 │   │   ├── notes.ts            # /notes CRUD
 │   │   ├── conversations.ts    # /conversations CRUD and message submission
 │   │   ├── documents.ts        # /documents CRUD, uploads, and AI summarization
-│   │   ├── profile.ts          # /profile (getProfile, updateBio, addItem, confirmItem, deleteItem, extract)
+│   │   ├── profile.ts          # /profile (getProfile, updateBio, addItem, confirmItem, deleteItem, extract, exportPdf)
 │   │   ├── recommendations.ts  # /recommendations (getRecommendations, improveJourney)
 │   │   ├── actions.ts          # /conversations/{id}/proposals (list, get, approve, reject)
 │   │   ├── assessments.ts      # /topics/{id}/assessments, /assessments/library enriched overview, & /assessments/{id}/attempts lifecycle

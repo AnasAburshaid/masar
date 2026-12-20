@@ -34,6 +34,9 @@ masar/application/
 │   ├── ai/                     # AI provider abstractions
 │   │   ├── ai_provider.py      # ABC for complete() and chat() LLM operations
 │   │   └── __init__.py
+│   ├── pdf/                    # PDF rendering abstractions & export DTOs
+│   │   ├── profile_pdf_renderer.py # ProfilePdfRenderer ABC & ProfileExportDocument DTOs
+│   │   └── __init__.py
 │   └── __init__.py
 ├── schemas/                    # Pydantic v2 DTOs for input validation & output serialization
 │   ├── journey.py              # JourneyCreate, JourneyUpdate, JourneyResponse
@@ -78,6 +81,8 @@ masar/application/
 │   ├── journey_generation_service.py # Structured AI conversion & compact enrichment of pre-extracted roadmaps preserving all phases/items/projects/objectives without truncation
 │   ├── journey_structure_service.py # Atomic full-tree journey persistence & hierarchical read aggregation
 │   ├── profile_intelligence.py # Deterministic 6-section completeness, duplicate/conflict/quality analysis, timeline separation, and activity synthesis
+│   ├── profile_export_rules.py # Centralized display deduplication, domain grouping, reverse-chronological ordering, and date-relative status rules for PDF export
+│   ├── profile_export_service.py # Assembles non-empty verified Knowledge Profile sections and preserved links for PDF export
 │   ├── profile_service.py      # Personal knowledge profile (skills, experience, projects, education, goals), activity logging, intelligence reports, duplicate/conflict detection, unknown-skill filtering, doc extraction with failure tracking
 │   ├── recommendation_service.py # Adaptive learning next-steps, knowledge gaps detection, journey improvement
 │   ├── assessment_generation_service.py # AI-powered topic MCQ generation prioritizing Topic Title/Notes, conflict/insufficient-context detection & strict JSON validation

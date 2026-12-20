@@ -117,14 +117,91 @@ export class ApiClient {
   }
 
   /**
-   * Execute an HTTP request with centralized error handling and authentication headers.
+   * Perform fetch with auth header injection, timeout handling, and structured ApiError mapping.
    */
-  public async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  private async fetchRaw(
+    path: string,
+    options: RequestOptions = {},
+    defaultAccept = 'application/json'
+  ): Promise<Response> {
     const {
       params,
       token,
       headers,
       timeoutMs = 120_000,
+      signal,
+      cacheTtlMs: _ignoredTtl,
+      forceRefresh: _ignoredForce,
+      dedupe: _ignoredDedupe,
+      ...restOptions
+    } = options;
+    void _ignoredTtl;
+    void _ignoredForce;
+    void _ignoredDedupe;
+
+    const url = this.buildUrl(path, params);
+    const authToken = token !== undefined ? token : this.tokenProvider?.();
+
+    const requestHeaders = new Headers(headers);
+    if (
+      restOptions.body !== undefined &&
+      !requestHeaders.has('Content-Type') &&
+      !(restOptions.body instanceof FormData)
+    ) {
+      requestHeaders.set('Content-Type', 'application/json');
+    }
+
+    if (!requestHeaders.has('Accept')) {
+      requestHeaders.set('Accept', defaultAccept);
+    }
+
+    if (authToken && !requestHeaders.has('Authorization')) {
+      requestHeaders.set('Authorization', `Bearer ${authToken}`);
+    }
+
+    const controller = !signal && timeoutMs > 0 ? new AbortController() : null;
+    let didTimeout = false;
+    const timerId = controller
+      ? setTimeout(() => {
+          didTimeout = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        ...restOptions,
+        signal: signal ?? controller?.signal,
+        headers: requestHeaders,
+      });
+    } catch (networkErr) {
+      if (didTimeout) {
+        const timeoutErr = new Error('Request timed out');
+        timeoutErr.name = 'TimeoutError';
+        throw ApiError.networkError(timeoutErr);
+      }
+      throw ApiError.networkError(networkErr);
+    } finally {
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
+    }
+
+    if (!response.ok) {
+      throw await ApiError.fromResponse(response);
+    }
+
+    return response;
+  }
+
+  /**
+   * Execute an HTTP request with centralized authentication, dedupe, caching, and error mapping.
+   */
+  public async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const {
+      params,
+      token,
       signal,
       cacheTtlMs,
       forceRefresh = false,
@@ -156,53 +233,8 @@ export class ApiClient {
       }
     }
 
-    const requestHeaders = new Headers(headers);
-
-    if (!requestHeaders.has('Content-Type') && !(restOptions.body instanceof FormData)) {
-      requestHeaders.set('Content-Type', 'application/json');
-    }
-
-    if (!requestHeaders.has('Accept')) {
-      requestHeaders.set('Accept', 'application/json');
-    }
-
-    if (authToken && !requestHeaders.has('Authorization')) {
-      requestHeaders.set('Authorization', `Bearer ${authToken}`);
-    }
-
     const executeFetch = async (): Promise<T> => {
-      const controller = !signal && timeoutMs > 0 ? new AbortController() : null;
-      let didTimeout = false;
-      const timerId = controller
-        ? setTimeout(() => {
-            didTimeout = true;
-            controller.abort();
-          }, timeoutMs)
-        : null;
-
-      let response: Response;
-      try {
-        response = await fetch(url, {
-          ...restOptions,
-          signal: signal ?? controller?.signal,
-          headers: requestHeaders,
-        });
-      } catch (networkErr) {
-        if (didTimeout) {
-          const timeoutErr = new Error('Request timed out');
-          timeoutErr.name = 'TimeoutError';
-          throw ApiError.networkError(timeoutErr);
-        }
-        throw ApiError.networkError(networkErr);
-      } finally {
-        if (timerId !== null) {
-          clearTimeout(timerId);
-        }
-      }
-
-      if (!response.ok) {
-        throw await ApiError.fromResponse(response);
-      }
+      const response = await this.fetchRaw(path, options, 'application/json');
 
       if (method !== 'GET') {
         this.invalidateCacheForMutation(path);
@@ -242,6 +274,24 @@ export class ApiClient {
     }
 
     return executeFetch();
+  }
+
+  /**
+   * Fetch a binary file response (such as PDF) while preserving error mapping and headers.
+   */
+  public async getBlob(
+    path: string,
+    options: RequestOptions = {}
+  ): Promise<{ blob: Blob; contentDisposition: string | null }> {
+    const response = await this.fetchRaw(
+      path,
+      { ...options, method: 'GET' },
+      'application/pdf, */*'
+    );
+    return {
+      blob: await response.blob(),
+      contentDisposition: response.headers.get('Content-Disposition'),
+    };
   }
 
   public get<T>(path: string, options?: RequestOptions): Promise<T> {
