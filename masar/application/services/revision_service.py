@@ -125,14 +125,30 @@ class RevisionService:
         if self._assessment_repo is None:
             return None
         topics = self._topic_repo.get_by_section_id(section_id)
-        scores = [
-            score
-            for t in topics
-            if t.id is not None
-            and (score := self._latest_topic_assessment_score(t.id, user_id)) is not None
-        ]
-        if not scores:
+        topic_ids = [t.id for t in topics if t.id is not None]
+        if not topic_ids:
             return None
+        assessments = self._assessment_repo.list_assessments_by_topics(topic_ids, user_id)
+        assessment_ids = [a.id for a in assessments if a.id is not None]
+        if not assessment_ids:
+            return None
+        topic_by_assess = {a.id: a.topic_id for a in assessments if a.id is not None}
+        attempts = self._assessment_repo.list_attempts_by_assessments(assessment_ids, user_id)
+
+        latest_by_topic: dict[int, tuple[datetime, float]] = {}
+        for attempt in attempts:
+            if attempt.status != "completed" or attempt.submitted_at is None:
+                continue
+            tid = topic_by_assess.get(attempt.assessment_id)
+            if tid is None:
+                continue
+            prev = latest_by_topic.get(tid)
+            if prev is None or attempt.submitted_at > prev[0]:
+                latest_by_topic[tid] = (attempt.submitted_at, attempt.percentage)
+
+        if not latest_by_topic:
+            return None
+        scores = [pair[1] for pair in latest_by_topic.values()]
         return round(sum(scores) / len(scores), 2)
 
     def _is_section_complete(self, section_id: int) -> bool:

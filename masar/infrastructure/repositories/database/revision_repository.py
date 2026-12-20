@@ -1,9 +1,9 @@
 """SQLAlchemy repository implementation for revision schedules, reviews, and flashcards."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -36,6 +36,10 @@ class SqlRevisionRepository(RevisionRepository):
         self._session = session
 
     def _refresh_snapshot(self) -> None:
+        from masar.infrastructure.database.session import is_in_request_session_scope
+
+        if is_in_request_session_scope():
+            return
         if not (self._session.dirty or self._session.new or self._session.deleted):
             self._session.rollback()
             self._session.expire_all()
@@ -179,17 +183,33 @@ class SqlRevisionRepository(RevisionRepository):
     def list_due_schedules(
         self, user_id: int, as_of: datetime | None = None
     ) -> list[RevisionSchedule]:
+        self._refresh_snapshot()
         reference = as_of or datetime.now(timezone.utc)
-        # Compare in Python: SQLite drops tzinfo, so SQL-side comparison is unreliable.
-        return [s for s in self.list_schedules_by_user(user_id) if s.is_due(reference)]
+        cutoff = reference.astimezone(timezone.utc) + timedelta(hours=24)
+        stmt = (
+            select(RevisionScheduleModel)
+            .where(
+                RevisionScheduleModel.user_id == user_id,
+                RevisionScheduleModel.next_review_at <= cutoff,
+            )
+            .order_by(RevisionScheduleModel.next_review_at, RevisionScheduleModel.id)
+        )
+        return [
+            s
+            for s in (self._to_schedule(m) for m in self._session.scalars(stmt).all())
+            if s.is_due(reference)
+        ]
 
     def list_all_due_schedules(
         self, as_of: datetime | None = None
     ) -> list[RevisionSchedule]:
         self._refresh_snapshot()
         reference = as_of or datetime.now(timezone.utc)
-        stmt = select(RevisionScheduleModel).order_by(
-            RevisionScheduleModel.next_review_at, RevisionScheduleModel.id
+        cutoff = reference.astimezone(timezone.utc) + timedelta(hours=24)
+        stmt = (
+            select(RevisionScheduleModel)
+            .where(RevisionScheduleModel.next_review_at <= cutoff)
+            .order_by(RevisionScheduleModel.next_review_at, RevisionScheduleModel.id)
         )
         all_items = [self._to_schedule(m) for m in self._session.scalars(stmt).all()]
         return [s for s in all_items if s.is_due(reference)]
@@ -317,6 +337,25 @@ class SqlRevisionRepository(RevisionRepository):
             .order_by(FlashcardModel.created_at, FlashcardModel.id)
         )
         return [self._to_flashcard(m) for m in self._session.scalars(stmt).all()]
+
+    def list_flashcard_counts_by_schedule_ids(
+        self, schedule_ids: list[int], user_id: int
+    ) -> dict[int, int]:
+        unique_ids = list(dict.fromkeys(schedule_ids))
+        counts: dict[int, int] = {sid: 0 for sid in unique_ids}
+        if not unique_ids:
+            return counts
+        stmt = (
+            select(FlashcardModel.schedule_id, func.count(FlashcardModel.id))
+            .where(
+                FlashcardModel.schedule_id.in_(unique_ids),
+                FlashcardModel.user_id == user_id,
+            )
+            .group_by(FlashcardModel.schedule_id)
+        )
+        for sched_id, count_val in self._session.execute(stmt).all():
+            counts[int(sched_id)] = int(count_val)
+        return counts
 
     def delete_flashcard(self, flashcard_id: int, user_id: int) -> bool:
         model = self._session.get(FlashcardModel, flashcard_id)

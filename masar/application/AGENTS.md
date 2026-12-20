@@ -119,6 +119,7 @@ masar/application/
 
 - **Application Services / Use Case Interactors:**
   - Services orchestrate multi-step business transactions: validating inputs, invoking repository queries, executing domain rules, and saving updated entities.
+  - Batch repository contracts (`get_by_ids`, `get_by_journey_ids`, `get_by_section_ids`, `get_by_topic_ids`, `list_assessments_by_topics`, `list_attempts_by_assessments`, `list_flashcard_counts_by_schedule_ids`, `list_existing_due_keys`, `add_many`) eliminate N+1 loops across `ProgressService` (including `calculate_all_journeys_progress`), `JourneyStructureService`, `RecommendationService`, `AssessmentService`, `RevisionService`, `RevisionSessionService`, `ConversationService`, and `NotificationService`.
 - **Pydantic Validation & Serialization (DTOs):**
   - Application schemas validate incoming payload shapes (`extra="forbid"`, string length constraints, positive IDs) before passing data to domain models.
 - **Repository Pattern (Abstract Base Classes):**

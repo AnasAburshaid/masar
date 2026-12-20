@@ -72,25 +72,22 @@ class JsonUserRepository(UserRepository):
 
     def get_by_id(self, user_id: int) -> User | None:
         """Get user by ID."""
-        data = self._storage.load()
-        for item in data.get("users", []):
-            if item.get("id") == user_id:
-                return self._to_entity(item)
-        return None
+        matches = self._storage.filter_collection(
+            "users", lambda item: item.get("id") == user_id
+        )
+        return self._to_entity(matches[0]) if matches else None
 
     def get_by_email(self, email: str) -> User | None:
         """Get user by email address (case-insensitive)."""
-        data = self._storage.load()
         normalized = email.strip().lower()
-        for item in data.get("users", []):
-            if item.get("email", "").strip().lower() == normalized:
-                return self._to_entity(item)
-        return None
+        matches = self._storage.filter_collection(
+            "users", lambda item: item.get("email", "").strip().lower() == normalized
+        )
+        return self._to_entity(matches[0]) if matches else None
 
     def get_all(self) -> list[User]:
         """Get all users ordered by ID."""
-        data = self._storage.load()
-        return [self._to_entity(item) for item in data.get("users", [])]
+        return [self._to_entity(item) for item in self._storage.read_collection("users")]
 
     def delete(self, user_id: int) -> bool:
         """Delete user by ID."""

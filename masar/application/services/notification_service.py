@@ -63,35 +63,96 @@ class NotificationService:
         """Detect due revision schedules across users and create deduplicated notifications."""
         reference = as_of or datetime.now(timezone.utc)
         due_schedules = self._revision_repo.list_all_due_schedules(as_of=reference)
-        created: list[Notification] = []
+        schedule_ids = [s.id for s in due_schedules if s.id is not None]
+        if not schedule_ids:
+            return []
 
-        for schedule in due_schedules:
-            if schedule.id is None:
-                continue
-            due_cycle = schedule.next_review_at
-            if self._notification_repo.exists_for_due_cycle(
-                schedule.user_id, schedule.id, due_cycle
-            ):
-                continue
-
-            title, message = self._build_notification_copy(schedule)
-            notification = Notification(
-                user_id=schedule.user_id,
-                notification_type="revision_due",
-                title=title,
-                message=message,
-                schedule_id=schedule.id,
-                target_type=schedule.target_type,
-                target_id=schedule.target_id,
-                due_cycle_at=due_cycle,
-                created_at=reference,
+        existing_keys = self._notification_repo.list_existing_due_keys(schedule_ids)
+        pending_schedules = [
+            s
+            for s in due_schedules
+            if s.id is not None
+            and (
+                s.user_id,
+                s.id,
+                s.next_review_at
+                if s.next_review_at.tzinfo is not None
+                else s.next_review_at.replace(tzinfo=timezone.utc),
             )
-            try:
-                created.append(self._notification_repo.add(notification))
-            except DuplicateNotificationError:
-                continue
+            not in existing_keys
+        ]
+        if not pending_schedules:
+            return []
 
-        return created
+        journey_map = {
+            j.id: j
+            for j in self._journey_repo.get_by_ids([s.journey_id for s in pending_schedules])
+            if j.id is not None
+        }
+        topic_ids = [
+            s.target_id for s in pending_schedules if s.target_type == TARGET_TYPE_TOPIC
+        ]
+        section_ids = [
+            s.target_id for s in pending_schedules if s.target_type != TARGET_TYPE_TOPIC
+        ]
+        topic_map = (
+            {t.id: t for t in self._topic_repo.get_by_ids(topic_ids) if t.id is not None}
+            if topic_ids
+            else {}
+        )
+        section_map = (
+            {
+                sec.id: sec
+                for sec in self._section_repo.get_by_ids(section_ids)
+                if sec.id is not None
+            }
+            if section_ids
+            else {}
+        )
+
+        to_create: list[Notification] = []
+        for schedule in pending_schedules:
+            journey = journey_map.get(schedule.journey_id)
+            journey_suffix = f" in {journey.title}" if journey else ""
+            if schedule.target_type == TARGET_TYPE_TOPIC:
+                topic = topic_map.get(schedule.target_id)
+                label = topic.title if topic else f"Topic #{schedule.target_id}"
+                title = f"Revision due: {label}"
+                message = (
+                    f"Your topic '{label}'{journey_suffix} is ready for spaced-repetition review."
+                )
+            else:
+                sec = section_map.get(schedule.target_id)
+                label = sec.title if sec else f"Section #{schedule.target_id}"
+                title = f"Section revision due: {label}"
+                message = (
+                    f"Your section '{label}'{journey_suffix} is ready for spaced-repetition review."
+                )
+
+            to_create.append(
+                Notification(
+                    user_id=schedule.user_id,
+                    notification_type="revision_due",
+                    title=title[: Notification.MAX_TITLE_LENGTH],
+                    message=message[: Notification.MAX_MESSAGE_LENGTH],
+                    schedule_id=schedule.id,
+                    target_type=schedule.target_type,
+                    target_id=schedule.target_id,
+                    due_cycle_at=schedule.next_review_at,
+                    created_at=reference,
+                )
+            )
+
+        try:
+            return self._notification_repo.add_many(to_create)
+        except DuplicateNotificationError:
+            created: list[Notification] = []
+            for notif in to_create:
+                try:
+                    created.append(self._notification_repo.add(notif))
+                except DuplicateNotificationError:
+                    continue
+            return created
 
     def list_notifications(
         self, user_id: int, *, unread_only: bool = False

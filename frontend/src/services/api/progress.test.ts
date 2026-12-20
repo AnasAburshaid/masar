@@ -140,3 +140,37 @@ test('progressService.calculateDashboardStats handles empty and populated progre
   assert.equal(stats.inProgressTopics, 8);
   assert.equal(stats.overallPercentage, 60.0); // 12 / 20 = 60.0%
 });
+
+test('progressService.listAllJourneyProgress fetches bulk endpoint /journeys/progress', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  let capturedUrl = '';
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    capturedUrl = String(input);
+    return new Response(
+      JSON.stringify([
+        {
+          journey_id: 1,
+          title: 'Track 1',
+          completed_topics: 2,
+          total_topics: 4,
+          percentage: 50.0,
+          is_complete: false,
+          sections: [],
+        },
+      ]),
+      {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+  }) as typeof fetch;
+
+  const list = await progressService.listAllJourneyProgress();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].journey_id, 1);
+  assert.ok(capturedUrl.endsWith('/journeys/progress'));
+});

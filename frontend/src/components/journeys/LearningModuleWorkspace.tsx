@@ -135,9 +135,9 @@ export function LearningModuleWorkspace({
     if (updates.length === 0) return;
     setBusyKey('reorder-obj');
     try {
-      for (const u of updates) {
-        await objectiveService.update(u.id, { order: u.order });
-      }
+      await Promise.all(
+        updates.map((u) => objectiveService.update(u.id, { order: u.order }))
+      );
       await onRefresh();
     } catch (err: unknown) {
       onError(err instanceof ApiError ? err.userMessage : 'Failed to reorder objectives.');

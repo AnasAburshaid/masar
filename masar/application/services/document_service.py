@@ -107,18 +107,18 @@ class DocumentService:
         doc = self.get_document(document_id, user_id)
         return parse_structured_roadmap(doc.extracted_text, filename=doc.filename)
 
-    def summarize_document(self, document_id: int, user_id: int) -> str:
-        """Generate or retrieve an AI analysis and executive technical summary of the document."""
+    def summarize_document_with_metadata(
+        self, document_id: int, user_id: int
+    ) -> tuple[Document, str]:
+        """Generate or retrieve an AI analysis and executive technical summary with document metadata."""
         doc = self.get_document(document_id, user_id)
 
-        # Return cached summary if already generated
         if doc.summary and doc.summary.strip():
-            return doc.summary
+            return doc, doc.summary
 
         if self._ai is None:
             raise RuntimeError("AIService is not configured for document summarization.")
 
-        # Truncate text to fit context budget (~8,000 characters)
         preview_text = doc.extracted_text[:8000]
         if len(doc.extracted_text) > 8000:
             preview_text += "\n\n[Content truncated for length...]"
@@ -146,5 +146,10 @@ class DocumentService:
 
         summary = response.content.strip()
         doc.update_summary(summary)
-        self._repo.update(doc)
+        updated = self._repo.update(doc)
+        return updated, summary
+
+    def summarize_document(self, document_id: int, user_id: int) -> str:
+        """Generate or retrieve an AI analysis and executive technical summary of the document."""
+        _, summary = self.summarize_document_with_metadata(document_id, user_id)
         return summary

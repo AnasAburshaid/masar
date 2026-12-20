@@ -4,8 +4,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowUpRight, MoreHorizontal, Play, Search, Trash2 } from 'lucide-react';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { AppLayout } from '@/components/layout/AppLayout';
 import {
   Badge,
   Button,
@@ -605,11 +603,5 @@ function AssessmentsHubContent() {
 }
 
 export default function AssessmentsPage() {
-  return (
-    <ProtectedRoute>
-      <AppLayout>
-        <AssessmentsHubContent />
-      </AppLayout>
-    </ProtectedRoute>
-  );
+  return <AssessmentsHubContent />;
 }

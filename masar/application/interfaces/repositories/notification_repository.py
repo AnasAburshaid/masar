@@ -23,6 +23,19 @@ class NotificationRepository(ABC):
     ) -> bool:
         """Return True if a notification already exists for this user, schedule, and due timestamp."""
 
+    def list_existing_due_keys(
+        self, schedule_ids: list[int]
+    ) -> set[tuple[int, int, datetime]]:
+        """Batch-fetch existing (user_id, schedule_id, due_cycle_at) notification keys."""
+        return set()
+
+    def add_many(self, notifications: list[Notification]) -> list[Notification]:
+        """Batch-insert notifications (overridden by adapters for single transaction)."""
+        created: list[Notification] = []
+        for item in notifications:
+            created.append(self.add(item))
+        return created
+
     @abstractmethod
     def list_by_user(
         self, user_id: int, *, unread_only: bool = False

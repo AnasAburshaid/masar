@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   ArrowDown,
   FileText,
@@ -16,8 +17,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { AppLayout } from '@/components/layout/AppLayout';
 import { conversationService } from '@/services/api/conversations';
 import { actionService } from '@/services/api/actions';
 import {
@@ -28,10 +27,31 @@ import {
 } from '@/types/conversation';
 import { ActionProposal } from '@/types/action';
 import { ActionProposalCard } from '@/components/chat/ActionProposalCard';
-import { DocumentManagerModal } from '@/components/chat/DocumentManagerModal';
 import { PlanningQuizCard } from '@/components/chat/PlanningQuizCard';
 import { DocumentItem } from '@/types/document';
 import { MarkdownRenderer } from '@/components/chat/MarkdownRenderer';
+
+const DocumentManagerModal = dynamic(
+  () => import('@/components/chat/DocumentManagerModal').then((m) => m.DocumentManagerModal),
+  { ssr: false }
+);
+
+function SendingElapsedStatus() {
+  const [elapsedSec, setElapsedSec] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <span>
+      {elapsedSec >= 8
+        ? `Generating detailed response (${elapsedSec}s)...`
+        : 'Masar AI is thinking...'}
+    </span>
+  );
+}
 import { ApiError } from '@/services/api/errors';
 import { buildChatTimeline } from '@/lib/chatTimeline';
 import {
@@ -127,7 +147,6 @@ function ChatWorkspace() {
   // Track sending & errors per conversation to isolate switching while in flight
   const [sendingConvIds, setSendingConvIds] = useState<Record<number, boolean>>({});
   const [isInitializingConv, setIsInitializingConv] = useState(false);
-  const [sendingElapsedSec, setSendingElapsedSec] = useState(0);
   const [errorByConvKey, setErrorByConvKey] = useState<Record<string, string | null>>({});
   const [failedPromptByConvKey, setFailedPromptByConvKey] = useState<
     Record<string, string | null>
@@ -191,17 +210,6 @@ function ChatWorkspace() {
   useEffect(() => {
     activeIdRef.current = activeId;
   }, [activeId]);
-
-  useEffect(() => {
-    if (!isActiveSending) {
-      queueMicrotask(() => setSendingElapsedSec(0));
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setSendingElapsedSec((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [isActiveSending]);
 
   const timelineItems = useMemo(
     () => buildChatTimeline(activeDetail?.messages || [], proposals),
@@ -1097,11 +1105,7 @@ function ChatWorkspace() {
                     <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse [animation-delay:150ms]" />
                     <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-highlight)] animate-pulse [animation-delay:300ms]" />
                   </span>
-                  <span>
-                    {sendingElapsedSec >= 8
-                      ? `Generating detailed response (${sendingElapsedSec}s)...`
-                      : 'Masar AI is thinking...'}
-                  </span>
+                  <SendingElapsedStatus />
                 </div>
               )}
             </div>
@@ -1194,18 +1198,20 @@ function ChatWorkspace() {
       </div>
 
       {/* Document Context Drawer */}
-      <DocumentManagerModal
-        isOpen={isDocDrawerOpen}
-        onClose={() => setIsDocDrawerOpen(false)}
-        activeDocumentId={activeDocument?.id || null}
-        onSelectDocument={(doc) => setActiveDocument(doc)}
-        onAttachAndPlan={(doc) => {
-          setActiveDocument(doc);
-          const prompt = `I have attached '${doc.filename}'. Please analyze its goals, phases, durations, topics, projects, and schedules first, and generate a complete structured learning roadmap in Masar preserving what is already specified.`;
-          setInputContent(prompt);
-          setTimeout(() => textareaRef.current?.focus(), 50);
-        }}
-      />
+      {isDocDrawerOpen && (
+        <DocumentManagerModal
+          isOpen={isDocDrawerOpen}
+          onClose={() => setIsDocDrawerOpen(false)}
+          activeDocumentId={activeDocument?.id || null}
+          onSelectDocument={(doc) => setActiveDocument(doc)}
+          onAttachAndPlan={(doc) => {
+            setActiveDocument(doc);
+            const prompt = `I have attached '${doc.filename}'. Please analyze its goals, phases, durations, topics, projects, and schedules first, and generate a complete structured learning roadmap in Masar preserving what is already specified.`;
+            setInputContent(prompt);
+            setTimeout(() => textareaRef.current?.focus(), 50);
+          }}
+        />
+      )}
 
       {/* Delete Conversation Confirmation */}
       <ConfirmDialog
@@ -1227,11 +1233,5 @@ function ChatWorkspace() {
 }
 
 export default function ChatPage() {
-  return (
-    <ProtectedRoute>
-      <AppLayout fullBleed>
-        <ChatWorkspace />
-      </AppLayout>
-    </ProtectedRoute>
-  );
+  return <ChatWorkspace />;
 }

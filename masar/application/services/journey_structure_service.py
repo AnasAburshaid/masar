@@ -1,5 +1,6 @@
 """Application service coordinating atomic persistence and aggregated retrieval of enriched journeys."""
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from masar.application.schemas.journey_generation import GeneratedJourneyDraftSchema
@@ -279,6 +280,78 @@ class JourneyStructureService:
             notes=notes,
         )
 
+    def _build_section_details_batched(
+        self,
+        granular_sections: list[tuple[Section, Progress, list[ItemProgress]]],
+    ) -> list[FullSectionDetail]:
+        section_ids = [sec.id for sec, _, _ in granular_sections if sec.id is not None]
+        if not section_ids:
+            return []
+
+        all_topics = self._topic_service._topic_repository.get_by_section_ids(section_ids)
+        topics_by_section: dict[int, list[Topic]] = defaultdict(list)
+        all_topic_ids: list[int] = []
+        module_topic_ids: list[int] = []
+        project_topic_ids: list[int] = []
+        for topic in all_topics:
+            topics_by_section[topic.section_id].append(topic)
+            if topic.id is not None:
+                all_topic_ids.append(topic.id)
+                if topic.is_project:
+                    project_topic_ids.append(topic.id)
+                else:
+                    module_topic_ids.append(topic.id)
+
+        objectives_by_topic: dict[int, list[LearningObjective]] = defaultdict(list)
+        if module_topic_ids:
+            for obj in self._objective_service._objective_repo.get_by_topic_ids(module_topic_ids):
+                objectives_by_topic[obj.topic_id].append(obj)
+
+        requirements_by_topic: dict[int, list[ProjectRequirement]] = defaultdict(list)
+        if project_topic_ids:
+            for req in self._requirement_service._requirement_repo.get_by_topic_ids(project_topic_ids):
+                requirements_by_topic[req.topic_id].append(req)
+
+        notes_by_topic: dict[int, list[Note]] = defaultdict(list)
+        if all_topic_ids:
+            for note in self._note_service._note_repository.get_by_topic_ids(all_topic_ids):
+                notes_by_topic[note.topic_id].append(note)
+
+        section_details: list[FullSectionDetail] = []
+        for section, sec_progress, item_progresses in granular_sections:
+            if section.id is None:
+                continue
+            progress_by_id = {item.topic_id: item for item in item_progresses}
+            sec_topics = topics_by_section.get(section.id, [])
+            items: list[FullTopicDetail] = []
+            for topic in sec_topics:
+                tid = topic.id or 0
+                item_prog = progress_by_id.get(
+                    tid,
+                    ItemProgress(
+                        topic_id=tid,
+                        title=topic.title,
+                        item_type=topic.item_type,
+                        completed_items=1 if topic.is_completed else 0,
+                        total_items=1,
+                        is_complete=topic.is_completed,
+                        uses_child_items=False,
+                    ),
+                )
+                items.append(
+                    FullTopicDetail(
+                        topic=topic,
+                        progress=item_prog,
+                        objectives=objectives_by_topic.get(tid, []) if not topic.is_project else [],
+                        requirements=requirements_by_topic.get(tid, []) if topic.is_project else [],
+                        notes=notes_by_topic.get(tid, []),
+                    )
+                )
+            section_details.append(
+                FullSectionDetail(section=section, progress=sec_progress, items=items)
+            )
+        return section_details
+
     def get_full_section(
         self,
         section_id: int,
@@ -289,28 +362,8 @@ class JourneyStructureService:
         section, progress, item_progresses = self._progress_service.calculate_section_detailed_progress(
             section_id, user_id=user_id
         )
-        topics = self._topic_service.list_topics(section_id, user_id=user_id)
-        progress_by_id = {item.topic_id: item for item in item_progresses}
-        topic_details = [
-            self._build_topic_detail(
-                topic,
-                progress_by_id.get(
-                    topic.id or 0,
-                    ItemProgress(
-                        topic_id=topic.id or 0,
-                        title=topic.title,
-                        item_type=topic.item_type,
-                        completed_items=1 if topic.is_completed else 0,
-                        total_items=1,
-                        is_complete=topic.is_completed,
-                        uses_child_items=False,
-                    ),
-                ),
-                user_id=user_id,
-            )
-            for topic in topics
-        ]
-        return FullSectionDetail(section=section, progress=progress, items=topic_details)
+        details = self._build_section_details_batched([(section, progress, item_progresses)])
+        return details[0] if details else FullSectionDetail(section=section, progress=progress, items=[])
 
     def get_full_journey(
         self,
@@ -322,34 +375,7 @@ class JourneyStructureService:
         journey, overall, granular_sections = self._progress_service.calculate_journey_granular_progress(
             journey_id, user_id=user_id
         )
-        section_details: list[FullSectionDetail] = []
-        for section, sec_progress, item_progresses in granular_sections:
-            if section.id is None:
-                continue
-            topics = self._topic_service.list_topics(section.id, user_id=user_id)
-            progress_by_id = {item.topic_id: item for item in item_progresses}
-            items = [
-                self._build_topic_detail(
-                    topic,
-                    progress_by_id.get(
-                        topic.id or 0,
-                        ItemProgress(
-                            topic_id=topic.id or 0,
-                            title=topic.title,
-                            item_type=topic.item_type,
-                            completed_items=1 if topic.is_completed else 0,
-                            total_items=1,
-                            is_complete=topic.is_completed,
-                            uses_child_items=False,
-                        ),
-                    ),
-                    user_id=user_id,
-                )
-                for topic in topics
-            ]
-            section_details.append(
-                FullSectionDetail(section=section, progress=sec_progress, items=items)
-            )
+        section_details = self._build_section_details_batched(granular_sections)
         return FullJourneyDetail(
             journey=journey,
             progress=overall,

@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -226,6 +227,9 @@ class ConversationModel(Base):
     """Database model for user AI conversations."""
 
     __tablename__ = "conversations"
+    __table_args__ = (
+        Index("ix_conversations_user_updated", "user_id", "updated_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
@@ -264,6 +268,9 @@ class ConversationMessageModel(Base):
     """Database model for individual messages inside a conversation."""
 
     __tablename__ = "conversation_messages"
+    __table_args__ = (
+        Index("ix_conv_messages_conv_created", "conversation_id", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     conversation_id: Mapped[int] = mapped_column(
@@ -326,6 +333,9 @@ class DocumentModel(Base):
     """Database model for uploaded documents."""
 
     __tablename__ = "documents"
+    __table_args__ = (
+        Index("ix_documents_user_created", "user_id", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
@@ -381,7 +391,7 @@ class ProfileItemModel(Base):
     is_current: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     highlights_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     status: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    is_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     source_type: Mapped[str] = mapped_column(String(50), default="manual", nullable=False)
     source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -399,6 +409,9 @@ class ProfileActivityModel(Base):
     """Database model tracking significant user-facing Knowledge Profile activity."""
 
     __tablename__ = "profile_activities"
+    __table_args__ = (
+        Index("ix_profile_activities_user_created", "user_id", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
@@ -423,6 +436,9 @@ class AssessmentModel(Base):
     """Database model for topic-based MCQ assessments."""
 
     __tablename__ = "assessments"
+    __table_args__ = (
+        Index("ix_assessments_topic_user", "topic_id", "user_id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     topic_id: Mapped[int] = mapped_column(
@@ -492,6 +508,9 @@ class AssessmentAttemptModel(Base):
     """Database model for user assessment attempts and resulting scores."""
 
     __tablename__ = "assessment_attempts"
+    __table_args__ = (
+        Index("ix_assessment_attempts_assess_user", "assessment_id", "user_id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     assessment_id: Mapped[int] = mapped_column(
@@ -567,6 +586,7 @@ class RevisionScheduleModel(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "topic_id", name="uq_revision_schedules_user_topic"),
         UniqueConstraint("user_id", "section_id", name="uq_revision_schedules_user_section"),
+        Index("ix_revision_schedules_user_next", "user_id", "next_review_at"),
         CheckConstraint(
             "(topic_id IS NOT NULL AND section_id IS NULL) "
             "OR (topic_id IS NULL AND section_id IS NOT NULL)",
@@ -692,6 +712,9 @@ class RevisionSessionModel(Base):
     """Database model tracking an active or completed revision session."""
 
     __tablename__ = "revision_sessions"
+    __table_args__ = (
+        Index("ix_revision_sessions_sched_user_status", "schedule_id", "user_id", "status"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     schedule_id: Mapped[int] = mapped_column(
@@ -732,6 +755,7 @@ class NotificationModel(Base):
             "due_cycle_at",
             name="uq_notifications_user_schedule_cycle",
         ),
+        Index("ix_notifications_user_read", "user_id", "is_read"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

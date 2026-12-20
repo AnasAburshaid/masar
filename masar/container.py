@@ -1,5 +1,6 @@
 """Composition root and dependency injection setup for Masar."""
 
+from contextlib import AbstractAsyncContextManager, AbstractContextManager
 from pathlib import Path
 
 from masar.application.interfaces.ai import AIProvider
@@ -69,6 +70,29 @@ from masar.infrastructure.storage.json_storage import JsonStorage
 from masar.presentation.cli import CLI
 
 
+def db_request_scope() -> AbstractContextManager[None]:
+    """Composition-root re-export of synchronous DB request session scope."""
+    from masar.infrastructure.database.session import request_session_scope
+
+    return request_session_scope()
+
+
+def async_db_request_scope() -> AbstractAsyncContextManager[None]:
+    """Composition-root re-export of async HTTP DB request session scope."""
+    from masar.infrastructure.database.session import async_request_session_scope
+
+    return async_request_session_scope()
+
+
+def _open_scoped_db_session(database_url: str):  # type: ignore[no-untyped-def]
+    """Ensure schema exists and return a scope-isolated SQLAlchemy Session proxy."""
+    from masar.infrastructure.database.session import Base, get_engine, get_scoped_session
+
+    engine = get_engine(database_url)
+    Base.metadata.create_all(bind=engine)
+    return get_scoped_session(database_url)
+
+
 def build_container(
     storage_type: str | None = None,
     data_file: str | Path | None = None,
@@ -123,7 +147,6 @@ def build_container(
         requirement_repo = project_requirement_repository or InMemoryProjectRequirementRepository()
         assess_repo = assessment_repository or InMemoryAssessmentRepository()
     elif resolved_storage in ("database", "postgres"):
-        from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database import (
             SqlJourneyRepository,
             SqlLearningObjectiveRepository,
@@ -138,10 +161,7 @@ def build_container(
         )
 
         resolved_db_url = database_url if database_url is not None else active_settings.database_url
-        engine = get_engine(resolved_db_url)
-        Base.metadata.create_all(bind=engine)
-        session_factory = get_session_factory(resolved_db_url)
-        db_session = session_factory()
+        db_session = _open_scoped_db_session(resolved_db_url)
         journey_repo = SqlJourneyRepository(db_session)
         section_repo = SqlSectionRepository(db_session)
         topic_repo = SqlTopicRepository(db_session)
@@ -254,14 +274,10 @@ def build_user_service(
     user_repo: UserRepository
 
     if resolved_storage in ("database", "postgres"):
-        from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database.user_repository import SqlUserRepository
 
         resolved_db_url = database_url if database_url is not None else active_settings.database_url
-        engine = get_engine(resolved_db_url)
-        Base.metadata.create_all(bind=engine)
-        session_factory = get_session_factory(resolved_db_url)
-        db_session = session_factory()
+        db_session = _open_scoped_db_session(resolved_db_url)
         user_repo = SqlUserRepository(db_session)
     elif resolved_storage == "json":
         from masar.infrastructure.repositories.json.user_repository import JsonUserRepository
@@ -389,7 +405,6 @@ def build_action_service(
 
     proposal_repo: ActionProposalRepository
     if resolved_storage in ("database", "postgres"):
-        from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database.action_proposal_repository import (
             SqlActionProposalRepository,
         )
@@ -397,10 +412,7 @@ def build_action_service(
         resolved_db_url = (
             database_url if database_url is not None else active_settings.database_url
         )
-        engine = get_engine(resolved_db_url)
-        Base.metadata.create_all(bind=engine)
-        session_factory = get_session_factory(resolved_db_url)
-        db_session = session_factory()
+        db_session = _open_scoped_db_session(resolved_db_url)
         proposal_repo = SqlActionProposalRepository(db_session)
     elif resolved_storage == "json":
         from masar.infrastructure.repositories.json.action_proposal_repository import (
@@ -458,7 +470,6 @@ def build_conversation_service(
     if conversation_repository is not None:
         conv_repo = conversation_repository
     elif resolved_storage in ("database", "postgres"):
-        from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database.conversation_repository import (
             SqlConversationRepository,
         )
@@ -466,10 +477,7 @@ def build_conversation_service(
         resolved_db_url = (
             database_url if database_url is not None else active_settings.database_url
         )
-        engine = get_engine(resolved_db_url)
-        Base.metadata.create_all(bind=engine)
-        session_factory = get_session_factory(resolved_db_url)
-        db_session = session_factory()
+        db_session = _open_scoped_db_session(resolved_db_url)
         conv_repo = SqlConversationRepository(db_session)
     elif resolved_storage == "json":
         from masar.infrastructure.repositories.json.conversation_repository import (
@@ -492,7 +500,6 @@ def build_conversation_service(
     doc_repo: DocumentRepository | None = document_repository
     if doc_repo is None:
         if resolved_storage in ("database", "postgres"):
-            from masar.infrastructure.database.session import Base, get_engine, get_session_factory
             from masar.infrastructure.repositories.database.document_repository import (
                 SqlDocumentRepository,
             )
@@ -500,10 +507,7 @@ def build_conversation_service(
             resolved_db_url = (
                 database_url if database_url is not None else active_settings.database_url
             )
-            engine = get_engine(resolved_db_url)
-            Base.metadata.create_all(bind=engine)
-            session_factory = get_session_factory(resolved_db_url)
-            db_session = session_factory()
+            db_session = _open_scoped_db_session(resolved_db_url)
             doc_repo = SqlDocumentRepository(db_session)
         elif resolved_storage == "json":
             from masar.infrastructure.repositories.json.document_repository import (
@@ -525,7 +529,6 @@ def build_conversation_service(
     prof_repo: ProfileRepository | None = profile_repository
     if prof_repo is None:
         if resolved_storage in ("database", "postgres"):
-            from masar.infrastructure.database.session import Base, get_engine, get_session_factory
             from masar.infrastructure.repositories.database.profile_repository import (
                 SqlProfileRepository,
             )
@@ -533,10 +536,7 @@ def build_conversation_service(
             resolved_db_url = (
                 database_url if database_url is not None else active_settings.database_url
             )
-            engine = get_engine(resolved_db_url)
-            Base.metadata.create_all(bind=engine)
-            session_factory = get_session_factory(resolved_db_url)
-            db_session = session_factory()
+            db_session = _open_scoped_db_session(resolved_db_url)
             prof_repo = SqlProfileRepository(db_session)
         elif resolved_storage == "json":
             from masar.infrastructure.repositories.json.profile_repository import (
@@ -592,7 +592,6 @@ def build_document_service(
     doc_repo: DocumentRepository
     prof_repo: ProfileRepository | None = profile_repository
     if resolved_storage in ("database", "postgres"):
-        from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database.document_repository import (
             SqlDocumentRepository,
         )
@@ -603,10 +602,7 @@ def build_document_service(
         resolved_db_url = (
             database_url if database_url is not None else active_settings.database_url
         )
-        engine = get_engine(resolved_db_url)
-        Base.metadata.create_all(bind=engine)
-        session_factory = get_session_factory(resolved_db_url)
-        db_session = session_factory()
+        db_session = _open_scoped_db_session(resolved_db_url)
         doc_repo = SqlDocumentRepository(db_session)
         if prof_repo is None:
             prof_repo = SqlProfileRepository(db_session)
@@ -662,7 +658,6 @@ def build_profile_service(
     if profile_repository is not None:
         prof_repo = profile_repository
     elif resolved_storage in ("database", "postgres"):
-        from masar.infrastructure.database.session import Base, get_engine, get_session_factory
         from masar.infrastructure.repositories.database.profile_repository import (
             SqlProfileRepository,
         )
@@ -670,10 +665,7 @@ def build_profile_service(
         resolved_db_url = (
             database_url if database_url is not None else active_settings.database_url
         )
-        engine = get_engine(resolved_db_url)
-        Base.metadata.create_all(bind=engine)
-        session_factory = get_session_factory(resolved_db_url)
-        db_session = session_factory()
+        db_session = _open_scoped_db_session(resolved_db_url)
         prof_repo = SqlProfileRepository(db_session)
     elif resolved_storage == "json":
         from masar.infrastructure.repositories.json.profile_repository import (
@@ -777,11 +769,6 @@ def build_assessment_repository(
     )
 
     if resolved_storage in ("database", "postgres"):
-        from masar.infrastructure.database.session import (
-            Base,
-            get_engine,
-            get_session_factory,
-        )
         from masar.infrastructure.repositories.database.assessment_repository import (
             SqlAssessmentRepository,
         )
@@ -789,10 +776,7 @@ def build_assessment_repository(
         resolved_db_url = (
             database_url if database_url is not None else active_settings.database_url
         )
-        engine = get_engine(resolved_db_url)
-        Base.metadata.create_all(bind=engine)
-        session_factory = get_session_factory(resolved_db_url)
-        db_session = session_factory()
+        db_session = _open_scoped_db_session(resolved_db_url)
         return SqlAssessmentRepository(db_session)
     if resolved_storage == "json":
         from masar.infrastructure.repositories.json.assessment_repository import (
@@ -826,11 +810,6 @@ def build_revision_repository(
     )
 
     if resolved_storage in ("database", "postgres"):
-        from masar.infrastructure.database.session import (
-            Base,
-            get_engine,
-            get_session_factory,
-        )
         from masar.infrastructure.repositories.database.revision_repository import (
             SqlRevisionRepository,
         )
@@ -838,10 +817,7 @@ def build_revision_repository(
         resolved_db_url = (
             database_url if database_url is not None else active_settings.database_url
         )
-        engine = get_engine(resolved_db_url)
-        Base.metadata.create_all(bind=engine)
-        session_factory = get_session_factory(resolved_db_url)
-        return SqlRevisionRepository(session_factory())
+        return SqlRevisionRepository(_open_scoped_db_session(resolved_db_url))
     if resolved_storage == "json":
         from masar.infrastructure.repositories.json.revision_repository import (
             JsonRevisionRepository,
@@ -1041,11 +1017,6 @@ def build_notification_repository(
     )
 
     if resolved_storage in ("database", "postgres"):
-        from masar.infrastructure.database.session import (
-            Base,
-            get_engine,
-            get_session_factory,
-        )
         from masar.infrastructure.repositories.database.notification_repository import (
             SqlNotificationRepository,
         )
@@ -1053,10 +1024,7 @@ def build_notification_repository(
         resolved_db_url = (
             database_url if database_url is not None else active_settings.database_url
         )
-        engine = get_engine(resolved_db_url)
-        Base.metadata.create_all(bind=engine)
-        session_factory = get_session_factory(resolved_db_url)
-        return SqlNotificationRepository(session_factory())
+        return SqlNotificationRepository(_open_scoped_db_session(resolved_db_url))
     if resolved_storage == "json":
         from masar.infrastructure.repositories.json.notification_repository import (
             JsonNotificationRepository,

@@ -8,6 +8,9 @@ export interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
   token?: string | null;
   timeoutMs?: number;
+  cacheTtlMs?: number;
+  forceRefresh?: boolean;
+  dedupe?: boolean;
 }
 
 export interface ApiErrorResponse {

@@ -80,6 +80,17 @@ class SqlTopicRepository(TopicRepository):
         model = self._session.get(TopicModel, topic_id)
         return self._to_entity(model) if model else None
 
+    def get_by_ids(self, topic_ids: list[int]) -> list[Topic]:
+        unique_ids = list(dict.fromkeys(topic_ids))
+        if not unique_ids:
+            return []
+        stmt = (
+            select(TopicModel)
+            .where(TopicModel.id.in_(unique_ids))
+            .order_by(TopicModel.order, TopicModel.id)
+        )
+        return [self._to_entity(m) for m in self._session.scalars(stmt).all()]
+
     def get_by_section_id(self, section_id: int) -> list[Topic]:
         stmt = (
             select(TopicModel)
@@ -88,6 +99,17 @@ class SqlTopicRepository(TopicRepository):
         )
         models = self._session.scalars(stmt).all()
         return [self._to_entity(m) for m in models]
+
+    def get_by_section_ids(self, section_ids: list[int]) -> list[Topic]:
+        unique_ids = list(dict.fromkeys(section_ids))
+        if not unique_ids:
+            return []
+        stmt = (
+            select(TopicModel)
+            .where(TopicModel.section_id.in_(unique_ids))
+            .order_by(TopicModel.section_id, TopicModel.order, TopicModel.id)
+        )
+        return [self._to_entity(m) for m in self._session.scalars(stmt).all()]
 
     def update(self, topic: Topic) -> Topic:
         if topic.id is None:

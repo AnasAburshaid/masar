@@ -20,6 +20,13 @@ class ProjectRequirementRepository(ABC):
     def get_by_topic_id(self, topic_id: int) -> list[ProjectRequirement]:
         """Retrieve all requirements and deliverables belonging to a project in order."""
 
+    def get_by_topic_ids(self, topic_ids: list[int]) -> list[ProjectRequirement]:
+        """Batch-retrieve project requirements for multiple projects (overridden by adapters)."""
+        out: list[ProjectRequirement] = []
+        for tid in dict.fromkeys(topic_ids):
+            out.extend(self.get_by_topic_id(tid))
+        return out
+
     @abstractmethod
     def update(self, requirement: ProjectRequirement) -> ProjectRequirement:
         """Update an existing project requirement."""

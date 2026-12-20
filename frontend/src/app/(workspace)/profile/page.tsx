@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { FileText, Plus } from 'lucide-react';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { AppLayout } from '@/components/layout/AppLayout';
 import {
   Button,
   Card,
@@ -12,20 +11,37 @@ import {
   SkeletonCard,
 } from '@/components/ui';
 import { ProfileActivityPanel } from '@/components/profile/ProfileActivityPanel';
-import { ProfileDeleteConfirmModal } from '@/components/profile/ProfileDeleteConfirmModal';
-import { ProfileDocumentDeleteModal } from '@/components/profile/ProfileDocumentDeleteModal';
-import { ProfileDocumentDetailModal } from '@/components/profile/ProfileDocumentDetailModal';
 import { ProfileDocumentsPanel } from '@/components/profile/ProfileDocumentsPanel';
-import { ProfileExtractModal } from '@/components/profile/ProfileExtractModal';
 import { ProfileHubNav } from '@/components/profile/ProfileHubNav';
-import { ProfileItemDetailModal } from '@/components/profile/ProfileItemDetailModal';
-import {
-  ProfileItemModal,
-  type ProfileItemFormValues,
-} from '@/components/profile/ProfileItemModal';
+import type { ProfileItemFormValues } from '@/components/profile/ProfileItemModal';
 import { ProfileOverviewPanel } from '@/components/profile/ProfileOverviewPanel';
 import { ProfileReviewBanner } from '@/components/profile/ProfileReviewBanner';
 import { ProfileSectionList } from '@/components/profile/ProfileSectionList';
+
+const ProfileDeleteConfirmModal = dynamic(
+  () => import('@/components/profile/ProfileDeleteConfirmModal').then((m) => m.ProfileDeleteConfirmModal),
+  { ssr: false }
+);
+const ProfileDocumentDeleteModal = dynamic(
+  () => import('@/components/profile/ProfileDocumentDeleteModal').then((m) => m.ProfileDocumentDeleteModal),
+  { ssr: false }
+);
+const ProfileDocumentDetailModal = dynamic(
+  () => import('@/components/profile/ProfileDocumentDetailModal').then((m) => m.ProfileDocumentDetailModal),
+  { ssr: false }
+);
+const ProfileExtractModal = dynamic(
+  () => import('@/components/profile/ProfileExtractModal').then((m) => m.ProfileExtractModal),
+  { ssr: false }
+);
+const ProfileItemDetailModal = dynamic(
+  () => import('@/components/profile/ProfileItemDetailModal').then((m) => m.ProfileItemDetailModal),
+  { ssr: false }
+);
+const ProfileItemModal = dynamic(
+  () => import('@/components/profile/ProfileItemModal').then((m) => m.ProfileItemModal),
+  { ssr: false }
+);
 import { useAuth } from '@/context/AuthContext';
 import { parseLinesToList } from '@/lib/journeyEditHelpers';
 import {
@@ -501,12 +517,9 @@ function ProfileContent() {
     if (itemsToConfirm.length === 0) return;
     setIsBatchConfirming(true);
     setErrorMsg(null);
-    let confirmedCount = 0;
     try {
-      for (const item of itemsToConfirm) {
-        await profileService.confirmItem(item.id);
-        confirmedCount += 1;
-      }
+      await Promise.all(itemsToConfirm.map((item) => profileService.confirmItem(item.id)));
+      const confirmedCount = itemsToConfirm.length;
       setSuccessMsg(
         `Confirmed ${confirmedCount} extracted ${confirmedCount === 1 ? 'item' : 'items'}.`
       );
@@ -744,114 +757,120 @@ function ProfileContent() {
       )}
 
       {/* Inspect Detail Modal */}
-      <ProfileItemDetailModal
-        item={inspectingItem}
-        documentsById={documentsById}
-        onClose={() => setInspectingItem(null)}
-        onEdit={openEditModal}
-        onRequestDelete={(item) => setPendingDeleteItem(item)}
-        onInspectDocument={(doc) => {
-          setInspectingItem(null);
-          setInspectingDocument(doc);
-        }}
-      />
+      {inspectingItem !== null && (
+        <ProfileItemDetailModal
+          item={inspectingItem}
+          documentsById={documentsById}
+          onClose={() => setInspectingItem(null)}
+          onEdit={openEditModal}
+          onRequestDelete={(item) => setPendingDeleteItem(item)}
+          onInspectDocument={(doc) => {
+            setInspectingItem(null);
+            setInspectingDocument(doc);
+          }}
+        />
+      )}
 
       {/* Document Inspector Modal */}
-      <ProfileDocumentDetailModal
-        document={inspectingDocument}
-        linkedItems={[...confirmedList, ...inferredList].filter(
-          (i) => i.source_type === 'document' && i.source_id === inspectingDocument?.id
-        )}
-        onClose={() => setInspectingDocument(null)}
-        onExtractDocument={(doc) => runExtractionForDocument(doc.id, doc.filename)}
-        onDocumentUpdated={(updatedDoc) =>
-          setDocuments((prev) =>
-            prev.map((d) => (d.id === updatedDoc.id ? updatedDoc : d))
-          )
-        }
-        onInspectProfileItem={(item) => {
-          setInspectingDocument(null);
-          setInspectingItem(item);
-        }}
-      />
+      {inspectingDocument !== null && (
+        <ProfileDocumentDetailModal
+          document={inspectingDocument}
+          linkedItems={[...confirmedList, ...inferredList].filter(
+            (i) => i.source_type === 'document' && i.source_id === inspectingDocument?.id
+          )}
+          onClose={() => setInspectingDocument(null)}
+          onExtractDocument={(doc) => runExtractionForDocument(doc.id, doc.filename)}
+          onDocumentUpdated={(updatedDoc) =>
+            setDocuments((prev) =>
+              prev.map((d) => (d.id === updatedDoc.id ? updatedDoc : d))
+            )
+          }
+          onInspectProfileItem={(item) => {
+            setInspectingDocument(null);
+            setInspectingItem(item);
+          }}
+        />
+      )}
 
       {/* Document Safe Delete Modal */}
-      <ProfileDocumentDeleteModal
-        document={pendingDeleteDocument}
-        linkedConfirmedCount={
-          pendingDeleteDocument
-            ? confirmedList.filter(
-                (i) => i.source_type === 'document' && i.source_id === pendingDeleteDocument.id
-              ).length
-            : 0
-        }
-        linkedPendingCount={
-          pendingDeleteDocument
-            ? inferredList.filter(
-                (i) => i.source_type === 'document' && i.source_id === pendingDeleteDocument.id
-              ).length
-            : 0
-        }
-        isDeleting={isDeletingDocument}
-        onCancel={() => setPendingDeleteDocument(null)}
-        onConfirm={() => {
-          if (pendingDeleteDocument) {
-            void executeDeleteDocument(pendingDeleteDocument);
+      {pendingDeleteDocument !== null && (
+        <ProfileDocumentDeleteModal
+          document={pendingDeleteDocument}
+          linkedConfirmedCount={
+            pendingDeleteDocument
+              ? confirmedList.filter(
+                  (i) => i.source_type === 'document' && i.source_id === pendingDeleteDocument.id
+                ).length
+              : 0
           }
-        }}
-      />
+          linkedPendingCount={
+            pendingDeleteDocument
+              ? inferredList.filter(
+                  (i) => i.source_type === 'document' && i.source_id === pendingDeleteDocument.id
+                ).length
+              : 0
+          }
+          isDeleting={isDeletingDocument}
+          onCancel={() => setPendingDeleteDocument(null)}
+          onConfirm={() => {
+            if (pendingDeleteDocument) {
+              void executeDeleteDocument(pendingDeleteDocument);
+            }
+          }}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
-      <ProfileDeleteConfirmModal
-        item={pendingDeleteItem}
-        isDeleting={pendingDeleteItem !== null && actionInProgressId === pendingDeleteItem.id}
-        onCancel={() => setPendingDeleteItem(null)}
-        onConfirm={() => {
-          if (pendingDeleteItem) {
-            void executeDeleteItem(pendingDeleteItem);
-          }
-        }}
-      />
+      {pendingDeleteItem !== null && (
+        <ProfileDeleteConfirmModal
+          item={pendingDeleteItem}
+          isDeleting={pendingDeleteItem !== null && actionInProgressId === pendingDeleteItem.id}
+          onCancel={() => setPendingDeleteItem(null)}
+          onConfirm={() => {
+            if (pendingDeleteItem) {
+              void executeDeleteItem(pendingDeleteItem);
+            }
+          }}
+        />
+      )}
 
       {/* Add / Edit Item Modal */}
-      <ProfileItemModal
-        key={editingItem ? `edit-${editingItem.id}-${modalSeedCount}` : `add-${modalSeedCount}`}
-        isOpen={isItemModalOpen}
-        editingItem={editingItem}
-        initialValues={modalInitialValues}
-        availableSkillSuggestions={availableSkillSuggestions}
-        modalError={modalError}
-        isSaving={isSavingItem}
-        onClose={() => {
-          setIsItemModalOpen(false);
-          setModalError(null);
-        }}
-        onSubmit={handleSaveItem}
-      />
+      {isItemModalOpen && (
+        <ProfileItemModal
+          key={editingItem ? `edit-${editingItem.id}-${modalSeedCount}` : `add-${modalSeedCount}`}
+          isOpen={isItemModalOpen}
+          editingItem={editingItem}
+          initialValues={modalInitialValues}
+          availableSkillSuggestions={availableSkillSuggestions}
+          modalError={modalError}
+          isSaving={isSavingItem}
+          onClose={() => {
+            setIsItemModalOpen(false);
+            setModalError(null);
+          }}
+          onSubmit={handleSaveItem}
+        />
+      )}
 
       {/* Extract From Document Modal */}
-      <ProfileExtractModal
-        isOpen={isExtractModalOpen}
-        documents={documents}
-        selectedDocId={selectedDocId}
-        isLoadingDocs={isLoadingDocs}
-        isUploadingDoc={isUploadingDoc}
-        isExtracting={isExtracting}
-        onSelectDocId={setSelectedDocId}
-        onUploadAndSelect={(file) => handleUploadFile(file, false)}
-        onClose={() => setIsExtractModalOpen(false)}
-        onExtract={handleExtractFromDocument}
-      />
+      {isExtractModalOpen && (
+        <ProfileExtractModal
+          isOpen={isExtractModalOpen}
+          documents={documents}
+          selectedDocId={selectedDocId}
+          isLoadingDocs={isLoadingDocs}
+          isUploadingDoc={isUploadingDoc}
+          isExtracting={isExtracting}
+          onSelectDocId={setSelectedDocId}
+          onUploadAndSelect={(file) => handleUploadFile(file, false)}
+          onClose={() => setIsExtractModalOpen(false)}
+          onExtract={handleExtractFromDocument}
+        />
+      )}
     </div>
   );
 }
 
 export default function ProfilePage() {
-  return (
-    <ProtectedRoute>
-      <AppLayout>
-        <ProfileContent />
-      </AppLayout>
-    </ProtectedRoute>
-  );
+  return <ProfileContent />;
 }

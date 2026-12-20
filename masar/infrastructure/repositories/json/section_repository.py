@@ -65,21 +65,42 @@ class JsonSectionRepository(SectionRepository):
 
     def get_by_id(self, section_id: int) -> Section | None:
         """Get section by ID."""
-        data = self._storage.load()
-        for item in data["sections"]:
-            if item.get("id") == section_id:
-                return self._to_entity(item)
-        return None
+        matches = self._storage.filter_collection(
+            "sections", lambda item: item.get("id") == section_id
+        )
+        return self._to_entity(matches[0]) if matches else None
+
+    def get_by_ids(self, section_ids: list[int]) -> list[Section]:
+        """Batch-retrieve sections by IDs."""
+        target = set(section_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            "sections", lambda item: item.get("id") in target
+        )
+        sections = [self._to_entity(item) for item in matches]
+        sections.sort(key=lambda s: (s.order, s.id or 0))
+        return sections
 
     def get_by_journey_id(self, journey_id: int) -> list[Section]:
         """Get all sections belonging to a journey ordered by learning sequence."""
-        data = self._storage.load()
-        sections = [
-            self._to_entity(item)
-            for item in data["sections"]
-            if item.get("journey_id") == journey_id
-        ]
+        matches = self._storage.filter_collection(
+            "sections", lambda item: item.get("journey_id") == journey_id
+        )
+        sections = [self._to_entity(item) for item in matches]
         sections.sort(key=lambda s: (s.order, s.id or 0))
+        return sections
+
+    def get_by_journey_ids(self, journey_ids: list[int]) -> list[Section]:
+        """Batch-retrieve sections for multiple journeys."""
+        target = set(journey_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            "sections", lambda item: item.get("journey_id") in target
+        )
+        sections = [self._to_entity(item) for item in matches]
+        sections.sort(key=lambda s: (s.journey_id, s.order, s.id or 0))
         return sections
 
     def update(self, section: Section) -> Section:

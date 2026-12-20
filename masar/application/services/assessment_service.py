@@ -1,5 +1,6 @@
 """Application service for assessment retrieval and attempt lifecycle management."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Sequence
@@ -231,60 +232,61 @@ class AssessmentService:
         if not assessments:
             return [], []
 
-        journey_cache: dict[int, Journey | None] = {}
-        section_cache: dict[int, Section | None] = {}
-        topic_cache: dict[int, Topic | None] = {}
-
+        journey_cache: dict[int, Journey] = {}
         if self._journey_service is not None:
             for listed_journey in self._journey_service.list_journeys(user_id=user_id):
                 if listed_journey.id is not None:
                     journey_cache[listed_journey.id] = listed_journey
+
+        topic_ids = list(dict.fromkeys(a.topic_id for a in assessments))
+        topic_cache: dict[int, Topic] = {}
+        if self._topic_service is not None and topic_ids:
+            for t in self._topic_service._topic_repository.get_by_ids(topic_ids):
+                if t.id is not None:
+                    topic_cache[t.id] = t
+
+        section_ids = list(dict.fromkeys(t.section_id for t in topic_cache.values()))
+        section_cache: dict[int, Section] = {}
+        if self._section_service is not None and section_ids:
+            for s in self._section_service._section_repository.get_by_ids(section_ids):
+                if s.id is not None:
+                    section_cache[s.id] = s
+
+        missing_journey_ids = [
+            s.journey_id for s in section_cache.values() if s.journey_id not in journey_cache
+        ]
+        if self._journey_service is not None and missing_journey_ids:
+            for j in self._journey_service._repository.get_by_ids(missing_journey_ids):
+                if j.id is not None:
+                    journey_cache[j.id] = j
+
+        assessment_ids = [a.id for a in assessments if a.id is not None]
+        attempts_by_assessment: dict[int, list[AssessmentAttempt]] = defaultdict(list)
+        if assessment_ids:
+            for att in self._assessment_repository.list_attempts_by_assessments(
+                assessment_ids, user_id
+            ):
+                attempts_by_assessment[att.assessment_id].append(att)
 
         library_entries: list[AssessmentLibraryEntry] = []
         recent_attempts: list[AssessmentRecentAttemptEntry] = []
 
         for assessment in assessments:
             topic_id = assessment.topic_id
-            topic: Topic | None = topic_cache.get(topic_id)
-            if topic_id not in topic_cache:
-                if self._topic_service is not None:
-                    try:
-                        topic = self._topic_service.get_topic(topic_id, user_id=user_id)
-                    except (TopicNotFoundError, SectionNotFoundError, JourneyNotFoundError, AccessDeniedError):
-                        topic = None
-                topic_cache[topic_id] = topic
-
+            topic = topic_cache.get(topic_id)
             if self._topic_service is not None and topic is None:
                 # Skip dangling assessments whose underlying topic was removed.
                 continue
 
-            section: Section | None = None
-            journey: Journey | None = None
-            if topic is not None:
-                if topic.section_id not in section_cache:
-                    if self._section_service is not None:
-                        try:
-                            section = self._section_service.get_section(
-                                topic.section_id, user_id=user_id
-                            )
-                        except (SectionNotFoundError, JourneyNotFoundError, AccessDeniedError):
-                            section = None
-                    section_cache[topic.section_id] = section
-                else:
-                    section = section_cache[topic.section_id]
-
-            if section is not None:
-                if section.journey_id not in journey_cache:
-                    if self._journey_service is not None:
-                        try:
-                            journey = self._journey_service.get_journey(
-                                section.journey_id, user_id=user_id
-                            )
-                        except (JourneyNotFoundError, AccessDeniedError):
-                            journey = None
-                    journey_cache[section.journey_id] = journey
-                else:
-                    journey = journey_cache[section.journey_id]
+            section = section_cache.get(topic.section_id) if topic is not None else None
+            journey = journey_cache.get(section.journey_id) if section is not None else None
+            if (
+                section is not None
+                and journey is not None
+                and journey.user_id is not None
+                and journey.user_id != user_id
+            ):
+                continue
 
             topic_title = topic.title if topic else f"Topic #{topic_id}"
             section_id = section.id if section and section.id is not None else 0
@@ -293,9 +295,7 @@ class AssessmentService:
             journey_title = journey.title if journey else ""
 
             attempts = (
-                self._assessment_repository.list_attempts_by_assessment(
-                    assessment.id, user_id
-                )
+                attempts_by_assessment.get(assessment.id, [])
                 if assessment.id is not None
                 else []
             )

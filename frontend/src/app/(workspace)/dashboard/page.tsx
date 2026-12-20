@@ -2,8 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapIcon, Plus, RefreshCw } from 'lucide-react';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { AppLayout } from '@/components/layout/AppLayout';
 import {
   ContinueLearningCard,
   LearningProgressCard,
@@ -82,40 +80,33 @@ function DashboardContent() {
     setErrorBanner(null);
 
     try {
-      const [userJourneys, recSummary, dueList, unreadRes] = await Promise.all([
+      const [userJourneys, progressList, recSummary, dueList, unreadRes] = await Promise.all([
         journeyService.listJourneys(),
+        progressService.listAllJourneyProgress(isManualRefresh).catch(() => [] as JourneyProgress[]),
         recommendationService.getRecommendations().catch(() => null),
         revisionService.listDue().catch(() => [] as RevisionDueItem[]),
         notificationService.getUnreadCount().catch(() => ({ unread_count: 0 })),
       ]);
 
-      const progressResults = await Promise.all(
-        userJourneys.map(async (j) => {
-          try {
-            const prog = await progressService.getJourneyProgress(j.id);
-            return { id: j.id, progress: prog };
-          } catch {
-            const fallback: JourneyProgress = {
-              journey_id: j.id,
-              title: j.title,
-              completed_topics: 0,
-              total_topics: 0,
-              percentage: 0,
-              is_complete: false,
-              sections: [],
-            };
-            return { id: j.id, progress: fallback };
-          }
-        })
-      );
-
       const progressMap: Record<number, JourneyProgress> = {};
-      const progressList: JourneyProgress[] = [];
-
-      for (const res of progressResults) {
-        progressMap[res.id] = res.progress;
-        progressList.push(res.progress);
+      for (const prog of progressList) {
+        progressMap[prog.journey_id] = prog;
       }
+      const normalizedProgressList: JourneyProgress[] = userJourneys.map((j) => {
+        const existing = progressMap[j.id];
+        if (existing) return existing;
+        const fallback: JourneyProgress = {
+          journey_id: j.id,
+          title: j.title,
+          completed_topics: 0,
+          total_topics: 0,
+          percentage: 0,
+          is_complete: false,
+          sections: [],
+        };
+        progressMap[j.id] = fallback;
+        return fallback;
+      });
 
       const sorted = sortJourneysForDashboard(userJourneys, progressMap);
       const spotlight = pickSpotlightJourney(sorted, progressMap);
@@ -128,7 +119,7 @@ function DashboardContent() {
       setDueItems(dueList);
       setUnreadNotificationsCount(unreadRes.unread_count);
       setJourneyProgressMap(progressMap);
-      setStats(progressService.calculateDashboardStats(progressList));
+      setStats(progressService.calculateDashboardStats(normalizedProgressList));
       setSpotlightFullJourney(fullSpotlight);
       lastFetchAtRef.current = Date.now();
     } catch (err) {
@@ -149,7 +140,7 @@ function DashboardContent() {
     });
 
     const handleFocusRefresh = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastFetchAtRef.current > 2500) {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchAtRef.current > 30000) {
         void fetchDashboardData(false);
       }
     };
@@ -324,11 +315,5 @@ function DashboardContent() {
 }
 
 export default function DashboardPage() {
-  return (
-    <ProtectedRoute>
-      <AppLayout>
-        <DashboardContent />
-      </AppLayout>
-    </ProtectedRoute>
-  );
+  return <DashboardContent />;
 }

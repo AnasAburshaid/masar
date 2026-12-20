@@ -130,6 +130,24 @@ class SqlAssessmentRepository(AssessmentRepository):
         models = self._session.scalars(stmt).all()
         return [self._to_assessment_entity(m) for m in models]
 
+    def list_assessments_by_topics(
+        self, topic_ids: list[int], user_id: int
+    ) -> list[Assessment]:
+        unique_ids = list(dict.fromkeys(topic_ids))
+        if not unique_ids:
+            return []
+        stmt = (
+            select(AssessmentModel)
+            .options(selectinload(AssessmentModel.questions))
+            .where(
+                AssessmentModel.topic_id.in_(unique_ids),
+                AssessmentModel.user_id == user_id,
+            )
+            .order_by(AssessmentModel.created_at.desc(), AssessmentModel.id.desc())
+        )
+        models = self._session.scalars(stmt).all()
+        return [self._to_assessment_entity(m) for m in models]
+
     def list_assessments_by_user(self, user_id: int) -> list[Assessment]:
         stmt = (
             select(AssessmentModel)
@@ -252,6 +270,27 @@ class SqlAssessmentRepository(AssessmentRepository):
             .options(selectinload(AssessmentAttemptModel.answers))
             .where(
                 AssessmentAttemptModel.assessment_id == assessment_id,
+                AssessmentAttemptModel.user_id == user_id,
+            )
+            .order_by(
+                AssessmentAttemptModel.created_at.desc(),
+                AssessmentAttemptModel.id.desc(),
+            )
+        )
+        models = self._session.scalars(stmt).all()
+        return [self._to_attempt_entity(m) for m in models]
+
+    def list_attempts_by_assessments(
+        self, assessment_ids: list[int], user_id: int
+    ) -> list[AssessmentAttempt]:
+        unique_ids = list(dict.fromkeys(assessment_ids))
+        if not unique_ids:
+            return []
+        stmt = (
+            select(AssessmentAttemptModel)
+            .options(selectinload(AssessmentAttemptModel.answers))
+            .where(
+                AssessmentAttemptModel.assessment_id.in_(unique_ids),
                 AssessmentAttemptModel.user_id == user_id,
             )
             .order_by(

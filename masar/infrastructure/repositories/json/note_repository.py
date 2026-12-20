@@ -76,20 +76,27 @@ class JsonNoteRepository(NoteRepository):
 
     def get_by_id(self, note_id: int) -> Note | None:
         """Get note by ID."""
-        data = self._storage.load()
-        for item in data["notes"]:
-            if item.get("id") == note_id:
-                return self._to_entity(item)
-        return None
+        matches = self._storage.filter_collection(
+            "notes", lambda item: item.get("id") == note_id
+        )
+        return self._to_entity(matches[0]) if matches else None
 
     def get_by_topic_id(self, topic_id: int) -> list[Note]:
         """Get all notes belonging to a topic."""
-        data = self._storage.load()
-        return [
-            self._to_entity(item)
-            for item in data["notes"]
-            if item.get("topic_id") == topic_id
-        ]
+        matches = self._storage.filter_collection(
+            "notes", lambda item: item.get("topic_id") == topic_id
+        )
+        return [self._to_entity(item) for item in matches]
+
+    def get_by_topic_ids(self, topic_ids: list[int]) -> list[Note]:
+        """Batch-retrieve notes for multiple topics."""
+        target = set(topic_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            "notes", lambda item: item.get("topic_id") in target
+        )
+        return [self._to_entity(item) for item in matches]
 
     def update(self, note: Note) -> Note:
         """Update an existing note."""

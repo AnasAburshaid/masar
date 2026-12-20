@@ -69,20 +69,28 @@ class JsonLearningObjectiveRepository(LearningObjectiveRepository):
         return objective
 
     def get_by_id(self, objective_id: int) -> LearningObjective | None:
-        data = self._storage.load()
-        for entry in data[self._COLLECTION]:
-            if entry.get("id") == objective_id:
-                return self._to_entity(entry)
-        return None
+        matches = self._storage.filter_collection(
+            self._COLLECTION, lambda entry: entry.get("id") == objective_id
+        )
+        return self._to_entity(matches[0]) if matches else None
 
     def get_by_topic_id(self, topic_id: int) -> list[LearningObjective]:
-        data = self._storage.load()
-        objectives = [
-            self._to_entity(entry)
-            for entry in data[self._COLLECTION]
-            if entry.get("topic_id") == topic_id
-        ]
+        matches = self._storage.filter_collection(
+            self._COLLECTION, lambda entry: entry.get("topic_id") == topic_id
+        )
+        objectives = [self._to_entity(entry) for entry in matches]
         objectives.sort(key=lambda item: (item.order, item.id or 0))
+        return objectives
+
+    def get_by_topic_ids(self, topic_ids: list[int]) -> list[LearningObjective]:
+        target = set(topic_ids)
+        if not target:
+            return []
+        matches = self._storage.filter_collection(
+            self._COLLECTION, lambda entry: entry.get("topic_id") in target
+        )
+        objectives = [self._to_entity(entry) for entry in matches]
+        objectives.sort(key=lambda item: (item.topic_id, item.order, item.id or 0))
         return objectives
 
     def update(self, objective: LearningObjective) -> LearningObjective:

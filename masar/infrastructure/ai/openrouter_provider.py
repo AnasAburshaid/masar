@@ -41,6 +41,7 @@ class OpenRouterProvider(AIProvider):
         self._default_temperature = default_temperature
         self._default_max_tokens = default_max_tokens
         self._client = http_client
+        self._owned_client: Optional[httpx.Client] = None
         self._max_retries = max(0, max_retries)
         self._retry_delay_seconds = max(0.0, retry_delay_seconds)
         self._reasoning_enabled = reasoning_enabled
@@ -57,14 +58,22 @@ class OpenRouterProvider(AIProvider):
     def _get_client(self) -> httpx.Client:
         if self._client is not None:
             return self._client
-        return httpx.Client(
-            timeout=httpx.Timeout(
-                connect=min(10.0, self._timeout_seconds),
-                read=self._timeout_seconds,
-                write=min(15.0, self._timeout_seconds),
-                pool=10.0,
+        if self._owned_client is None or self._owned_client.is_closed:
+            self._owned_client = httpx.Client(
+                timeout=httpx.Timeout(
+                    connect=min(10.0, self._timeout_seconds),
+                    read=self._timeout_seconds,
+                    write=min(15.0, self._timeout_seconds),
+                    pool=10.0,
+                )
             )
-        )
+        return self._owned_client
+
+    def close(self) -> None:
+        """Close the internal pooled HTTP client if initialized."""
+        if self._owned_client is not None and not self._owned_client.is_closed:
+            self._owned_client.close()
+            self._owned_client = None
 
     @staticmethod
     def _extract_content_text(message: dict[str, Any]) -> str:
@@ -224,8 +233,6 @@ class OpenRouterProvider(AIProvider):
 
         endpoint = f"{self._base_url}/chat/completions"
 
-        # Determine whether client is externally owned or locally instantiated
-        external_client = self._client is not None
         attempts = max_retries + 1
 
         for attempt in range(attempts):
@@ -267,9 +274,6 @@ class OpenRouterProvider(AIProvider):
                         time.sleep(delay)
                     continue
                 raise AIProviderError(f"Network error communicating with AI provider: {exc}") from exc
-            finally:
-                if not external_client:
-                    client.close()
 
             response_text = raw_body.decode("utf-8", errors="replace")
 

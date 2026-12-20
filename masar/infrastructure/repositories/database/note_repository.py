@@ -46,6 +46,17 @@ class SqlNoteRepository(NoteRepository):
         models = self._session.scalars(stmt).all()
         return [self._to_entity(m) for m in models]
 
+    def get_by_topic_ids(self, topic_ids: list[int]) -> list[Note]:
+        unique_ids = list(dict.fromkeys(topic_ids))
+        if not unique_ids:
+            return []
+        stmt = (
+            select(NoteModel)
+            .where(NoteModel.topic_id.in_(unique_ids))
+            .order_by(NoteModel.topic_id, NoteModel.id)
+        )
+        return [self._to_entity(m) for m in self._session.scalars(stmt).all()]
+
     def update(self, note: Note) -> Note:
         if note.id is None:
             raise ValueError("Cannot update note without an ID")

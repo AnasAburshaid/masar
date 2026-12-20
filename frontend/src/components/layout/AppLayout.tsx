@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -21,7 +22,11 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { AppearanceMenu } from '@/components/common/ThemeToggle';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
-import { QuickAiWidget } from '@/components/chat/QuickAiWidget';
+
+const QuickAiWidget = dynamic(
+  () => import('@/components/chat/QuickAiWidget').then((m) => m.QuickAiWidget),
+  { ssr: false }
+);
 import {
   BrandMark,
   DropdownMenu,
@@ -56,10 +61,12 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
   const router = useRouter();
   const activeDestination = getActiveNavDestination(pathname);
   const isChatRoute = pathname?.startsWith('/chat') ?? false;
+  const effectiveFullBleed = fullBleed || isChatRoute;
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(() => isChatRoute);
   const [isQuickAskOpen, setIsQuickAskOpen] = useState(false);
+  const [hasOpenedQuickAsk, setHasOpenedQuickAsk] = useState(false);
   const [dueRevisionCount, setDueRevisionCount] = useState<number>(0);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
 
@@ -104,6 +111,12 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isMobileSidebarOpen]);
+
+  useEffect(() => {
+    if (isQuickAskOpen) {
+      queueMicrotask(() => setHasOpenedQuickAsk(true));
+    }
+  }, [isQuickAskOpen]);
 
   useEffect(() => {
     if (isChatRoute) return;
@@ -155,7 +168,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       window.removeEventListener('masar:revision-updated', handleRefresh);
       window.removeEventListener('masar:notifications-updated', handleRefresh);
     };
-  }, [pathname]);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -517,7 +530,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       </div>
 
       {/* Main Content Area */}
-      {fullBleed ? (
+      {effectiveFullBleed ? (
         <main
           id="main-content"
           tabIndex={-1}
@@ -540,7 +553,7 @@ export function AppLayout({ children, fullBleed = false }: AppLayoutProps) {
       )}
 
       {/* Non-overlapping Quick Ask Slide-over Drawer */}
-      {!isChatRoute && (
+      {!isChatRoute && (isQuickAskOpen || hasOpenedQuickAsk) && (
         <QuickAiWidget open={isQuickAskOpen} onClose={() => setIsQuickAskOpen(false)} />
       )}
     </div>

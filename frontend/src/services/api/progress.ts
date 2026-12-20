@@ -3,6 +3,13 @@ import { JourneyProgress, SectionProgress, DashboardStats } from '@/types/progre
 
 export const progressService = {
   /**
+   * Batch-retrieve progress across all journeys for the current user (GET /journeys/progress).
+   */
+  async listAllJourneyProgress(forceRefresh = false): Promise<JourneyProgress[]> {
+    return apiClient.get<JourneyProgress[]>('/journeys/progress', { forceRefresh });
+  },
+
+  /**
    * Fetch detailed learning progress for a specific journey (GET /journeys/{journey_id}/progress).
    */
   async getJourneyProgress(journeyId: number): Promise<JourneyProgress> {

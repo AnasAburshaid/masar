@@ -125,3 +125,63 @@ test('ApiClient aborts and maps stalled requests to structured 504 ApiError', as
   );
 });
 
+test('ApiClient coalesces concurrent GET requests, caches within TTL, invalidates on mutation, and isolates per token', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  let fetchCalls = 0;
+  let activeToken = 'token-user-a';
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    fetchCalls += 1;
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    if (method === 'POST') {
+      return new Response(JSON.stringify({ id: 99 }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ call: fetchCalls, url, user: activeToken }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  const client = new ApiClient('http://localhost:8000', 10_000);
+  client.setTokenProvider(() => activeToken);
+
+  // Concurrent GETs coalesce into 1 network request
+  const [r1, r2] = await Promise.all([
+    client.get<{ call: number; user: string }>('/journeys'),
+    client.get<{ call: number; user: string }>('/journeys'),
+  ]);
+  assert.equal(fetchCalls, 1);
+  assert.equal(r1.call, 1);
+  assert.equal(r2.call, 1);
+
+  // Cached hit avoids network call
+  const r3 = await client.get<{ call: number; user: string }>('/journeys');
+  assert.equal(fetchCalls, 1);
+  assert.equal(r3.call, 1);
+
+  // Token switch isolates cache
+  activeToken = 'token-user-b';
+  const rUserB = await client.get<{ call: number; user: string }>('/journeys');
+  assert.equal(fetchCalls, 2);
+  assert.equal(rUserB.user, 'token-user-b');
+
+  // Mutation invalidates cached journeys entries
+  await client.post('/journeys', { title: 'New' });
+  const rAfterPost = await client.get<{ call: number; user: string }>('/journeys');
+  assert.equal(fetchCalls, 4);
+  assert.equal(rAfterPost.call, 4);
+
+  // forceRefresh bypasses cache
+  const rForced = await client.get<{ call: number }>('/journeys', { forceRefresh: true });
+  assert.equal(fetchCalls, 5);
+  assert.equal(rForced.call, 5);
+});
+

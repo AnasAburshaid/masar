@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, use, useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -17,13 +18,18 @@ import {
   Pencil,
   Plus,
 } from 'lucide-react';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { AppLayout } from '@/components/layout/AppLayout';
 import { LearningModuleWorkspace } from '@/components/journeys/LearningModuleWorkspace';
 import { ProjectWorkspace } from '@/components/journeys/ProjectWorkspace';
-import { EditPhaseModal } from '@/components/journeys/EditPhaseModal';
-import { EditLearningItemModal } from '@/components/journeys/EditLearningItemModal';
 import { journeyService } from '@/services/api/journeys';
+
+const EditPhaseModal = dynamic(
+  () => import('@/components/journeys/EditPhaseModal').then((m) => m.EditPhaseModal),
+  { ssr: false }
+);
+const EditLearningItemModal = dynamic(
+  () => import('@/components/journeys/EditLearningItemModal').then((m) => m.EditLearningItemModal),
+  { ssr: false }
+);
 import { sectionService } from '@/services/api/sections';
 import { topicService } from '@/services/api/topics';
 import { ApiError } from '@/services/api/errors';
@@ -83,12 +89,12 @@ function PhaseWorkspaceContent({
 
   const refreshPhaseData = useCallback(async () => {
     try {
-      const [fullJourney, fullSection] = await Promise.all([
-        journeyService.getFullJourney(journeyId),
-        sectionService.getFullSection(sectionId),
-      ]);
+      const fullJourney = await journeyService.getFullJourney(journeyId);
+      const derivedSection =
+        fullJourney.sections.find((s) => s.id === sectionId) ??
+        (await sectionService.getFullSection(sectionId));
       setJourney(fullJourney);
-      setSection(fullSection);
+      setSection(derivedSection);
     } catch (err: unknown) {
       setErrorMessage(
         err instanceof ApiError ? err.userMessage : 'Failed to refresh phase workspace.'
@@ -101,14 +107,14 @@ function PhaseWorkspaceContent({
 
     async function loadInitial() {
       try {
-        const [fullJourney, fullSection] = await Promise.all([
-          journeyService.getFullJourney(journeyId),
-          sectionService.getFullSection(sectionId),
-        ]);
+        const fullJourney = await journeyService.getFullJourney(journeyId);
+        const derivedSection =
+          fullJourney.sections.find((s) => s.id === sectionId) ??
+          (await sectionService.getFullSection(sectionId));
         if (isCancelled) return;
         setJourney(fullJourney);
-        setSection(fullSection);
-        const picked = selectActivePhaseItem(fullSection.items, requestedItemId);
+        setSection(derivedSection);
+        const picked = selectActivePhaseItem(derivedSection.items, requestedItemId);
         setSelectedItemId(picked?.id ?? null);
       } catch (err: unknown) {
         if (!isCancelled) {
@@ -162,9 +168,9 @@ function PhaseWorkspaceContent({
     const updates = computeReorderUpdates(section.items, itemIdx, direction);
     if (updates.length === 0) return;
     try {
-      for (const u of updates) {
-        await topicService.updateTopic(u.id, { order: u.order });
-      }
+      await Promise.all(
+        updates.map((u) => topicService.updateTopic(u.id, { order: u.order }))
+      );
       await refreshPhaseData();
     } catch (err: unknown) {
       setErrorMessage(
@@ -694,13 +700,7 @@ function PhaseDetailPageInner({ params }: PhaseDetailPageProps) {
   const journeyId = parseInt(unwrapped.id, 10);
   const sectionId = parseInt(unwrapped.sectionId, 10);
 
-  return (
-    <ProtectedRoute>
-      <AppLayout>
-        <PhaseWorkspaceContent journeyId={journeyId} sectionId={sectionId} />
-      </AppLayout>
-    </ProtectedRoute>
-  );
+  return <PhaseWorkspaceContent journeyId={journeyId} sectionId={sectionId} />;
 }
 
 export default function PhaseDetailPage({ params }: PhaseDetailPageProps) {

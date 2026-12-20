@@ -1,10 +1,9 @@
 'use client';
 
 import React, { Suspense, use, useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { AppLayout } from '@/components/layout/AppLayout';
 import {
   ArrowRight,
   ChevronRight,
@@ -35,9 +34,19 @@ import {
   JourneySummaryCard,
 } from '@/components/journeys/JourneyOverviewHero';
 import { JourneyPhaseCard } from '@/components/journeys/JourneyPhaseCard';
-import { EditJourneyModal } from '@/components/journeys/EditJourneyModal';
-import { EditPhaseModal } from '@/components/journeys/EditPhaseModal';
-import { EditLearningItemModal } from '@/components/journeys/EditLearningItemModal';
+
+const EditJourneyModal = dynamic(
+  () => import('@/components/journeys/EditJourneyModal').then((m) => m.EditJourneyModal),
+  { ssr: false }
+);
+const EditPhaseModal = dynamic(
+  () => import('@/components/journeys/EditPhaseModal').then((m) => m.EditPhaseModal),
+  { ssr: false }
+);
+const EditLearningItemModal = dynamic(
+  () => import('@/components/journeys/EditLearningItemModal').then((m) => m.EditLearningItemModal),
+  { ssr: false }
+);
 import { journeyService } from '@/services/api/journeys';
 import { sectionService } from '@/services/api/sections';
 import { topicService } from '@/services/api/topics';
@@ -247,9 +256,9 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     const updates = computeReorderUpdates(sections, phaseIdx, direction);
     if (updates.length === 0) return;
     try {
-      for (const u of updates) {
-        await sectionService.updateSection(u.id, { order: u.order });
-      }
+      await Promise.all(
+        updates.map((u) => sectionService.updateSection(u.id, { order: u.order }))
+      );
       await refreshJourneyData();
     } catch (err: unknown) {
       setErrorBanner(
@@ -290,9 +299,9 @@ function JourneyDetailContent({ journeyId }: { journeyId: number }) {
     const updates = computeReorderUpdates(section.items, itemIdx, direction);
     if (updates.length === 0) return;
     try {
-      for (const u of updates) {
-        await topicService.updateTopic(u.id, { order: u.order });
-      }
+      await Promise.all(
+        updates.map((u) => topicService.updateTopic(u.id, { order: u.order }))
+      );
       await refreshJourneyData();
     } catch (err: unknown) {
       setErrorBanner(
@@ -726,13 +735,7 @@ function JourneyDetailPageInner({ params }: JourneyDetailPageProps) {
   const unwrappedParams = use(params);
   const journeyId = parseInt(unwrappedParams.id, 10);
 
-  return (
-    <ProtectedRoute>
-      <AppLayout>
-        <JourneyDetailContent journeyId={journeyId} />
-      </AppLayout>
-    </ProtectedRoute>
-  );
+  return <JourneyDetailContent journeyId={journeyId} />;
 }
 
 export default function JourneyDetailPage({ params }: JourneyDetailPageProps) {

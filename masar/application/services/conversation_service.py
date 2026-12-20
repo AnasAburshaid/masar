@@ -257,23 +257,31 @@ class ConversationService:
                     "### User's Current Learning Roadmaps in Masar "
                     "(Existing tracks ONLY — do NOT assume the user wants a new roadmap for the same role unless requested):"
                 )
-                for j in journeys:
+                journey_entries = self._services_bundle.progress_service.calculate_all_journeys_progress(
+                    user_id
+                )
+                all_section_ids = [
+                    s.id
+                    for _, _, sec_entries in journey_entries
+                    for s, _, _ in sec_entries
+                    if s.id is not None
+                ]
+                topics_by_sec: dict[int, list[Any]] = {}
+                if all_section_ids:
+                    for t in self._services_bundle.topic_service._topic_repository.get_by_section_ids(
+                        all_section_ids
+                    ):
+                        topics_by_sec.setdefault(t.section_id, []).append(t)
+
+                for j, prog, sec_entries in journey_entries:
                     trimmed_desc = self._trim_context_text(j.description, 120)
                     desc = f" ({trimmed_desc})" if trimmed_desc else ""
-                    prog = self._services_bundle.progress_service.calculate_journey_progress(
-                        j.id or 1, user_id=user_id
-                    )
                     lines.append(
                         f"- Journey #{j.id}: '{j.title}'{desc} "
                         f"[{prog.percentage:.0f}% completed ({prog.completed_topics}/{prog.total_topics} topics)]"
                     )
-                    sections = self._services_bundle.section_service.list_sections(
-                        journey_id=j.id or 1, user_id=user_id
-                    )
-                    for s in sections:
-                        topics = self._services_bundle.topic_service.list_topics(
-                            section_id=s.id or 1, user_id=user_id
-                        )
+                    for s, _, _ in sec_entries:
+                        topics = topics_by_sec.get(s.id, []) if s.id is not None else []
                         visible_topics = topics[:12]
                         topic_summaries = [
                             f"Topic #{t.id}: '{t.title}'" + (" [completed]" if t.is_completed else "")

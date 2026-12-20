@@ -169,29 +169,29 @@ class JsonRevisionRepository(RevisionRepository):
         return schedule
 
     def get_schedule_by_id(self, schedule_id: int) -> RevisionSchedule | None:
-        for item in self._storage.load().get(SCHEDULES_KEY, []):
-            if item.get("id") == schedule_id:
-                return self._schedule_from_dict(item)
-        return None
+        matches = self._storage.filter_collection(
+            SCHEDULES_KEY, lambda item: item.get("id") == schedule_id
+        )
+        return self._schedule_from_dict(matches[0]) if matches else None
 
     def get_schedule_for_target(
         self, user_id: int, target_type: str, target_id: int
     ) -> RevisionSchedule | None:
-        for item in self._storage.load().get(SCHEDULES_KEY, []):
-            if (
+        matches = self._storage.filter_collection(
+            SCHEDULES_KEY,
+            lambda item: (
                 item.get("user_id") == user_id
                 and item.get("target_type") == target_type
                 and item.get("target_id") == target_id
-            ):
-                return self._schedule_from_dict(item)
-        return None
+            ),
+        )
+        return self._schedule_from_dict(matches[0]) if matches else None
 
     def list_schedules_by_user(self, user_id: int) -> list[RevisionSchedule]:
-        items = [
-            self._schedule_from_dict(i)
-            for i in self._storage.load().get(SCHEDULES_KEY, [])
-            if i.get("user_id") == user_id
-        ]
+        matches = self._storage.filter_collection(
+            SCHEDULES_KEY, lambda i: i.get("user_id") == user_id
+        )
+        items = [self._schedule_from_dict(i) for i in matches]
         items.sort(key=lambda s: (s.next_review_at, s.id or 0))
         return items
 
@@ -212,7 +212,7 @@ class JsonRevisionRepository(RevisionRepository):
         reference = as_of or datetime.now(timezone.utc)
         items = [
             self._schedule_from_dict(i)
-            for i in self._storage.load().get(SCHEDULES_KEY, [])
+            for i in self._storage.read_collection(SCHEDULES_KEY)
         ]
         due = [s for s in items if s.is_due(reference)]
         due.sort(key=lambda s: (s.next_review_at, s.id or 0))
@@ -311,13 +311,29 @@ class JsonRevisionRepository(RevisionRepository):
         return saved
 
     def list_flashcards(self, schedule_id: int, user_id: int) -> list[Flashcard]:
-        items = [
-            self._flashcard_from_dict(i)
-            for i in self._storage.load().get(FLASHCARDS_KEY, [])
-            if i.get("schedule_id") == schedule_id and i.get("user_id") == user_id
-        ]
+        matches = self._storage.filter_collection(
+            FLASHCARDS_KEY,
+            lambda i: i.get("schedule_id") == schedule_id and i.get("user_id") == user_id,
+        )
+        items = [self._flashcard_from_dict(i) for i in matches]
         items.sort(key=lambda f: (f.created_at, f.id or 0))
         return items
+
+    def list_flashcard_counts_by_schedule_ids(
+        self, schedule_ids: list[int], user_id: int
+    ) -> dict[int, int]:
+        target = set(schedule_ids)
+        counts: dict[int, int] = {sid: 0 for sid in target}
+        if not target:
+            return counts
+        matches = self._storage.filter_collection(
+            FLASHCARDS_KEY,
+            lambda i: i.get("schedule_id") in target and i.get("user_id") == user_id,
+        )
+        for row in matches:
+            sid = int(row["schedule_id"])
+            counts[sid] = counts.get(sid, 0) + 1
+        return counts
 
     def delete_flashcard(self, flashcard_id: int, user_id: int) -> bool:
         data = self._storage.load()
