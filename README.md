@@ -422,16 +422,6 @@ Masar treats LLMs as **validated, context-grounded assistants** behind strict do
 
 ---
 
-## Future Improvements
-
-The following capabilities are **not currently implemented** and represent realistic next steps for the platform:
-
-- **Full Arabic / RTL PDF Shaping:** Enable optional `uharfbuzz` text shaping in `fpdf2` (`FpdfProfilePdfRenderer`) for full contextual Arabic glyph shaping in exported Knowledge Profile PDFs.
-- **Public Profile / Shareable Roadmaps:** Allow learners to optionally publish read-only roadmaps or anonymized template journeys.
-- **Streaming AI Responses:** Support Server-Sent Events (SSE) streaming in `OpenRouterProvider` and `/chat` to display mentor tokens progressively during long roadmap generations.
-
----
-
 ## License
 
 No `LICENSE` file is currently present in this repository. All rights remain with the repository author until an explicit open-source or proprietary license is added.
